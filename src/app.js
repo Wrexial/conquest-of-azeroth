@@ -1,0 +1,1124 @@
+// Application shell: hash-routed screens (war map -> warband picker -> battle),
+// DOM rendering for the sidebar/action bar, and glue between the pure rules
+// engine, the AI and the canvas presentation layer.
+
+import {
+  STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
+  SQUAD_CAP, initialOf, objectiveText, effectivenessLabel,
+} from './data.js';
+import * as R from './rules.js';
+import * as AI from './ai.js';
+import { BattleView } from './battleView.js';
+import * as Save from './save.js';
+
+// ---------------------------------------------------------------------------
+// Tiny helpers
+// ---------------------------------------------------------------------------
+const $ = (sel, root = document) => root.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const typeChip = (t) => `<span class="chip" style="--tc:${TYPES[t].color}"><i></i>${TYPES[t].name}</span>`;
+const medallion = (bossId, cls = '') => {
+  const b = BOSSES[bossId];
+  return `<span class="medallion ${cls}" style="--tc:${TYPES[b.type].color}">${esc(initialOf(b.name))}</span>`;
+};
+
+// ---------------------------------------------------------------------------
+// App state
+// ---------------------------------------------------------------------------
+const app = {
+  save: Save.loadSave(),
+  stageId: null,
+  squadStageId: null,
+  squad: [],          // [{ bossId, championId }] in deployment order
+  battle: null,
+  ui: null,
+  view: null,
+  battleEls: null,
+  teardown: null,
+};
+
+// ---------------------------------------------------------------------------
+// Modal (help)
+// ---------------------------------------------------------------------------
+function closeModal() {
+  const modal = $('#modal');
+  if (!modal) return;
+  modal.classList.remove('open');
+  modal.innerHTML = '';
+}
+
+function openHelp() {
+  const modal = $('#modal');
+  if (!modal) return;
+  const rows = TYPE_ORDER.map((t) => {
+    const tt = TYPES[t];
+    return `<tr><td>${typeChip(t)}</td><td>beats ${typeChip(tt.beats)} <span class="eff-up">+50%</span></td><td>weak to ${typeChip(tt.losesTo)} <span class="eff-down">−33%</span></td></tr>`;
+  }).join('');
+  modal.innerHTML = `
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="How to play">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
+    <h2>How to play</h2>
+    <ol class="help-steps">
+      <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
+      <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
+      <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill.</li>
+      <li><b>Win the fight.</b> Rout every enemy — except on the final act, where slaying Deathwing wins immediately. If your whole warband falls, the act is lost.</li>
+      <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK. Defeated bosses join your roster.</li>
+    </ol>
+    <h3>The element cycle</h3>
+    <table class="type-table"><thead><tr><th>Element</th><th>Strong against</th><th>Weak against</th></tr></thead><tbody>${rows}</tbody></table>
+    <h3>Terrain</h3>
+    <ul class="help-list">
+      <li><b>Lava</b> — costs 2 movement to enter. Ends your turn at 5 damage… unless you are Fire, which heals 3 instead. Fire bosses love it here.</li>
+      <li><b>Rubble</b> — costs 2 movement to enter.</li>
+      <li><b>Walls</b> — block movement and line of sight for ranged attacks, beams and blasts.</li>
+    </ul>
+    <h3>Statuses</h3>
+    <ul class="help-list">
+      <li><b>Slowed</b> — −2 movement on the unit's next turn.</li>
+      <li><b>Shield</b> — absorbs damage before HP. Lasts until broken.</li>
+      <li><b>Rally / Windstep</b> — +30% ATK for two turns / +2 movement for one turn.</li>
+    </ul>
+    <h3>Controls</h3>
+    <ul class="help-list">
+      <li>Click a blue tile to move, click an enemy in range to attack, or use the action bar under the board.</li>
+      <li><b>Esc</b> or right-click cancels targeting. Hover any unit to inspect it; the sidebar shows turn order and the battle log.</li>
+    </ul>
+    <div class="help-footer">
+      <button class="btn danger" type="button" id="help-reset">Erase saved progress</button>
+      <span class="muted small">Progress is stored in this browser only.</span>
+    </div>
+  </div>`;
+  modal.classList.add('open');
+  const resetBtn = $('#help-reset', modal);
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      if (!window.confirm('Erase all campaign progress and start over?')) return;
+      Save.resetSave();
+      app.save = Save.freshSave();
+      app.squad = [];
+      app.squadStageId = null;
+      app.battle = null;
+      closeModal();
+      navigate('#/map');
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Router
+// ---------------------------------------------------------------------------
+function parseHash() {
+  const raw = window.location.hash.replace(/^#\/?/, '');
+  const [route, arg] = raw.split('/');
+  return { route: route || 'map', arg: arg || null };
+}
+
+function navigate(hash) {
+  if (window.location.hash === hash) router();
+  else window.location.hash = hash;
+}
+
+function router() {
+  if (app.teardown) {
+    try { app.teardown(); } catch (err) { console.error(err); }
+    app.teardown = null;
+  }
+  closeModal();
+  const { route, arg } = parseHash();
+
+  if (route === 'squad' && STAGE_BY_ID[arg]) {
+    if (!Save.isStageUnlocked(app.save, arg)) { navigate('#/map'); return; }
+    app.teardown = showSquad(arg);
+    return;
+  }
+  if (route === 'battle' && arg && app.battle && app.battle.stageId === arg) {
+    app.teardown = showBattle();
+    return;
+  }
+  if (route === 'battle' && STAGE_BY_ID[arg]) {
+    // Reloaded mid-battle: the fight is not saved, go back to the warband picker.
+    navigate(`#/squad/${arg}`);
+    return;
+  }
+  app.teardown = showMap();
+}
+
+// ---------------------------------------------------------------------------
+// Shared fragments
+// ---------------------------------------------------------------------------
+function linkBar(link) {
+  return `<div class="linkbar" title="Link ${link}%"><span style="width:${link}%"></span></div>`;
+}
+
+function mapRosterCard(bossId) {
+  const b = BOSSES[bossId];
+  const link = Save.linkOf(app.save, bossId);
+  const st = R.playerStats(bossId, link);
+  return `
+  <article class="roster-card static" style="--tc:${TYPES[b.type].color}">
+    ${medallion(bossId, 'lg')}
+    <div class="rc-body">
+      <div class="rc-name">${esc(b.name)}</div>
+      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span></div>
+      ${linkBar(link)}
+      <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
+    </div>
+  </article>`;
+}
+
+// ---------------------------------------------------------------------------
+// Screen: war map
+// ---------------------------------------------------------------------------
+function stageCard(stage) {
+  const save = app.save;
+  const unlocked = Save.isStageUnlocked(save, stage.id);
+  const cleared = Save.isStageCleared(save, stage.id);
+  const bossEntry = stage.enemies.find((e) => e.isBoss);
+  const bossDef = BOSSES[bossEntry.boss];
+  const reward = BOSSES[stage.reward];
+  const tc = TYPES[bossDef.type].color;
+  const status = cleared
+    ? '<span class="badge done">Cleared</span>'
+    : unlocked ? '<span class="badge open">Open</span>' : '<span class="badge locked">Locked</span>';
+  const obj = stage.objective.type === 'assassinate' ? 'Slay the boss' : 'Rout the enemy';
+  return `
+  <article class="stage-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}" style="--tc:${tc}">
+    <div class="stage-top"><span class="stage-num">Act ${stage.index}</span>${status}</div>
+    <h3>${esc(stage.name)}</h3>
+    <p class="region">${esc(stage.region)}</p>
+    <div class="stage-boss">
+      ${medallion(bossDef.id)}
+      <div>
+        <div class="sb-name">${esc(bossDef.name)}</div>
+        <div class="sb-sub">${esc(bossDef.epithet)}</div>
+        <div class="row-gap">${typeChip(bossDef.type)}<span class="muted small">${stage.enemies.length} enemies</span></div>
+      </div>
+    </div>
+    <div class="stage-facts">
+      <span><b>Objective</b> ${obj}</span>
+      <span><b>Reward</b> ${esc(reward.name)}</span>
+    </div>
+    ${unlocked
+      ? `<a class="btn primary stretch" href="#/squad/${stage.id}">${cleared ? 'Battle again' : 'March on ' + esc(stage.name)}</a>`
+      : `<span class="locked-note">Clear Act ${stage.index - 1} to unlock</span>`}
+  </article>`;
+}
+
+function showMap() {
+  const save = app.save;
+  const clearedCount = save.cleared.length;
+  const nextStage = STAGES.find((s) => Save.isStageUnlocked(save, s.id) && !Save.isStageCleared(save, s.id));
+  const complete = Save.isCampaignComplete(save);
+  const rosterIds = Save.rosterIds(save);
+
+  $('#screen').innerHTML = `
+  <section class="screen map-screen">
+    <div class="hero">
+      <p class="kicker">A tactical boss-battler</p>
+      <h1>Conquest of Azeroth</h1>
+      <p class="lede">You are a commander who has learned to bind raid bosses to your banner. Defeat each realm's master, break their bond, and press them into your own warband. Every boss has one element, one signature skill, and one weakness — learn the cycle and the realms fall in order.</p>
+      <div class="hero-actions">
+        ${nextStage
+          ? `<a class="btn primary big" href="#/squad/${nextStage.id}">${clearedCount === 0 ? 'Begin the campaign' : 'Continue the campaign'} →</a>`
+          : `<span class="complete-pill">All five acts cleared</span>`}
+        <button class="btn" type="button" data-help>How to play</button>
+      </div>
+      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound${complete ? ' · the realms are yours' : ''}</p>
+    </div>
+
+    <h2 class="section-title">The campaign</h2>
+    <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>
+
+    <h2 class="section-title">Your warband <span class="muted">— Link rises each time a boss wins a battle</span></h2>
+    <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
+    ${rosterIds.length < BOSSES_COUNT_TOTAL()
+      ? `<p class="hint muted small">Defeat an act's master to bind them. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
+      : ''}
+  </section>`;
+  window.scrollTo(0, 0);
+  return null;
+}
+
+const BOSSES_COUNT_TOTAL = () => STAGES.length + 3; // 3 starters + one reward per act
+
+// ---------------------------------------------------------------------------
+// Screen: warband picker
+// ---------------------------------------------------------------------------
+function enemyList(stage) {
+  return stage.enemies.map((e) => {
+    const b = BOSSES[e.boss];
+    const hp = Math.round(b.hp * stage.scale);
+    const atk = Math.round(b.atk * stage.scale);
+    return `
+    <li style="--tc:${TYPES[b.type].color}">
+      ${medallion(b.id, 'sm')}
+      <div class="el-body">
+        <div class="el-name">${esc(b.name)}${e.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+        <div class="muted small">${typeChip(b.type)} HP ${hp} · ATK ${atk} · DEF ${b.def} · SPD ${b.spd} · MV ${b.move} · RNG ${b.range}</div>
+        <div class="muted small"><b>${esc(b.skill.name)}</b> — ${esc(b.skill.desc)}</div>
+      </div>
+    </li>`;
+  }).join('');
+}
+
+function pickerCard(bossId) {
+  const b = BOSSES[bossId];
+  const link = Save.linkOf(app.save, bossId);
+  const st = R.playerStats(bossId, link);
+  const idx = app.squad.findIndex((p) => p.bossId === bossId);
+  const selected = idx >= 0;
+  const full = app.squad.length >= SQUAD_CAP && !selected;
+  const pick = selected ? app.squad[idx] : null;
+  const options = CHAMPIONS.map((c) => {
+    const usedByOther = app.squad.some((p) => p.bossId !== bossId && p.championId === c.id);
+    const sel = pick && pick.championId === c.id ? ' selected' : '';
+    return `<option value="${c.id}"${sel}${usedByOther ? ' disabled' : ''}>${esc(c.name)} · ${esc(c.skill.name)}${usedByOther ? ' (taken)' : ''}</option>`;
+  }).join('');
+  return `
+  <div class="roster-card pick ${selected ? 'selected' : ''} ${full ? 'dim' : ''}" data-boss="${bossId}" role="button" tabindex="0" aria-pressed="${selected}" style="--tc:${TYPES[b.type].color}">
+    <div class="rc-head">
+      ${medallion(bossId, 'lg')}
+      <div class="rc-body">
+        <div class="rc-name">${esc(b.name)} <em>${esc(b.epithet)}</em></div>
+        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span></div>
+        ${linkBar(link)}
+      </div>
+      <span class="pick-badge">${selected ? idx + 1 : '+'}</span>
+    </div>
+    <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
+    <div class="rc-skill"><b>${esc(b.skill.name)}</b> <span class="muted">(CD ${b.skill.cd})</span><br>${esc(b.skill.desc)}</div>
+    ${selected ? `<label class="champ-row" data-stop="1"><span>Champion</span><select data-champ="${bossId}" aria-label="Champion for ${esc(b.name)}">${options}</select></label>` : ''}
+  </div>`;
+}
+
+function renderSquadPickers() {
+  const grid = $('#roster-grid');
+  if (!grid) return;
+  const ids = Save.rosterIds(app.save);
+  grid.innerHTML = ids.map(pickerCard).join('');
+
+  const list = $('#warband-list');
+  if (list) {
+    list.innerHTML = app.squad.length === 0
+      ? '<li class="empty muted">Nobody picked yet. Choose at least one boss.</li>'
+      : app.squad.map((p, i) => {
+        const b = BOSSES[p.bossId];
+        const c = CHAMPION_BY_ID[p.championId];
+        return `<li style="--tc:${TYPES[b.type].color}">
+          ${medallion(p.bossId, 'sm')}
+          <div class="wb-body"><b>${esc(b.name)}</b><span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}</span></div>
+          <span class="order-num">${i + 1}</span>
+        </li>`;
+      }).join('');
+  }
+  const count = $('#warband-count');
+  if (count) count.textContent = `${app.squad.length} / ${SQUAD_CAP} chosen`;
+  const btn = $('#begin-btn');
+  if (btn) {
+    btn.disabled = app.squad.length === 0;
+    btn.textContent = app.squad.length === 0
+      ? 'Pick at least one boss'
+      : `Begin battle · ${app.squad.length} boss${app.squad.length === 1 ? '' : 'es'}`;
+  }
+}
+
+function freeChampion() {
+  const used = new Set(app.squad.map((p) => p.championId));
+  const c = CHAMPIONS.find((ch) => !used.has(ch.id));
+  return (c || CHAMPIONS[0]).id;
+}
+
+function togglePick(bossId) {
+  const i = app.squad.findIndex((p) => p.bossId === bossId);
+  if (i >= 0) app.squad.splice(i, 1);
+  else {
+    if (app.squad.length >= SQUAD_CAP) return;
+    app.squad.push({ bossId, championId: freeChampion() });
+  }
+  renderSquadPickers();
+}
+
+function showSquad(stageId) {
+  app.stageId = stageId;
+  if (app.squadStageId !== stageId) {
+    app.squad = [];
+    app.squadStageId = stageId;
+  }
+  // Drop picks for bosses no longer owned and heal champion collisions.
+  app.squad = app.squad.filter((p) => p.bossId in app.save.roster).slice(0, SQUAD_CAP);
+  {
+    const used = new Set();
+    for (const p of app.squad) {
+      if (!p.championId || used.has(p.championId)) p.championId = CHAMPIONS.find((c) => !used.has(c.id)).id;
+      used.add(p.championId);
+    }
+  }
+  // Fresh visit: pre-select the strongest available warband so one click starts the fight.
+  if (app.squad.length === 0) {
+    app.squad = Save.rosterIds(app.save).slice(0, SQUAD_CAP)
+      .map((bossId, i) => ({ bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id }));
+  }
+
+  const stage = STAGE_BY_ID[stageId];
+  const bossEntry = stage.enemies.find((e) => e.isBoss);
+  const bossDef = BOSSES[bossEntry.boss];
+
+  // Only advertise element advantages the player can actually field right now.
+  const enemyTypes = [...new Set(stage.enemies.map((e) => BOSSES[e.boss].type))];
+  const counters = [...new Set(enemyTypes.map((t) => TYPES[t].losesTo))];
+  const rosterTypes = new Set(Save.rosterIds(app.save).map((id) => BOSSES[id].type));
+  const haveCounters = counters.filter((t) => rosterTypes.has(t));
+  const missingCounters = counters.filter((t) => !rosterTypes.has(t));
+  const vulnerable = [...new Set(enemyTypes.map((t) => TYPES[t].beats))].filter((t) => rosterTypes.has(t));
+  const exploitHtml = `
+    <p class="weak-line"><b>Exploit</b> ${haveCounters.length
+      ? `${haveCounters.map(typeChip).join(' ')} <span class="muted small">— these deal +50% to this host</span>`
+      : '<span class="muted small">no hard counter in your roster yet</span>'}${missingCounters.length
+      ? `<span class="muted small"> · their weakness is ${missingCounters.map((t) => TYPES[t].name).join(' / ')} (not yet bound)</span>` : ''}</p>
+    ${vulnerable.length
+      ? `<p class="weak-line care-line"><b>Careful</b> <span class="small">this host deals +50% damage to your ${vulnerable.map(typeChip).join(' ')} bosses</span></p>`
+      : ''}`;
+
+  $('#screen').innerHTML = `
+  <section class="screen squad-screen">
+    <a class="back" href="#/map">← War map</a>
+    <div class="stage-head">
+      <div class="stage-head-main">
+        <p class="kicker">Act ${stage.index} · ${esc(stage.region)}</p>
+        <h1>${esc(stage.name)}</h1>
+        <p class="lede">${esc(stage.intro)}</p>
+        <p class="objective-line"><b>Objective</b> ${esc(objectiveText(stage.objective, bossDef.name))}</p>
+        ${exploitHtml}
+      </div>
+      <div class="enemy-panel">
+        <h3>Enemy host <span class="muted small">${stage.enemies.length} units · power ${Math.round(stage.scale * 100)}%</span></h3>
+        <ul class="enemy-list">${enemyList(stage)}</ul>
+      </div>
+    </div>
+
+    <div class="squad-layout">
+      <div class="squad-pick">
+        <h2 class="section-title">Choose your warband <span class="muted">— click a boss to add or remove it</span></h2>
+        <div id="roster-grid" class="roster-grid"></div>
+      </div>
+      <aside class="warband-panel">
+        <h2 class="section-title">Warband <span class="muted" id="warband-count"></span></h2>
+        <ol id="warband-list" class="warband-list"></ol>
+        <p class="hint muted small">Deployment order matches the order you pick. Each champion can only ride one boss per battle.</p>
+        <button id="begin-btn" class="btn primary big stretch" type="button">Begin battle</button>
+      </aside>
+    </div>
+  </section>`;
+
+  const grid = $('#roster-grid');
+  grid.addEventListener('click', (e) => {
+    if (e.target.closest('[data-stop]') || e.target.closest('select')) return;
+    const card = e.target.closest('[data-boss]');
+    if (card) togglePick(card.dataset.boss);
+  });
+  grid.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target.closest('[data-stop]')) return;
+    const card = e.target.closest('[data-boss]');
+    if (card) { e.preventDefault(); togglePick(card.dataset.boss); }
+  });
+  grid.addEventListener('change', (e) => {
+    const sel = e.target.closest('select[data-champ]');
+    if (!sel) return;
+    const pick = app.squad.find((p) => p.bossId === sel.dataset.champ);
+    if (pick) { pick.championId = sel.value; renderSquadPickers(); }
+  });
+  $('#begin-btn').addEventListener('click', () => {
+    if (app.squad.length === 0) return;
+    startBattle(stageId);
+  });
+
+  renderSquadPickers();
+  window.scrollTo(0, 0);
+  return null;
+}
+
+function startBattle(stageId) {
+  if (app.squad.length === 0) return;
+  app.battle = R.createBattle({ stageId, squad: app.squad, linkMap: app.save.roster });
+  app.ui = null;
+  navigate(`#/battle/${stageId}`);
+}
+
+// ---------------------------------------------------------------------------
+// Screen: battle
+// ---------------------------------------------------------------------------
+function battleHtml(stage) {
+  const bossEntry = stage.enemies.find((e) => e.isBoss);
+  const objective = stage.objective.type === 'assassinate'
+    ? `Slay ${esc(BOSSES[bossEntry.boss].name)}`
+    : 'Rout the enemy';
+  return `
+  <section class="screen battle-screen">
+    <div class="battle-top">
+      <a class="back" href="#/map" title="Abandon this battle">← Retreat</a>
+      <div class="battle-title">
+        <h1>${esc(stage.name)}</h1>
+        <span class="obj-tag">${objective}</span>
+      </div>
+      <div class="round-badge">Round <strong id="round-num">1</strong></div>
+    </div>
+    <div class="battle-layout">
+      <div class="board-col">
+        <div class="board-wrap">
+          <canvas id="board" width="640" height="576" aria-label="Battlefield"></canvas>
+          <div id="banner" class="banner"></div>
+          <div id="result" class="result hidden"></div>
+        </div>
+        <div class="action-bar">
+          <div id="preview" class="preview-line"></div>
+          <div class="actions">
+            <button id="btn-attack" class="btn action" type="button">Attack</button>
+            <button id="btn-skill" class="btn action" type="button">Boss Skill</button>
+            <button id="btn-champion" class="btn action" type="button">Champion Skill</button>
+            <button id="btn-end" class="btn action ghost" type="button">End Turn</button>
+          </div>
+        </div>
+      </div>
+      <aside class="battle-side">
+        <div id="active-card" class="card active-card"></div>
+        <div id="inspect-card" class="card inspect-card"></div>
+        <div id="queue-card" class="card queue-card"></div>
+        <div id="log-card" class="card log-card"><h3>Battle log</h3><ul id="log-list"></ul></div>
+      </aside>
+    </div>
+  </section>`;
+}
+
+function later(fn, ms) {
+  const ui = app.ui;
+  if (!ui) return 0;
+  const id = window.setTimeout(() => {
+    if (app.ui === ui) {
+      const i = ui.timers.indexOf(id);
+      if (i >= 0) ui.timers.splice(i, 1);
+    }
+    fn();
+  }, ms);
+  ui.timers.push(id);
+  return id;
+}
+
+function setBanner(text, kind) {
+  const el = app.battleEls && app.battleEls.banner;
+  if (!el) return;
+  el.textContent = text;
+  el.className = `banner show ${kind || ''}`;
+  window.clearTimeout(el._hideTimer);
+  el._hideTimer = window.setTimeout(() => el.classList.remove('show'), 1400);
+}
+
+// --- sidebar fragments -----------------------------------------------------
+function hpClass(pct) {
+  return pct > 50 ? '' : pct > 25 ? 'warn' : 'crit';
+}
+
+function unitCardHtml(u) {
+  const b = BOSSES[u.bossId];
+  const champ = u.championId ? CHAMPION_BY_ID[u.championId] : null;
+  const skill = b.skill;
+  const cdText = u.skillCd > 0 ? `Cooling down · ${u.skillCd} turn${u.skillCd > 1 ? 's' : ''}` : 'Ready';
+  const statusTags = [];
+  if (R.hasStatus(u, 'slow')) statusTags.push('<span class="stag slow">Slowed</span>');
+  if (R.statusOf(u, 'atkUp')) statusTags.push(`<span class="stag buff">+${R.statusOf(u, 'atkUp').pct}% ATK</span>`);
+  if (R.statusOf(u, 'haste')) statusTags.push(`<span class="stag buff">+${R.statusOf(u, 'haste').add} Move</span>`);
+  if (R.shieldOf(u) > 0) statusTags.push(`<span class="stag shield">Shield ${R.shieldOf(u)}</span>`);
+  const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
+  return `
+  <div class="card-head" style="--tc:${TYPES[b.type].color}">
+    ${medallion(u.bossId, 'md')}
+    <div class="card-title">
+      <div class="ct-name">${esc(b.name)}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+      <div class="ct-sub">${esc(b.epithet)}</div>
+      <div class="ct-tags">${typeChip(b.type)}<span class="${u.team === 'player' ? 't-player' : 't-enemy'}">${u.team === 'player' ? 'Your warband' : 'Enemy'}</span></div>
+    </div>
+  </div>
+  <div class="hpbar ${hpClass(pct)}"><span style="width:${pct}%"></span><b>${u.hp} / ${u.maxHp} HP</b></div>
+  ${statusTags.length ? `<div class="status-row">${statusTags.join('')}</div>` : ''}
+  <div class="stat-row">
+    <span>ATK <b>${Math.round(R.effAtk(u))}</b></span>
+    <span>DEF <b>${u.def}</b></span>
+    <span>SPD <b>${u.spd}</b></span>
+    <span>MOVE <b>${R.moveRange(u)}</b></span>
+    <span>RNG <b>${u.range}</b></span>
+  </div>
+  <div class="skill-block">
+    <div class="sk-head"><b>${esc(skill.name)}</b><span class="cd ${u.skillCd > 0 ? 'cool' : 'ready'}">${cdText}</span></div>
+    <p>${esc(skill.desc)}</p>
+  </div>
+  ${champ ? `<div class="skill-block champ">
+    <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : 'Once per battle'}</span></div>
+    <p>${esc(champ.skill.desc)}</p>
+  </div>` : ''}`;
+}
+
+function queueHtml(st) {
+  const rows = [];
+  for (let i = st.turnIdx; i < st.order.length; i++) {
+    const u = R.getUnit(st, st.order[i]);
+    if (!u || !u.alive) continue;
+    const b = BOSSES[u.bossId];
+    const active = st.activeUid === u.uid;
+    const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
+    rows.push(`
+      <li class="tq-row ${active ? 'now' : ''} ${u.team === 'enemy' ? 'foe' : ''}" style="--tc:${TYPES[b.type].color}">
+        ${medallion(u.bossId, 'xs')}
+        <span class="tq-name">${esc(b.name)}</span>
+        <span class="tq-hp"><i style="width:${pct}%"></i></span>
+        <span class="tq-spd">${u.spd}</span>
+      </li>`);
+  }
+  return `<h3>Turn order <span class="muted small">round ${st.round} · by Speed</span></h3>
+    <ul class="turn-queue">${rows.length ? rows.join('') : '<li class="muted small">No units left this round.</li>'}</ul>`;
+}
+
+function logHtml(st) {
+  const lines = st.log.slice(-9).reverse();
+  return `<h3>Battle log</h3><ul class="log-list">${lines.map((l) => `<li><span class="log-round">R${l.round}</span>${esc(l.text)}</li>`).join('')}</ul>`;
+}
+
+// --- previews ---------------------------------------------------------------
+function previewChip(p) {
+  const cls = p.mult > 1 ? 'eff-up' : p.mult < 1 ? 'eff-down' : '';
+  const arrow = p.mult > 1 ? ' ▲' : p.mult < 1 ? ' ▼' : '';
+  let out = `<span class="pv ${cls}"><b>${esc(p.name)}</b> −${p.amount}${arrow}`;
+  if (p.shield > 0) out += ` <span class="pv-note">(shield ${Math.min(p.amount, p.shield)})</span>`;
+  if (p.kills) out += ' <span class="pv-kill">DOWN</span>';
+  else out += ` <span class="pv-note">→ ${p.hpAfter} HP</span>`;
+  return out + '</span>';
+}
+
+function previewHtml(st, ui, u) {
+  if (!u) return '';
+  if (u.team !== 'player') return `<span class="dim">Enemy turn — ${esc(u.name)} is acting…</span>`;
+  if (ui.busy) return '';
+  const k = ui.hover ? `${ui.hover.x},${ui.hover.y}` : null;
+  const onTarget = k && ui.hl.targets && ui.hl.targets[k];
+
+  if (ui.mode === 'attack') {
+    if (onTarget) {
+      const target = R.unitAt(st, ui.hover.x, ui.hover.y);
+      if (target) {
+        const p = R.previewAttack(st, u.uid, target.uid);
+        const label = effectivenessLabel(p.mult);
+        return `<span class="pv-lead">Attack →</span> ${previewChip(p)} <span class="dim">${label}</span>`;
+      }
+    }
+    return 'Choose a target in range. <span class="dim">Esc or right-click cancels.</span>';
+  }
+  if (ui.mode === 'skill') {
+    const skill = BOSSES[u.bossId].skill;
+    if (onTarget) {
+      const ps = R.previewSkill(st, u.uid, ui.hover);
+      if (ps.length) return `<span class="pv-lead">${esc(skill.name)} →</span> ${ps.map(previewChip).join(' ')}`;
+    }
+    return `Choose where to aim <b>${esc(skill.name)}</b>. <span class="dim">Esc or right-click cancels.</span>`;
+  }
+  if (u.moved && u.acted) return 'Turn complete…';
+  if (!u.moved && !u.acted) return '<span class="dim">Click a blue tile to move, click an enemy in range to attack, or pick an action below.</span>';
+  if (u.moved && !u.acted) return '<span class="dim">Moved. Now attack, use a skill, or end your turn.</span>';
+  return '<span class="dim">Acted. You may still move, or end your turn.</span>';
+}
+
+// --- highlights -------------------------------------------------------------
+function plusTiles(center, radius, st) {
+  const out = [];
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dx = -radius; dx <= radius; dx++) {
+      if (Math.abs(dx) + Math.abs(dy) > radius) continue;
+      const x = center.x + dx, y = center.y + dy;
+      if (x < 0 || y < 0 || x >= st.w || y >= st.h) continue;
+      out.push({ x, y });
+    }
+  }
+  return out;
+}
+
+function aoeTiles(st, u, tile) {
+  const s = BOSSES[u.bossId].skill;
+  if (s.shape === 'single') return [tile];
+  if (s.shape === 'burst') return plusTiles(tile, s.radius, st);
+  if (s.shape === 'self') return plusTiles({ x: u.x, y: u.y }, s.radius, st);
+  if (s.shape === 'line') {
+    const dx = Math.sign(tile.x - u.x), dy = Math.sign(tile.y - u.y);
+    if (dx !== 0 && dy !== 0) return [];
+    const out = [];
+    for (let i = 1; i <= s.length; i++) {
+      const x = u.x + dx * i, y = u.y + dy * i;
+      if (x < 0 || y < 0 || x >= st.w || y >= st.h) break;
+      if (st.terrain[y][x] === 'wall') break;
+      out.push({ x, y });
+      if (x === tile.x && y === tile.y) break;
+    }
+    return out;
+  }
+  return [];
+}
+
+function computeHighlights() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui) return;
+  const u = R.activeUnit(st);
+  const hl = { move: {}, targets: {} };
+  if (u && u.team === 'player' && !st.result && !ui.busy) {
+    if (!u.moved) {
+      for (const k of R.reachableTiles(st, u.uid).keys()) hl.move[k] = true;
+    }
+    if (ui.mode === 'attack') {
+      for (const e of R.attackTargets(st, u.uid)) hl.targets[`${e.x},${e.y}`] = true;
+    } else if (ui.mode === 'skill') {
+      for (const t of R.skillTargets(st, u.uid)) hl.targets[`${t.x},${t.y}`] = true;
+    }
+  }
+  ui.hl = hl;
+  ui.aoe = [];
+  if (u && ui.mode === 'skill' && ui.hover && hl.targets[`${ui.hover.x},${ui.hover.y}`]) {
+    ui.aoe = aoeTiles(st, u, ui.hover);
+  }
+}
+
+// --- DOM refresh --------------------------------------------------------------
+function setActionButton(btn, enabled, html, active) {
+  if (!btn) return;
+  btn.disabled = !enabled;
+  btn.classList.toggle('active', !!active);
+  if (btn.dataset.html !== html) {
+    btn.innerHTML = html;
+    btn.dataset.html = html;
+  }
+}
+
+function refresh() {
+  const st = app.battle, ui = app.ui, el = app.battleEls;
+  if (!st || !ui || !el) return;
+  computeHighlights();
+
+  const u = R.activeUnit(st);
+  el.roundNum.textContent = String(st.round);
+
+  el.activeCard.innerHTML = u ? unitCardHtml(u) : '';
+  el.activeCard.classList.toggle('enemy', !!(u && u.team === 'enemy'));
+  el.activeCard.classList.toggle('hidden', !u);
+
+  const ins = ui.inspectUid ? R.getUnit(st, ui.inspectUid) : null;
+  if (ins && ins.alive && (!u || ins.uid !== u.uid)) {
+    el.inspectCard.innerHTML = `<h3 class="card-h">Inspecting</h3>${unitCardHtml(ins)}`;
+    el.inspectCard.classList.add('has-unit');
+  } else {
+    el.inspectCard.innerHTML = '<h3 class="card-h">Inspecting</h3><p class="muted small">Hover any unit on the field to read its stats and skills.</p>';
+    el.inspectCard.classList.remove('has-unit');
+  }
+
+  el.queueCard.innerHTML = queueHtml(st);
+  el.logCard.innerHTML = logHtml(st);
+
+  const isPlayerTurn = !!u && u.team === 'player' && !st.result && !ui.busy;
+  const canAct = isPlayerTurn && !u.acted;
+  const skill = u ? BOSSES[u.bossId].skill : null;
+  const attackOk = canAct && R.attackTargets(st, u.uid).length > 0;
+  const skillOk = canAct && R.skillTargets(st, u.uid).length > 0;
+  const champ = u && u.championId ? CHAMPION_BY_ID[u.championId] : null;
+  const champOk = canAct && !!champ && !u.championUsed;
+
+  setActionButton(el.btnAttack,
+    attackOk || ui.mode === 'attack',
+    ui.mode === 'attack' ? 'Cancel attack' : 'Attack',
+    ui.mode === 'attack');
+
+  const cdLabel = !u ? '' : u.skillCd > 0 ? `CD ${u.skillCd}` : 'Ready';
+  setActionButton(el.btnSkill,
+    skillOk || ui.mode === 'skill',
+    `Boss Skill<span class="btn-sub">${esc(skill ? skill.name : '')}${cdLabel ? ' · ' + cdLabel : ''}</span>`,
+    ui.mode === 'skill');
+
+  setActionButton(el.btnChampion,
+    champOk,
+    champ
+      ? `Champion Skill<span class="btn-sub">${esc(champ.name)} · ${esc(champ.skill.name)}${u.championUsed ? ' · used' : ''}</span>`
+      : 'Champion Skill<span class="btn-sub">no champion</span>',
+    false);
+
+  setActionButton(el.btnEnd, isPlayerTurn, 'End Turn', false);
+
+  el.preview.innerHTML = previewHtml(st, ui, u);
+}
+
+// --- battle flow ---------------------------------------------------------------
+function afterTurnStart() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui) return;
+  if (st.result) { finishLater(500); return; }
+  const u = R.activeUnit(st);
+  if (!u) { finishLater(500); return; }
+
+  ui.mode = 'idle';
+  ui.hover = null;
+  ui.aoe = [];
+
+  if (u.team === 'enemy') {
+    ui.busy = true;
+    setBanner(`Enemy turn · ${u.name}`, 'enemy');
+    refresh();
+    later(() => runEnemyTurn(u.uid), 480);
+  } else {
+    ui.busy = false;
+    setBanner(`Your turn · ${u.name}`, 'player');
+    refresh();
+  }
+}
+
+function runEnemyTurn(uid) {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui) return;
+  if (st.result) { finishLater(450); return; }
+  const unit = R.getUnit(st, uid);
+  if (!unit || !unit.alive || st.activeUid !== uid) { afterTurnStart(); return; }
+
+  const steps = AI.planAiTurn(st, uid);
+  let i = 0;
+
+  const next = () => {
+    if (app.battle !== st || app.ui !== ui) return;
+    if (st.result) { finishLater(450); return; }
+    if (i >= steps.length) { afterTurnStart(); return; }
+    const step = steps[i++];
+    const actor = R.getUnit(st, uid);
+    if (!actor) { afterTurnStart(); return; }
+
+    if (step.type === 'move') {
+      R.executeStep(st, step, uid);
+      refresh();
+      later(next, 280);
+      return;
+    }
+    if (step.type === 'end') {
+      const events = R.executeStep(st, step, uid);
+      if (app.view) app.view.addEvents(events);
+      if (st.result) { finishLater(450); return; }
+      afterTurnStart();
+      return;
+    }
+    // attack / skill: flash the victims, then apply
+    if (step.type === 'attack') {
+      const target = R.getUnit(st, step.targetUid);
+      if (target && app.view) app.view.flash(target.uid);
+    }
+    const events = R.executeStep(st, step, uid);
+    for (const e of events) if (e.uid) app.view && app.view.flash(e.uid);
+    if (app.view) app.view.addEvents(events);
+    refresh();
+    if (st.result) { finishLater(650); return; }
+    later(next, 560);
+  };
+  next();
+}
+
+function performPlayerAction(fn) {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.busy || st.result) return;
+  const events = fn();
+  ui.mode = 'idle';
+  if (!events || events.length === 0) { refresh(); return; }
+  if (app.view) app.view.addEvents(events);
+  refresh();
+  if (st.result) { finishLater(650); return; }
+  autoEndIfDone();
+}
+
+function autoEndIfDone() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.busy || st.result) return false;
+  const u = R.activeUnit(st);
+  if (!u || u.team !== 'player' || !(u.moved && u.acted)) return false;
+  ui.busy = true;
+  ui.mode = 'idle';
+  refresh();
+  later(() => {
+    const events = R.endTurn(st);
+    if (app.view) app.view.addEvents(events);
+    afterTurnStart();
+  }, 420);
+  return true;
+}
+
+function finishLater(ms = 550) {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.resultShown || ui.finishing) return;
+  ui.finishing = true;
+  ui.busy = true;
+  ui.mode = 'idle';
+  refresh();
+  later(() => { ui.finishing = false; finishBattle(); }, ms);
+}
+
+function finishBattle() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.resultShown) return;
+  ui.resultShown = true;
+  ui.finishing = false;
+  ui.busy = true;
+  ui.mode = 'idle';
+  const result = st.result || 'draw';
+  let summary = null;
+  if (result === 'win') summary = Save.applyVictory(app.save, st.stageId, app.squad);
+  if (app.view) app.view.stop();
+  const el = app.battleEls.banner;
+  if (el) el.classList.remove('show');
+  computeHighlights();
+  renderResult(result, summary, st);
+  refresh();
+}
+
+function renderResult(result, summary, st) {
+  const el = app.battleEls.result;
+  if (!el) return;
+  const stage = st.stage;
+  el.classList.remove('hidden');
+  if (result === 'win') {
+    const complete = Save.isCampaignComplete(app.save);
+    const gains = (summary ? summary.linkGains : []).map((g) => {
+      const b = BOSSES[g.bossId];
+      const up = g.after > g.before ? `+${g.after - g.before}` : 'max';
+      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm')}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em></span></li>`;
+    }).join('');
+    const newBoss = summary && summary.newBoss ? BOSSES[summary.newBoss] : null;
+    el.innerHTML = `
+      <div class="result-inner win">
+        <p class="kicker">Act ${stage.index} cleared</p>
+        <h2>Victory</h2>
+        <p class="result-line">${esc(stage.rewardLine)}</p>
+        ${newBoss ? `<div class="unlock-card" style="--tc:${TYPES[newBoss.type].color}">
+          ${medallion(newBoss.id, 'lg')}
+          <div>
+            <div class="unlock-kicker">New boss bound</div>
+            <div class="unlock-name">${esc(newBoss.name)} <em>${esc(newBoss.epithet)}</em></div>
+            <div class="row-gap">${typeChip(newBoss.type)}<span class="muted small">joins at Link ${Save.NEW_BOSS_LINK}%</span></div>
+            <p class="small muted">${esc(newBoss.blurb)}</p>
+          </div>
+        </div>` : ''}
+        ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${complete ? '<p class="complete-note">All five realms are yours. Replay any act with a stronger warband — every boss can reach Link 100%.</p>' : ''}
+        <div class="result-actions">
+          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn" href="#/squad/${stage.id}">Battle again</a>
+        </div>
+      </div>`;
+  } else {
+    const stalemate = result === 'draw';
+    el.innerHTML = `
+      <div class="result-inner lose">
+        <p class="kicker">${stalemate ? 'Stalemate' : 'Defeat'}</p>
+        <h2>${stalemate ? 'The battle stalls' : 'Your warband falls'}</h2>
+        <p class="result-line">${stalemate
+          ? 'Neither side could break the other. Regroup and try a different approach.'
+          : `The enemy still holds ${esc(stage.name)}. Regroup, fix your matchups, and march again.`}</p>
+        <div class="result-actions">
+          <a class="btn primary" href="#/squad/${stage.id}">Reform the warband</a>
+          <a class="btn" href="#/map">Return to the war map</a>
+        </div>
+      </div>`;
+  }
+}
+
+// --- pointer handling ---------------------------------------------------------------
+function handleHover(tile) {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui) return;
+  ui.hover = tile;
+  const occ = tile ? R.unitAt(st, tile.x, tile.y) : null;
+  ui.inspectUid = occ ? occ.uid : null;
+  refresh();
+}
+
+function handleCancel() {
+  const ui = app.ui;
+  if (!ui) return;
+  if (ui.mode !== 'idle') { ui.mode = 'idle'; refresh(); }
+}
+
+function handleTileClick(tile) {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.busy || st.result || ui.resultShown) return;
+  const u = R.activeUnit(st);
+  if (!u || u.team !== 'player') return;
+
+  if (ui.mode === 'attack') {
+    const target = R.attackTargets(st, u.uid).find((e) => e.x === tile.x && e.y === tile.y);
+    if (target) { performPlayerAction(() => R.performAttack(st, u.uid, target.uid)); return; }
+    ui.mode = 'idle'; refresh(); return;
+  }
+  if (ui.mode === 'skill') {
+    const ok = R.skillTargets(st, u.uid).some((t) => t.x === tile.x && t.y === tile.y);
+    if (ok) { performPlayerAction(() => R.useBossSkill(st, u.uid, tile)); return; }
+    ui.mode = 'idle'; refresh(); return;
+  }
+
+  // Idle: move if the tile is reachable.
+  if (!u.moved && R.reachableTiles(st, u.uid).has(`${tile.x},${tile.y}`)) {
+    R.moveUnit(st, u.uid, tile.x, tile.y);
+    refresh();
+    autoEndIfDone();
+    return;
+  }
+  // Idle: clicking an enemy in range attacks it directly.
+  if (!u.acted) {
+    const target = R.attackTargets(st, u.uid).find((e) => e.x === tile.x && e.y === tile.y);
+    if (target) { performPlayerAction(() => R.performAttack(st, u.uid, target.uid)); return; }
+  }
+}
+
+// --- battle button handlers ---------------------------------------------------------
+function toggleAttackMode() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.busy || st.result) return;
+  const u = R.activeUnit(st);
+  if (!u || u.team !== 'player' || u.acted) return;
+  if (ui.mode === 'attack') ui.mode = 'idle';
+  else if (R.attackTargets(st, u.uid).length > 0) ui.mode = 'attack';
+  refresh();
+}
+
+function toggleSkillMode() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.busy || st.result) return;
+  const u = R.activeUnit(st);
+  if (!u || u.team !== 'player' || u.acted) return;
+  const skill = BOSSES[u.bossId].skill;
+  if (ui.mode === 'skill') { ui.mode = 'idle'; refresh(); return; }
+  if (R.skillTargets(st, u.uid).length === 0) return;
+  if (skill.shape === 'self') {
+    // No aiming needed: fire immediately from the unit's tile.
+    performPlayerAction(() => R.useBossSkill(st, u.uid, { x: u.x, y: u.y }));
+    return;
+  }
+  ui.mode = 'skill';
+  refresh();
+}
+
+function useChampionNow() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.busy || st.result) return;
+  const u = R.activeUnit(st);
+  if (!u || u.team !== 'player' || u.acted || !u.championId || u.championUsed) return;
+  performPlayerAction(() => R.useChampionSkill(st, u.uid));
+}
+
+function endTurnNow() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.busy || st.result) return;
+  const u = R.activeUnit(st);
+  if (!u || u.team !== 'player') return;
+  ui.busy = true;
+  ui.mode = 'idle';
+  refresh();
+  later(() => {
+    const events = R.endTurn(st);
+    if (app.view) app.view.addEvents(events);
+    afterTurnStart();
+  }, 200);
+}
+
+// --- mount battle ---------------------------------------------------------------------
+function showBattle() {
+  const st = app.battle;
+  if (!st) return null;
+  const ui = {
+    mode: 'idle',
+    hover: null,
+    inspectUid: null,
+    hl: { move: {}, targets: {} },
+    aoe: [],
+    busy: true,
+    finishing: false,
+    timers: [],
+    resultShown: false,
+  };
+  app.ui = ui;
+  $('#screen').innerHTML = battleHtml(st.stage);
+
+  const el = {
+    roundNum: $('#round-num'),
+    banner: $('#banner'),
+    result: $('#result'),
+    preview: $('#preview'),
+    btnAttack: $('#btn-attack'),
+    btnSkill: $('#btn-skill'),
+    btnChampion: $('#btn-champion'),
+    btnEnd: $('#btn-end'),
+    activeCard: $('#active-card'),
+    inspectCard: $('#inspect-card'),
+    queueCard: $('#queue-card'),
+    logCard: $('#log-card'),
+  };
+  app.battleEls = el;
+
+  const view = new BattleView($('#board'), {
+    getState: () => app.battle,
+    getUi: () => app.ui,
+    onTileClick: handleTileClick,
+    onHover: handleHover,
+    onCancel: handleCancel,
+  });
+  app.view = view;
+  view.start();
+
+  el.btnAttack.addEventListener('click', toggleAttackMode);
+  el.btnSkill.addEventListener('click', toggleSkillMode);
+  el.btnChampion.addEventListener('click', useChampionNow);
+  el.btnEnd.addEventListener('click', endTurnNow);
+
+  window.scrollTo(0, 0);
+  if (!app.save.helpSeen) {
+    app.save.helpSeen = true;
+    Save.persistSave(app.save);
+    openHelp();
+  }
+  afterTurnStart();
+
+  return () => {
+    for (const id of ui.timers) window.clearTimeout(id);
+    ui.timers = [];
+    if (el.banner) window.clearTimeout(el.banner._hideTimer);
+    if (app.view === view) { view.destroy(); app.view = null; }
+    app.battle = null;
+    app.ui = null;
+    app.battleEls = null;
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+export function initApp() {
+  app.save = Save.loadSave();
+  window.addEventListener('hashchange', router);
+
+  const modal = $('#modal');
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal || e.target.closest('[data-close-modal]')) closeModal();
+    });
+  }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-help]')) openHelp();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();
+  });
+
+  router();
+}
+
+// Handles used by the automated browser smoke test (scripts/smoke.mjs).
+export function getApp() {
+  return app;
+}
+export function getDebugApi() {
+  return { app, rules: R, ai: AI };
+}

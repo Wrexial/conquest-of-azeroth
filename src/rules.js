@@ -1,0 +1,574 @@
+// Pure rules engine. No DOM, no randomness: every function here can be unit
+// tested headlessly (see tests/engine.test.mjs).
+
+import {
+  BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
+  typeMult, MAP_W, MAP_H,
+} from './data.js';
+
+export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const MAX_ROUNDS = 80;
+
+const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough' };
+const TERRAIN_COST = { floor: 1, rough: 2, lava: 2 };
+
+export const key = (x, y) => `${x},${y}`;
+export const parseKey = (k) => k.split(',').map(Number);
+export const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+
+// ---------------------------------------------------------------------------
+// Small queries
+// ---------------------------------------------------------------------------
+export const getUnit = (state, uid) => state.units.find(u => u.uid === uid) || null;
+export const activeUnit = (state) => (state.activeUid ? getUnit(state, state.activeUid) : null);
+export const aliveUnits = (state, team) => state.units.filter(u => u.alive && u.team === team);
+export const enemiesOf = (state, unit) => state.units.filter(u => u.alive && u.team !== unit.team);
+export const alliesOf = (state, unit) => state.units.filter(u => u.alive && u.team === unit.team);
+export const inBounds = (state, x, y) => x >= 0 && y >= 0 && x < state.w && y < state.h;
+export const terrainAt = (state, x, y) => (inBounds(state, x, y) ? state.terrain[y][x] : 'wall');
+export const unitAt = (state, x, y) => state.units.find(u => u.alive && u.x === x && u.y === y) || null;
+export const objectiveBoss = (state) => state.units.find(u => u.team === 'enemy' && u.isBoss) || null;
+
+export function hasStatus(u, kind) {
+  return u.statuses.some(s => s.kind === kind);
+}
+export function statusOf(u, kind) {
+  return u.statuses.find(s => s.kind === kind) || null;
+}
+export function shieldOf(u) {
+  return u.statuses.reduce((n, s) => (s.kind === 'shield' ? n + s.amount : n), 0);
+}
+export function effAtk(u) {
+  const boost = statusOf(u, 'atkUp');
+  return boost ? u.atk * (1 + boost.pct / 100) : u.atk;
+}
+export function moveRange(u) {
+  let m = u.move;
+  if (hasStatus(u, 'slow')) m -= 2;
+  const haste = statusOf(u, 'haste');
+  if (haste) m += haste.add;
+  return Math.max(1, m);
+}
+
+function addStatus(u, status) {
+  if (status.kind === 'slow' || status.kind === 'haste') {
+    u.statuses = u.statuses.filter(s => s.kind !== status.kind);
+    u.statuses.push(status);
+  } else if (status.kind === 'atkUp') {
+    const existing = statusOf(u, 'atkUp');
+    if (existing) existing.turns = Math.max(existing.turns, status.turns);
+    else u.statuses.push({ ...status });
+  } else {
+    u.statuses.push({ ...status });
+  }
+}
+
+function tickStatuses(u) {
+  for (const s of u.statuses) {
+    if (typeof s.turns === 'number') s.turns -= 1;
+  }
+  u.statuses = u.statuses.filter(s => typeof s.turns !== 'number' || s.turns > 0);
+}
+
+// ---------------------------------------------------------------------------
+// Battle construction
+// ---------------------------------------------------------------------------
+// Stats a boss will have in battle. Link (0-100) adds up to +40% HP and ATK for
+// player units; stage `scale` does the same for enemies. DEF/SPD are fixed.
+export function playerStats(bossId, link = 0) {
+  const b = BOSSES[bossId];
+  const mul = 1 + (link / 100) * 0.4;
+  return { hp: Math.round(b.hp * mul), atk: Math.round(b.atk * mul), def: b.def, spd: b.spd, move: b.move, range: b.range };
+}
+
+export function makeUnit({ uid, bossId, championId = null, team, x, y, link = 0, scale = 1, isBoss = false }) {
+  const b = BOSSES[bossId];
+  if (!b) throw new Error(`Unknown boss: ${bossId}`);
+  const stats = team === 'player'
+    ? playerStats(bossId, link)
+    : {
+      hp: Math.round(b.hp * scale), atk: Math.round(b.atk * scale),
+      def: b.def, spd: b.spd, move: b.move, range: b.range,
+    };
+  return {
+    uid, bossId, name: b.name, epithet: b.epithet, type: b.type,
+    championId, team, x, y,
+    hp: stats.hp, maxHp: stats.hp,
+    atk: stats.atk, def: stats.def, spd: stats.spd,
+    move: stats.move, range: stats.range,
+    link, scale, isBoss,
+    moved: false, acted: false,
+    skillCd: 0, skillCdMax: b.skill.cd,
+    championUsed: false,
+    statuses: [],
+    alive: true,
+  };
+}
+
+export function createBattle({ stageId, squad, linkMap = {} }) {
+  const stage = STAGE_BY_ID[stageId];
+  if (!stage) throw new Error(`Unknown stage: ${stageId}`);
+  const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
+
+  const units = [];
+  squad.slice(0, Math.min(squad.length, stage.playerSpawns.length)).forEach((pick, i) => {
+    const [x, y] = stage.playerSpawns[i];
+    units.push(makeUnit({
+      uid: `p${i}`, bossId: pick.bossId, championId: pick.championId || null,
+      team: 'player', x, y, link: linkMap[pick.bossId] || 0,
+    }));
+  });
+  stage.enemies.forEach((e, i) => {
+    units.push(makeUnit({
+      uid: `e${i}`, bossId: e.boss, team: 'enemy', x: e.x, y: e.y,
+      scale: stage.scale, isBoss: !!e.isBoss,
+    }));
+  });
+
+  const state = {
+    stageId, stage, w: MAP_W, h: MAP_H, terrain, units,
+    round: 1, order: [], turnIdx: 0, activeUid: null,
+    objective: stage.objective, result: null, log: [],
+  };
+  startRound(state);
+  return state;
+}
+
+function log(state, text) {
+  state.log.push({ round: state.round, text });
+  if (state.log.length > 100) state.log.shift();
+}
+
+// ---------------------------------------------------------------------------
+// Turn flow
+// ---------------------------------------------------------------------------
+function startRound(state) {
+  state.order = state.units
+    .filter(u => u.alive)
+    .sort((a, b) => (b.spd - a.spd)
+      || ((a.team === 'player' ? 0 : 1) - (b.team === 'player' ? 0 : 1))
+      || a.uid.localeCompare(b.uid))
+    .map(u => u.uid);
+  state.turnIdx = 0;
+  beginTurn(state);
+}
+
+function beginTurn(state) {
+  const u = state.order[state.turnIdx] ? getUnit(state, state.order[state.turnIdx]) : null;
+  if (!u || !u.alive) { advanceTurn(state); return; }
+  state.activeUid = u.uid;
+  u.moved = false;
+  u.acted = false;
+  if (u.skillCd > 0) u.skillCd -= 1;
+}
+
+function advanceTurn(state) {
+  state.turnIdx += 1;
+  while (state.turnIdx < state.order.length && !getUnit(state, state.order[state.turnIdx]).alive) {
+    state.turnIdx += 1;
+  }
+  if (state.turnIdx >= state.order.length) {
+    state.round += 1;
+    if (state.round > MAX_ROUNDS) { state.result = 'draw'; state.activeUid = null; return; }
+    startRound(state);
+  } else {
+    beginTurn(state);
+  }
+}
+
+export function checkResult(state) {
+  if (state.result) return state.result;
+  const players = aliveUnits(state, 'player');
+  const enemies = aliveUnits(state, 'enemy');
+  if (players.length === 0) state.result = 'lose';
+  else if (enemies.length === 0) state.result = 'win';
+  else if (state.objective.type === 'assassinate') {
+    const boss = objectiveBoss(state);
+    if (!boss || !boss.alive) state.result = 'win';
+  }
+  return state.result;
+}
+
+// ---------------------------------------------------------------------------
+// Movement
+// ---------------------------------------------------------------------------
+export function reachableTiles(state, uid) {
+  const u = getUnit(state, uid);
+  const out = new Map();
+  if (!u || !u.alive || u.moved) return out;
+  const max = moveRange(u);
+  const best = new Map([[key(u.x, u.y), 0]]);
+  const frontier = [{ x: u.x, y: u.y, cost: 0 }];
+
+  while (frontier.length) {
+    let bi = 0;
+    for (let i = 1; i < frontier.length; i++) if (frontier[i].cost < frontier[bi].cost) bi = i;
+    const cur = frontier.splice(bi, 1)[0];
+    if (cur.cost > best.get(key(cur.x, cur.y))) continue;
+
+    for (const [dx, dy] of DIRS) {
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (!inBounds(state, nx, ny)) continue;
+      const t = terrainAt(state, nx, ny);
+      if (t === 'wall') continue;
+      const occ = unitAt(state, nx, ny);
+      if (occ && occ.team !== u.team) continue; // enemies block movement
+      const nc = cur.cost + TERRAIN_COST[t];
+      if (nc > max) continue;
+      if (nc < (best.get(key(nx, ny)) ?? Infinity)) {
+        best.set(key(nx, ny), nc);
+        frontier.push({ x: nx, y: ny, cost: nc });
+      }
+    }
+  }
+  for (const [k, cost] of best) {
+    if (k === key(u.x, u.y)) continue;
+    const [x, y] = parseKey(k);
+    if (unitAt(state, x, y)) continue; // may pass through allies, cannot stop on them
+    out.set(k, cost);
+  }
+  return out;
+}
+
+export function moveUnit(state, uid, x, y) {
+  const u = getUnit(state, uid);
+  if (!u || !u.alive || state.activeUid !== uid) return false;
+  if (u.moved) return false;
+  if (!reachableTiles(state, uid).has(key(x, y))) return false;
+  u.x = x; u.y = y; u.moved = true;
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Line of sight & targeting
+// ---------------------------------------------------------------------------
+export function hasLos(state, x1, y1, x2, y2) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const steps = Math.max(Math.abs(dx), Math.abs(dy)) * 4;
+  if (steps === 0) return true;
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const x = Math.round(x1 + dx * t);
+    const y = Math.round(y1 + dy * t);
+    if ((x === x1 && y === y1) || (x === x2 && y === y2)) continue;
+    if (terrainAt(state, x, y) === 'wall') return false;
+  }
+  return true;
+}
+
+export function attackTargetsFrom(state, u, ox, oy) {
+  return enemiesOf(state, u).filter(e => {
+    const d = Math.abs(e.x - ox) + Math.abs(e.y - oy);
+    if (d > u.range) return false;
+    return u.range === 1 || hasLos(state, ox, oy, e.x, e.y);
+  });
+}
+
+export function attackTargets(state, uid) {
+  const u = getUnit(state, uid);
+  if (!u || !u.alive || u.acted) return [];
+  return attackTargetsFrom(state, u, u.x, u.y);
+}
+
+export function skillTargetsFrom(state, u, ox, oy) {
+  const s = BOSSES[u.bossId].skill;
+  const enemies = enemiesOf(state, u);
+  const out = [];
+  const origin = { x: ox, y: oy };
+
+  if (s.shape === 'single') {
+    for (const e of enemies) {
+      const d = Math.abs(e.x - ox) + Math.abs(e.y - oy);
+      if (d <= s.range && (s.range === 1 || hasLos(state, ox, oy, e.x, e.y))) out.push({ x: e.x, y: e.y });
+    }
+  } else if (s.shape === 'burst') {
+    for (let y = 0; y < state.h; y++) {
+      for (let x = 0; x < state.w; x++) {
+        const d = Math.abs(x - ox) + Math.abs(y - oy);
+        if (d > s.range) continue;
+        if (!s.ignoreLos && !hasLos(state, ox, oy, x, y)) continue;
+        if (enemies.some(e => Math.abs(e.x - x) + Math.abs(e.y - y) <= s.radius)) out.push({ x, y });
+      }
+    }
+  } else if (s.shape === 'self') {
+    if (enemies.some(e => dist(e, origin) <= s.radius)) out.push({ x: ox, y: oy });
+  } else if (s.shape === 'line') {
+    for (const [dx, dy] of DIRS) {
+      for (let i = 1; i <= s.length; i++) {
+        const x = ox + dx * i, y = oy + dy * i;
+        if (!inBounds(state, x, y)) break;
+        if (terrainAt(state, x, y) === 'wall') break;
+        if (enemies.some(e => e.x === x && e.y === y)) out.push({ x, y });
+      }
+    }
+  }
+  return out;
+}
+
+export function skillTargets(state, uid) {
+  const u = getUnit(state, uid);
+  if (!u || !u.alive || u.acted || u.skillCd > 0) return [];
+  return skillTargetsFrom(state, u, u.x, u.y);
+}
+
+export function skillHitsFrom(state, u, ox, oy, tx, ty) {
+  const s = BOSSES[u.bossId].skill;
+  const enemies = enemiesOf(state, u);
+
+  if (s.shape === 'single') {
+    return enemies.filter(e => e.x === tx && e.y === ty);
+  }
+  if (s.shape === 'burst') {
+    return enemies.filter(e => Math.abs(e.x - tx) + Math.abs(e.y - ty) <= s.radius);
+  }
+  if (s.shape === 'self') {
+    return enemies.filter(e => Math.abs(e.x - ox) + Math.abs(e.y - oy) <= s.radius);
+  }
+  if (s.shape === 'line') {
+    const dx = Math.sign(tx - ox), dy = Math.sign(ty - oy);
+    if ((dx !== 0 && dy !== 0) || (dx === 0 && dy === 0)) return [];
+    const hits = [];
+    for (let i = 1; i <= s.length; i++) {
+      const x = ox + dx * i, y = oy + dy * i;
+      if (!inBounds(state, x, y)) break;
+      if (terrainAt(state, x, y) === 'wall') break;
+      for (const e of enemies) if (e.x === x && e.y === y) hits.push(e);
+      if (x === tx && y === ty) break;
+    }
+    return hits;
+  }
+  return [];
+}
+
+// ---------------------------------------------------------------------------
+// Damage & effects
+// ---------------------------------------------------------------------------
+export function calcDamage(attacker, target, power = 1) {
+  const mult = typeMult(attacker.type, target.type);
+  const raw = effAtk(attacker) * power * mult * (1 - target.def / (target.def + 40));
+  return { amount: Math.max(1, Math.round(raw)), mult };
+}
+
+function absorbShield(u, incoming) {
+  let rest = incoming;
+  for (const s of u.statuses) {
+    if (s.kind !== 'shield' || rest <= 0) continue;
+    const a = Math.min(s.amount, rest);
+    s.amount -= a;
+    rest -= a;
+  }
+  u.statuses = u.statuses.filter(s => s.kind !== 'shield' || s.amount > 0);
+  return rest;
+}
+
+function damageUnit(attacker, target, power, events) {
+  const { amount, mult } = calcDamage(attacker, target, power);
+  const toHp = absorbShield(target, amount);
+  target.hp = Math.max(0, target.hp - toHp);
+  events.push({ type: 'damage', uid: target.uid, x: target.x, y: target.y, amount, toHp, mult });
+  let killed = false;
+  if (target.hp === 0 && target.alive) {
+    target.alive = false;
+    killed = true;
+    events.push({ type: 'kill', uid: target.uid, x: target.x, y: target.y });
+  }
+  return { amount, mult, toHp, killed };
+}
+
+function validateTurn(state, uid) {
+  const u = getUnit(state, uid);
+  if (!u || !u.alive) return null;
+  if (state.result) return null;
+  if (state.activeUid !== uid) return null;
+  if (u.acted) return null;
+  return u;
+}
+
+// ---------------------------------------------------------------------------
+// Actions (all return an array of events for the UI to animate)
+// ---------------------------------------------------------------------------
+export function performAttack(state, uid, targetUid) {
+  const u = validateTurn(state, uid);
+  if (!u) return [];
+  const target = getUnit(state, targetUid);
+  if (!target || !target.alive || target.team === u.team) return [];
+  if (!attackTargetsFrom(state, u, u.x, u.y).some(e => e.uid === targetUid)) return [];
+
+  const events = [];
+  const res = damageUnit(u, target, 1, events);
+  const tag = res.mult > 1 ? ' — super effective!' : res.mult < 1 ? ' — resisted.' : '';
+  log(state, `${u.name} hits ${target.name} for ${res.amount}${tag}`);
+  if (res.killed) log(state, `${target.name} falls.`);
+  u.acted = true;
+  return events;
+}
+
+export function useBossSkill(state, uid, tile) {
+  const u = validateTurn(state, uid);
+  if (!u || u.skillCd > 0) return [];
+  const skill = BOSSES[u.bossId].skill;
+  const valid = skillTargetsFrom(state, u, u.x, u.y).some(t => t.x === tile.x && t.y === tile.y);
+  if (!valid) return [];
+  const targets = skillHitsFrom(state, u, u.x, u.y, tile.x, tile.y);
+  if (targets.length === 0) return [];
+
+  const events = [];
+  for (const t of targets) {
+    const res = damageUnit(u, t, skill.power, events);
+    if (skill.slow && t.alive && !hasStatus(t, 'slow')) {
+      addStatus(t, { kind: 'slow', turns: 1 });
+      events.push({ type: 'slow', uid: t.uid, x: t.x, y: t.y });
+    }
+    if (res.killed) log(state, `${t.name} falls.`);
+  }
+  log(state, `${u.name} uses ${skill.name} — ${targets.length} target${targets.length > 1 ? 's' : ''} hit.`);
+  u.acted = true;
+  u.skillCd = skill.cd;
+  return events;
+}
+
+export function championSkillEffect(state, uid) {
+  const u = getUnit(state, uid);
+  if (!u || !u.championId) return null;
+  const champ = CHAMPION_BY_ID[u.championId];
+  return champ ? champ.skill : null;
+}
+
+export function useChampionSkill(state, uid) {
+  const u = validateTurn(state, uid);
+  if (!u || !u.championId || u.championUsed) return [];
+  const champ = CHAMPION_BY_ID[u.championId];
+  if (!champ) return [];
+  const eff = champ.skill;
+  const events = [];
+
+  for (const ally of alliesOf(state, u)) {
+    if (eff.effect === 'rally') {
+      addStatus(ally, { kind: 'atkUp', pct: eff.value, turns: 2 });
+      events.push({ type: 'buff', uid: ally.uid, x: ally.x, y: ally.y, text: `+${eff.value}% ATK` });
+    } else if (eff.effect === 'bulwark') {
+      addStatus(ally, { kind: 'shield', amount: eff.value });
+      events.push({ type: 'buff', uid: ally.uid, x: ally.x, y: ally.y, text: `Shield ${eff.value}` });
+    } else if (eff.effect === 'windstep') {
+      addStatus(ally, { kind: 'haste', add: eff.value, turns: 1 });
+      events.push({ type: 'buff', uid: ally.uid, x: ally.x, y: ally.y, text: `+${eff.value} Move` });
+    } else if (eff.effect === 'mend') {
+      const before = ally.hp;
+      ally.hp = Math.min(ally.maxHp, ally.hp + eff.value);
+      if (ally.hp > before) events.push({ type: 'heal', uid: ally.uid, x: ally.x, y: ally.y, amount: ally.hp - before });
+    }
+  }
+  log(state, `${champ.name} invokes ${eff.name}.`);
+  u.acted = true;
+  u.championUsed = true;
+  return events;
+}
+
+// ---------------------------------------------------------------------------
+// End of turn
+// ---------------------------------------------------------------------------
+export function endTurn(state) {
+  const u = activeUnit(state);
+  const events = [];
+  if (!u || state.result) return events;
+
+  // Terrain hazard: lava burns non-Fire units, heals Fire units.
+  // (An active unit that was slain earlier in the round simply skips this.)
+  if (u.alive && terrainAt(state, u.x, u.y) === 'lava') {
+    if (u.type === 'fire') {
+      const before = u.hp;
+      u.hp = Math.min(u.maxHp, u.hp + 3);
+      if (u.hp > before) events.push({ type: 'heal', uid: u.uid, x: u.x, y: u.y, amount: u.hp - before });
+    } else {
+      u.hp = Math.max(0, u.hp - 5);
+      events.push({ type: 'hazard', uid: u.uid, x: u.x, y: u.y, amount: 5 });
+      log(state, `${u.name} is seared by lava.`);
+      if (u.hp === 0 && u.alive) {
+        u.alive = false;
+        events.push({ type: 'kill', uid: u.uid, x: u.x, y: u.y });
+        log(state, `${u.name} falls.`);
+      }
+    }
+  }
+
+  if (u.alive) tickStatuses(u);
+  checkResult(state);
+  if (state.result) { state.activeUid = null; return events; }
+  advanceTurn(state);
+  return events;
+}
+
+// Execute a planned AI step. Used by both the UI (with delays) and tests.
+export function executeStep(state, step, uid) {
+  switch (step.type) {
+    case 'move': return moveUnit(state, uid, step.x, step.y) ? [] : [];
+    case 'attack': return performAttack(state, uid, step.targetUid);
+    case 'skill': return useBossSkill(state, uid, { x: step.x, y: step.y });
+    case 'champion': return useChampionSkill(state, uid);
+    case 'end': return endTurn(state);
+    default: return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Previews (used by the UI to show predicted damage before committing)
+// ---------------------------------------------------------------------------
+function makePreview(attacker, target, power) {
+  const { amount, mult } = calcDamage(attacker, target, power);
+  const shield = shieldOf(target);
+  const toHp = Math.max(0, amount - shield);
+  return {
+    uid: target.uid, name: target.name, type: target.type,
+    amount, toHp, mult, shield,
+    kills: toHp >= target.hp,
+    hpAfter: Math.max(0, target.hp - toHp),
+  };
+}
+
+export function previewAttack(state, uid, targetUid) {
+  const u = getUnit(state, uid);
+  const t = getUnit(state, targetUid);
+  if (!u || !t) return null;
+  return makePreview(u, t, 1);
+}
+
+export function previewSkill(state, uid, tile) {
+  const u = getUnit(state, uid);
+  if (!u) return [];
+  const skill = BOSSES[u.bossId].skill;
+  return skillHitsFrom(state, u, u.x, u.y, tile.x, tile.y)
+    .map(t => makePreview(u, t, skill.power));
+}
+
+export function previewChampionSkill(state, uid) {
+  const u = getUnit(state, uid);
+  const eff = championSkillEffect(state, uid);
+  if (!u || !eff) return [];
+  const allies = alliesOf(state, u);
+  if (eff.effect === 'mend') {
+    return allies.filter(a => a.hp < a.maxHp).map(a => ({
+      uid: a.uid, name: a.name, heal: Math.min(eff.value, a.maxHp - a.hp),
+    }));
+  }
+  return allies.map(a => ({ uid: a.uid, name: a.name }));
+}
+
+// Helpers for tests / tooling: rebuild initiative and force whose turn it is.
+export function _debugSetActive(state, uid) {
+  state.order = state.units
+    .filter(u => u.alive)
+    .sort((a, b) => (b.spd - a.spd)
+      || ((a.team === 'player' ? 0 : 1) - (b.team === 'player' ? 0 : 1))
+      || a.uid.localeCompare(b.uid))
+    .map(u => u.uid);
+  const idx = state.order.indexOf(uid);
+  if (idx === -1) {
+    state.turnIdx = 0;
+    state.activeUid = state.order[0] || null;
+    return;
+  }
+  state.turnIdx = idx;
+  state.activeUid = uid;
+  const u = getUnit(state, uid);
+  if (u) { u.moved = false; u.acted = false; }
+}

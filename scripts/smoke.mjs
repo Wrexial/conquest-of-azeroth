@@ -1,0 +1,427 @@
+// End-to-end browser smoke test. Drives the real game in headless Chrome via the
+// DevTools protocol: map -> warband picker -> battle (playing a full fight with
+// real mouse clicks) -> result overlay -> back to the map with saved progress.
+//
+// Usage: node scripts/smoke.mjs [--keep]
+// Screenshots are written to .smoke/ (gitignored). Requires Chrome or Edge.
+
+import { spawn } from 'node:child_process';
+import { setTimeout as sleep } from 'node:timers/promises';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SHOTS = path.join(ROOT, '.smoke');
+const PORT = Number(process.env.SMOKE_PORT) || 8123;
+const CDP_PORT = Number(process.env.SMOKE_CDP_PORT) || 9337;
+const KEEP = process.argv.includes('--keep');
+
+const CHROME_CANDIDATES = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/usr/bin/microsoft-edge',
+].filter(Boolean);
+
+function findChrome() {
+  for (const p of CHROME_CANDIDATES) if (fs.existsSync(p)) return p;
+  return null;
+}
+
+async function waitFor(fn, timeoutMs, label) {
+  const start = Date.now();
+  let lastErr;
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const v = await fn();
+      if (v) return v;
+    } catch (err) { lastErr = err; }
+    await sleep(60);
+  }
+  throw new Error(`Timed out waiting for ${label || fn.toString()}${lastErr ? ` (${lastErr.message})` : ''}`);
+}
+
+// ---------------------------------------------------------------------------
+// Minimal DevTools protocol client
+// ---------------------------------------------------------------------------
+class CDP {
+  constructor(wsUrl) {
+    this.wsUrl = wsUrl;
+    this.id = 0;
+    this.pending = new Map();
+    this.onEvent = () => {};
+  }
+  connect() {
+    this.ws = new WebSocket(this.wsUrl);
+    this.ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(msg.error.message)); else resolve(msg.result);
+      } else {
+        this.onEvent(msg);
+      }
+    };
+    return new Promise((resolve, reject) => {
+      this.ws.onopen = () => resolve();
+      this.ws.onerror = (e) => reject(new Error(`WebSocket error: ${e.message || 'connect failed'}`));
+    });
+  }
+  send(method, params = {}) {
+    const id = ++this.id;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async eval(expression) {
+    const res = await this.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true });
+    if (res.exceptionDetails) {
+      const d = res.exceptionDetails;
+      throw new Error(`eval failed: ${d.exception?.description || d.text}`);
+    }
+    return res.result.value;
+  }
+  close() { try { this.ws.close(); } catch { /* ignore */ } }
+}
+
+// ---------------------------------------------------------------------------
+async function main() {
+  const chromePath = findChrome();
+  if (!chromePath) {
+    console.error('No Chrome/Edge found. Set CHROME_PATH to run the smoke test.');
+    process.exit(2);
+  }
+  await fsp.mkdir(SHOTS, { recursive: true });
+
+  const server = spawn(process.execPath, ['server.mjs'], {
+    cwd: ROOT, env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore',
+  });
+  const userDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'conquest-smoke-'));
+  const chrome = spawn(chromePath, [
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--mute-audio',
+    '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+    '--disable-background-networking', '--disable-sync', '--disable-default-apps',
+    '--window-size=1440,1150',
+    `--remote-debugging-port=${CDP_PORT}`,
+    `--user-data-dir=${userDir}`,
+    'about:blank',
+  ], { stdio: 'ignore' });
+
+  let cdp;
+  const errors = [];
+  const log = (...a) => console.log(...a);
+
+  try {
+    await waitFor(async () => (await fetch(`http://127.0.0.1:${PORT}/`)).ok, 8000, 'local server');
+    const target = await waitFor(async () => {
+      const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
+      return list.find((t) => t.type === 'page');
+    }, 15000, 'Chrome DevTools');
+
+    cdp = new CDP(target.webSocketDebuggerUrl);
+    await cdp.connect();
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Log.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1150, deviceScaleFactor: 1, mobile: false });
+
+    cdp.onEvent = (msg) => {
+      if (msg.method === 'Runtime.exceptionThrown') {
+        const d = msg.params.exceptionDetails;
+        errors.push(`EXCEPTION: ${d.exception?.description || d.text}`);
+      } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+        errors.push(`CONSOLE error: ${msg.params.args.map((a) => a.value ?? a.description ?? '').join(' ')}`);
+      } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
+        const e = msg.params.entry;
+        // Ignore favicon / 404 noise if any (there should be none).
+        errors.push(`LOG error: ${e.text}${e.url ? ` (${e.url})` : ''}`);
+      }
+    };
+
+    const shot = async (name) => {
+      const res = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      const file = path.join(SHOTS, `${name}.png`);
+      await fsp.writeFile(file, Buffer.from(res.data, 'base64'));
+      log(`  screenshot: ${path.relative(ROOT, file)}`);
+      return file;
+    };
+
+    const clickAt = async (x, y) => {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+    };
+    const canvasPoint = (tx, ty) => cdp.eval(`(() => {
+      const c = document.querySelector('#board'); if (!c) return null;
+      const r = c.getBoundingClientRect();
+      return { x: r.left + ((${tx}) + 0.5) / 10 * r.width, y: r.top + ((${ty}) + 0.5) / 9 * r.height };
+    })()`);
+    const clickTile = async (tx, ty) => {
+      const p = await canvasPoint(tx, ty);
+      if (!p) throw new Error('canvas missing');
+      await clickAt(p.x, p.y);
+    };
+    const hoverTile = async (tx, ty) => {
+      const p = await canvasPoint(tx, ty);
+      if (!p) throw new Error('canvas missing');
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y });
+    };
+    const pressEsc = async () => {
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+    };
+
+    const snap = () => cdp.eval(`(() => {
+      const { app, rules: R } = window.__conquest;
+      const st = app.battle, ui = app.ui;
+      if (!st || !ui) return { none: true };
+      const u = R.activeUnit(st);
+      return {
+        result: st.result, round: st.round, busy: ui.busy, mode: ui.mode,
+        finishing: ui.finishing || ui.resultShown,
+        uid: st.activeUid, team: u ? u.team : null, name: u ? u.name : null,
+        units: st.units.filter(x => x.alive).map(x => x.uid + ':' + x.hp + '@' + x.x + ',' + x.y).join(' '),
+        overlay: !document.querySelector('#result').classList.contains('hidden'),
+      };
+    })()`);
+
+    // -----------------------------------------------------------------------
+    log('1. War map');
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/#/map` });
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 8000, 'map screen');
+    await sleep(600);
+    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, roster: document.querySelectorAll('.roster-strip .roster-card').length })`);
+    log('  ', JSON.stringify(booted));
+    if (!booted.booted || booted.cards !== 5 || booted.locked !== 4 || booted.roster !== 3) {
+      throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
+    }
+    await shot('01-map');
+
+    // Help modal from the map
+    log('2. Help modal');
+    await cdp.eval(`document.querySelector('.hero [data-help]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.modal.open')`), 3000, 'help modal');
+    await sleep(250);
+    await shot('02-help-modal');
+    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'help modal close');
+
+    // -----------------------------------------------------------------------
+    log('3. Warband picker');
+    await cdp.eval(`document.querySelector('.stage-card .btn.primary').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'squad screen');
+    await sleep(400);
+    const squadInfo = await cdp.eval(`({ picked: document.querySelectorAll('.roster-card.pick.selected').length, cards: document.querySelectorAll('.roster-card.pick').length, warband: document.querySelectorAll('#warband-list li').length, btn: !document.querySelector('#begin-btn').disabled })`);
+    log('  ', JSON.stringify(squadInfo));
+    if (squadInfo.cards !== 3 || squadInfo.picked !== 3 || squadInfo.warband !== 3 || !squadInfo.btn) {
+      throw new Error(`Squad screen looks wrong: ${JSON.stringify(squadInfo)}`);
+    }
+    await shot('03-squad');
+
+    // Toggle a card off and on to prove the picker works.
+    await cdp.eval(`document.querySelector('.roster-card.pick[data-boss="alakir"]').click()`);
+    await sleep(100);
+    const afterToggle = await cdp.eval(`({ picked: document.querySelectorAll('.roster-card.pick.selected').length, warband: document.querySelectorAll('#warband-list li').length })`);
+    if (afterToggle.picked !== 2 || afterToggle.warband !== 2) throw new Error(`Picker toggle failed: ${JSON.stringify(afterToggle)}`);
+    await cdp.eval(`document.querySelector('.roster-card.pick[data-boss="alakir"]').click()`);
+    await sleep(100);
+    const afterToggle2 = await cdp.eval(`({ picked: document.querySelectorAll('.roster-card.pick.selected').length, warband: document.querySelectorAll('#warband-list li').length })`);
+    if (afterToggle2.picked !== 3) throw new Error(`Picker re-add failed: ${JSON.stringify(afterToggle2)}`);
+
+    // -----------------------------------------------------------------------
+    let battleNo = 0;
+    let finalResult = null;
+    for (let attempt = 0; attempt < 3 && finalResult !== 'win'; attempt++) {
+      battleNo += 1;
+      log(`4. Battle attempt ${battleNo}`);
+      await cdp.eval(`document.querySelector('#begin-btn').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('#board')`), 4000, 'battle screen');
+      // First battle shows the help modal automatically.
+      const helpOpen = await cdp.eval(`!!document.querySelector('.modal.open')`);
+      if (helpOpen) {
+        await sleep(250);
+        await shot('04-battle-help');
+        await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+      }
+      await waitFor(() => cdp.eval(`(() => { const { app } = window.__conquest; return !!(app.battle && app.ui && app.battle.activeUid && (app.ui.busy === false || app.battle.result)); })()`), 8000, 'first turn');
+      await sleep(350);
+      if (battleNo === 1) await shot('05-battle-start');
+
+      let previewShot = false;
+      let iterations = 0;
+      let lastLog = '';
+      while (iterations++ < 700) {
+        const s = await snap();
+        if (s.none) break;
+        if (s.result) {
+          await waitFor(() => cdp.eval(`!document.querySelector('#result').classList.contains('hidden')`), 4000, 'result overlay');
+          await sleep(450);
+          finalResult = s.result;
+          break;
+        }
+        if (s.busy || s.team !== 'player') { await sleep(110); continue; }
+
+        // Player's turn: ask the shared AI planner for a legal plan, then perform it with real clicks.
+        const plan = await cdp.eval(`(() => {
+          const { app, rules: R, ai } = window.__conquest;
+          const st = app.battle; const u = R.activeUnit(st);
+          return { champ: !!ai.suggestChampionUse(st, u), steps: ai.planAiTurn(st, st.activeUid), uid: st.activeUid, name: u.name };
+        })()`);
+
+        const line = `r${s.round} ${s.name} → ${plan.steps.map((st) => st.type + (st.type === 'attack' ? ':' + st.targetUid : st.type === 'skill' ? `@${st.x},${st.y}` : st.type === 'move' ? `@${st.x},${st.y}` : '')).join(' + ')}${plan.champ ? ' (+champion)' : ''}`;
+        if (line !== lastLog) { log(`   ${line}`); lastLog = line; }
+
+        if (plan.champ) {
+          await cdp.eval(`document.querySelector('#btn-champion').click()`);
+          await sleep(180);
+          continue;
+        }
+
+        for (const step of plan.steps) {
+          const cur = await snap();
+          if (cur.none || cur.result || cur.busy || cur.uid !== plan.uid || cur.team !== 'player') break;
+          if (step.type === 'move') {
+            await clickTile(step.x, step.y);
+            await sleep(140);
+            const mv = await snap();
+            if (!mv.units.includes(`${plan.uid}:`)) throw new Error('unit vanished while moving');
+            // verify the move actually happened
+            const pos = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return [u.x, u.y]; })()`);
+            if (pos[0] !== step.x || pos[1] !== step.y) throw new Error(`move click did not move ${plan.name}: wanted ${step.x},${step.y} got ${pos}`);
+          } else if (step.type === 'attack') {
+            const t = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const t = R.getUnit(app.battle, '${step.targetUid}'); return t ? [t.x, t.y] : null; })()`);
+            if (!t) throw new Error('attack target vanished');
+            if (!previewShot) {
+              // Show targeting mode with the hover damage preview before committing to the hit.
+              previewShot = true;
+              await cdp.eval(`document.querySelector('#btn-attack').click()`);
+              await sleep(160);
+              await hoverTile(t[0], t[1]);
+              await sleep(240);
+              await shot('06-targeting-preview');
+              await pressEsc();
+              await sleep(140);
+              const mode = await snap();
+              if (mode.mode !== 'idle') throw new Error(`Escape did not cancel targeting (mode=${mode.mode})`);
+            }
+            const hpBefore = await cdp.eval(`window.__conquest.rules.getUnit(window.__conquest.app.battle, '${step.targetUid}')?.hp ?? 0`);
+            await clickTile(t[0], t[1]);
+            await sleep(220);
+            const hpAfter = await cdp.eval(`(() => { const t = window.__conquest.rules.getUnit(window.__conquest.app.battle, '${step.targetUid}'); return t ? t.hp : -1; })()`);
+            if (!(hpAfter < hpBefore)) throw new Error(`attack click did not damage ${step.targetUid} (${hpBefore} -> ${hpAfter})`);
+          } else if (step.type === 'skill') {
+            // "self" skills fire immediately from the button; everything else then needs a tile click.
+            await cdp.eval(`document.querySelector('#btn-skill').click()`);
+            await sleep(180);
+            const mid = await snap();
+            if (!mid.none && mid.mode === 'skill') {
+              if (!previewShot) {
+                previewShot = true;
+                await hoverTile(step.x, step.y);
+                await sleep(260);
+                await shot('06-skill-preview');
+              }
+              await clickTile(step.x, step.y);
+              await sleep(240);
+            }
+          } else if (step.type === 'end') {
+            await cdp.eval(`document.querySelector('#btn-end').click()`);
+            break;
+          }
+        }
+        await sleep(160);
+      }
+      if (iterations >= 700 && !finalResult) throw new Error('battle did not finish within the iteration budget');
+
+      await shot(`07-result-${finalResult}`);
+      const overlay = await cdp.eval(`(() => { const el = document.querySelector('#result'); return el ? el.innerText.replace(/\\s+/g, ' ').trim() : ''; })()`);
+      log(`   result: ${finalResult} | overlay: ${overlay.slice(0, 160)}`);
+
+      if (finalResult === 'win') break;
+      // Defeat: go back to the picker and try again.
+      await cdp.eval(`document.querySelector('#result .result-actions a.primary').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'squad screen after defeat');
+      await sleep(200);
+      if (battleNo === 1) await shot('08-defeat-retry');
+    }
+
+    if (!finalResult) throw new Error('no battle result');
+
+    // -----------------------------------------------------------------------
+    if (finalResult === 'win') {
+      log('5. Back to the war map');
+      await cdp.eval(`document.querySelector('#result .result-actions a.primary').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 4000, 'map after victory');
+      await sleep(500);
+      await shot('09-map-after-win');
+      const saved = await cdp.eval(`(() => { const raw = localStorage.getItem('conquest-of-azeroth.save.v1'); return raw ? JSON.parse(raw) : null; })()`);
+      log('   save:', JSON.stringify(saved));
+      if (!saved || !saved.cleared.includes('molten-core') || !('ragnaros' in saved.roster)) {
+        throw new Error(`Victory was not persisted correctly: ${JSON.stringify(saved)}`);
+      }
+      const expectRoster = Object.keys(saved.roster).length;
+      const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
+      if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);
+      const unlocked = await cdp.eval(`document.querySelectorAll('.stage-card:not(.locked)').length`);
+      if (unlocked !== 2) throw new Error(`Expected 2 unlocked stages, got ${unlocked}`);
+
+      log('6. Next act picker (4 bosses)');
+      await cdp.eval(`document.querySelectorAll('.stage-card .btn.primary')[1].click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'act 2 squad screen');
+      await sleep(400);
+      await shot('10-squad-act2');
+      const info2 = await cdp.eval(`({ cards: document.querySelectorAll('.roster-card.pick').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enemies: document.querySelectorAll('.enemy-list li').length })`);
+      log('  ', JSON.stringify(info2));
+      if (info2.cards !== 4 || info2.picked !== 4 || info2.enemies !== 4) throw new Error(`Act 2 picker wrong: ${JSON.stringify(info2)}`);
+
+      // Reload on the squad route: deep link should still work and keep saved progress.
+      log('7. Reload / deep-link check');
+      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/#/squad/icecrown` });
+      await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'deep link squad');
+      const deep = await cdp.eval(`({ title: document.querySelector('.stage-head h1')?.textContent, cards: document.querySelectorAll('.roster-card.pick').length })`);
+      log('  ', JSON.stringify(deep));
+      if (deep.title !== 'Icecrown Citadel' || deep.cards !== 4) throw new Error(`Deep link failed: ${JSON.stringify(deep)}`);
+
+      // Mobile viewport screenshot of the picker for a quick responsive sanity check.
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+      await sleep(350);
+      await shot('11-mobile-squad');
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1150, deviceScaleFactor: 1, mobile: false });
+      await sleep(200);
+    } else {
+      log('5. Battle lost in all attempts — skipping progression checks');
+    }
+
+    log('\nErrors captured:', errors.length ? '\n  ' + errors.join('\n  ') : 'none');
+    if (errors.length) throw new Error(`${errors.length} console/runtime error(s) captured`);
+    if (finalResult !== 'win') throw new Error('The autoplayed warband could not clear Act 1');
+    log(`\nSMOKE OK (${finalResult})`);
+  } finally {
+    if (cdp) {
+      try { await cdp.send('Browser.close'); } catch { /* ignore */ }
+      cdp.close();
+    }
+    chrome.kill();
+    server.kill();
+    if (!KEEP) {
+      await sleep(200);
+      await fsp.rm(userDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+}
+
+main().catch((err) => {
+  console.error('\nSMOKE FAILED:', err.message);
+  process.exit(1);
+});

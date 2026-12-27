@@ -1,0 +1,307 @@
+// Static game data: element chart, bosses, champions and the campaign.
+// Everything here is plain data so the rules engine stays pure and testable.
+
+export const TYPES = {
+  fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
+  frost:  { name: 'Frost',  color: '#7fd8ff', glyph: 'frost',  beats: 'storm',  losesTo: 'fire',   blurb: 'Freezes Storm. Melted by Fire.' },
+  storm:  { name: 'Storm',  color: '#f2d24c', glyph: 'storm',  beats: 'iron',   losesTo: 'frost',  blurb: 'Arcs through Iron. Stilled by Frost.' },
+  iron:   { name: 'Iron',   color: '#9aa4b2', glyph: 'iron',   beats: 'fel',    losesTo: 'storm',  blurb: 'Outlasts Fel. Rusted by Storm.' },
+  fel:    { name: 'Fel',    color: '#62d96b', glyph: 'fel',    beats: 'shadow', losesTo: 'iron',   blurb: 'Devours Shadow. Crushed by Iron.' },
+  shadow: { name: 'Shadow', color: '#b06cf0', glyph: 'shadow', beats: 'fire',   losesTo: 'fel',    blurb: 'Smothers Fire. Devoured by Fel.' },
+};
+
+export const TYPE_ORDER = ['fire', 'frost', 'storm', 'iron', 'fel', 'shadow'];
+
+export const SUPER_EFFECTIVE = 1.5;
+export const NOT_EFFECTIVE = 0.67;
+
+export function typeMult(attackType, defenseType) {
+  const a = TYPES[attackType];
+  if (!a) return 1;
+  if (a.beats === defenseType) return SUPER_EFFECTIVE;
+  if (a.losesTo === defenseType) return NOT_EFFECTIVE;
+  return 1;
+}
+
+export function effectivenessLabel(mult) {
+  if (mult > 1) return 'Super effective';
+  if (mult < 1) return 'Not very effective';
+  return 'Neutral';
+}
+
+// ---------------------------------------------------------------------------
+// Bosses. Each boss is a unit: stats + one signature skill on a cooldown.
+// Skill shapes:
+//   single : pick one enemy in `range` (needs line of sight)
+//   burst  : pick any tile in `range`, hits enemies in a plus-shape of `radius`
+//   self   : no aim, hits every enemy within `radius` of the caster
+//   line   : pick a tile in a straight line up to `length`, hits along the ray
+// ---------------------------------------------------------------------------
+export const BOSSES = {
+  patchwerk: {
+    id: 'patchwerk', name: 'Patchwerk', epithet: 'The Butcher', type: 'iron',
+    hp: 64, atk: 13, def: 15, spd: 5, move: 2, range: 1,
+    blurb: 'A slab of stitched flesh. Slow, immovable, and very hard to kill.',
+    skill: { name: 'Hateful Cleave', cd: 3, shape: 'self', radius: 1, power: 1.5,
+      desc: 'Strikes every adjacent enemy for 150% ATK.' },
+  },
+  sindragosa: {
+    id: 'sindragosa', name: 'Sindragosa', epithet: 'Frost Wyrm', type: 'frost',
+    hp: 42, atk: 15, def: 8, spd: 10, move: 3, range: 2,
+    blurb: 'A frozen dragon who breathes across the battlefield from two tiles away.',
+    skill: { name: 'Frost Breath', cd: 3, shape: 'line', length: 3, power: 1.4, slow: true,
+      desc: 'Blasts a line of up to 3 tiles for 140% ATK and Slows every enemy hit.' },
+  },
+  alakir: {
+    id: 'alakir', name: "Al'Akir", epithet: 'The Windlord', type: 'storm',
+    hp: 36, atk: 15, def: 6, spd: 15, move: 5, range: 2,
+    blurb: 'The fastest boss in the roster. Rides the storm and never stands still.',
+    skill: { name: 'Wind Shear', cd: 3, shape: 'line', length: 3, power: 1.3, slow: true,
+      desc: 'Cuts a line of up to 3 tiles for 130% ATK and Slows every enemy hit.' },
+  },
+  ragnaros: {
+    id: 'ragnaros', name: 'Ragnaros', epithet: 'The Firelord', type: 'fire',
+    hp: 46, atk: 17, def: 9, spd: 9, move: 3, range: 1,
+    blurb: 'Wades through lava unharmed and brings the mountain down with one blow.',
+    skill: { name: 'Sulfuras Smash', cd: 3, shape: 'burst', range: 2, radius: 1, power: 1.8,
+      desc: 'Smashes a plus-shaped area within 2 tiles for 180% ATK.' },
+  },
+  lichking: {
+    id: 'lichking', name: 'The Lich King', epithet: 'Lord of the Scourge', type: 'frost',
+    hp: 58, atk: 16, def: 14, spd: 8, move: 2, range: 1,
+    blurb: 'An armoured juggernaut. Winter follows wherever he walks.',
+    skill: { name: 'Remorseless Winter', cd: 4, shape: 'self', radius: 2, power: 1.25, slow: true,
+      desc: 'Batters all enemies within 2 tiles for 125% ATK and Slows them.' },
+  },
+  illidan: {
+    id: 'illidan', name: 'Illidan', epithet: 'The Betrayer', type: 'fel',
+    hp: 42, atk: 16, def: 9, spd: 14, move: 4, range: 1,
+    blurb: 'Blindingly fast. Closes the gap and carves through anything soft.',
+    skill: { name: 'Shear', cd: 3, shape: 'single', range: 1, power: 2.2,
+      desc: 'Rends one adjacent enemy for 220% ATK.' },
+  },
+  cthun: {
+    id: 'cthun', name: "C'Thun", epithet: 'The Old God', type: 'shadow',
+    hp: 38, atk: 18, def: 7, spd: 8, move: 2, range: 3,
+    blurb: 'Fragile, but its eye sees the whole field and burns through anything in a line.',
+    skill: { name: 'Eye Beam', cd: 3, shape: 'line', length: 5, power: 1.6,
+      desc: 'Fires a piercing beam up to 5 tiles for 160% ATK to every enemy in the line.' },
+  },
+  deathwing: {
+    id: 'deathwing', name: 'Deathwing', epithet: 'The Destroyer', type: 'fire',
+    hp: 80, atk: 20, def: 16, spd: 7, move: 2, range: 3,
+    blurb: 'The final boss. A mountain of molten plate that reshapes the land around it.',
+    skill: { name: 'Cataclysm', cd: 4, shape: 'burst', range: 3, radius: 1, power: 2.1,
+      desc: 'Detonates a plus-shaped area within 3 tiles for 210% ATK.' },
+  },
+  // --- lesser bosses (campaign enemies) ------------------------------------
+  flamewaker: {
+    id: 'flamewaker', name: 'Flamewaker', epithet: 'Molten Zealot', type: 'fire',
+    hp: 26, atk: 11, def: 4, spd: 11, move: 3, range: 2,
+    blurb: 'A fragile caster who keeps his distance.',
+    skill: { name: 'Scorch', cd: 3, shape: 'single', range: 2, power: 1.6,
+      desc: 'Burns one enemy within 2 tiles for 160% ATK.' },
+  },
+  cultist: {
+    id: 'cultist', name: 'Cultist', epithet: 'Whisper of the Void', type: 'shadow',
+    hp: 24, atk: 12, def: 4, spd: 10, move: 3, range: 2,
+    blurb: 'A glass cannon from the cult of the Old Gods.',
+    skill: { name: 'Mind Blast', cd: 3, shape: 'single', range: 2, power: 1.7,
+      desc: 'Blasts one enemy within 2 tiles for 170% ATK.' },
+  },
+  ghoul: {
+    id: 'ghoul', name: 'Ghoul', epithet: 'Scourge Thrall', type: 'iron',
+    hp: 32, atk: 11, def: 6, spd: 8, move: 4, range: 1,
+    blurb: 'Fast for a corpse. Rushes the nearest warm body.',
+    skill: { name: 'Rend', cd: 3, shape: 'single', range: 1, power: 1.5,
+      desc: 'Rakes one adjacent enemy for 150% ATK.' },
+  },
+};
+
+// Which bosses start in the player's roster, and which are earned by clearing stages.
+export const STARTER_BOSSES = ['patchwerk', 'sindragosa', 'alakir'];
+export const SQUAD_CAP = 4;
+
+// ---------------------------------------------------------------------------
+// Champions. Each one carries a single one-use battle skill that affects the
+// whole warband. A champion can only ride one boss per battle.
+// ---------------------------------------------------------------------------
+export const CHAMPIONS = [
+  {
+    id: 'kaelen', name: 'Kaelen', title: 'The Herald',
+    skill: { name: 'Rally', effect: 'rally', value: 30,
+      desc: 'All allies gain +30% ATK for 2 turns.' },
+  },
+  {
+    id: 'brenna', name: 'Brenna', title: 'The Bulwark',
+    skill: { name: 'Bulwark', effect: 'bulwark', value: 10,
+      desc: 'All allies gain a 10-point damage shield.' },
+  },
+  {
+    id: 'sable', name: 'Sable', title: 'The Windstep',
+    skill: { name: 'Windstep', effect: 'windstep', value: 2,
+      desc: 'All allies gain +2 Move for 1 turn.' },
+  },
+  {
+    id: 'oren', name: 'Oren', title: 'The Lightbringer',
+    skill: { name: 'Mend', effect: 'mend', value: 10,
+      desc: 'All allies recover 10 HP.' },
+  },
+];
+
+export const CHAMPION_BY_ID = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
+
+// ---------------------------------------------------------------------------
+// Campaign. Each stage is a 10x9 field.
+// Terrain: '.' floor | '#' wall (blocks movement & line of sight) |
+//          '~' lava  (costs 2 to enter; 5 damage at end of turn, Fire heals 3) |
+//          '%' rubble (costs 2 to enter)
+// ---------------------------------------------------------------------------
+export const MAP_W = 10;
+export const MAP_H = 9;
+
+export const STAGES = [
+  {
+    id: 'molten-core', index: 1, name: 'The Molten Core', region: 'Blackrock Mountain',
+    intro: 'Ragnaros has awoken beneath the mountain. His Flamewakers hold the lava fields.',
+    objective: { type: 'rout' },
+    scale: 0.85, // tutorial act: the enemy fights at 85% power
+    reward: 'ragnaros',
+    rewardLine: 'Ragnaros swears his flame to your banner.',
+    terrain: [
+      '..~.......',
+      '...~..#...',
+      '..#...~...',
+      '.....~....',
+      '..~.....#.',
+      '..#..~....',
+      '.....~..#.',
+      '.#..~.....',
+      '......~...',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [0, 6]],
+    enemies: [
+      { boss: 'ragnaros', x: 8, y: 1, isBoss: true },
+      { boss: 'flamewaker', x: 7, y: 2 },
+      { boss: 'flamewaker', x: 8, y: 3 },
+    ],
+  },
+  {
+    id: 'icecrown', index: 2, name: 'Icecrown Citadel', region: 'The Frozen Throne',
+    intro: 'The Lich King waits at the top of the citadel, his ghouls already clawing up the ramps. Fire will be your answer.',
+    objective: { type: 'rout' },
+    scale: 1.0,
+    reward: 'lichking',
+    rewardLine: 'The Lich King bends the knee. Remorseless Winter is yours to command.',
+    terrain: [
+      '....%.....',
+      '..#...%...',
+      '....#.....',
+      '.%..#..~..',
+      '....#.....',
+      '..#...#...',
+      '....%.....',
+      '..%....#..',
+      '....%.....',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    enemies: [
+      { boss: 'lichking', x: 8, y: 1, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 0 },
+      { boss: 'ghoul', x: 9, y: 3 },
+      { boss: 'cultist', x: 9, y: 5 },
+    ],
+  },
+  {
+    id: 'black-temple', index: 3, name: 'The Black Temple', region: 'Shadowmoon Valley',
+    intro: 'Illidan storms across the terrace, fel-fire trailing behind him. Iron blunts fel — bring a wall he cannot cut through.',
+    objective: { type: 'rout' },
+    scale: 1.05,
+    reward: 'illidan',
+    rewardLine: 'Illidan joins you — he respects strength, and nothing else.',
+    terrain: [
+      '..........',
+      '.##....##.',
+      '..........',
+      '..~....~..',
+      '..~.##.~..',
+      '..~....~..',
+      '..........',
+      '.##....##.',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'illidan', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 7, y: 3 },
+      { boss: 'cultist', x: 7, y: 5 },
+      { boss: 'ghoul', x: 9, y: 4 },
+    ],
+  },
+  {
+    id: 'ahnqiraj', index: 4, name: 'Ahn\'Qiraj', region: 'The Ruins of the Old Empire',
+    intro: 'C\'Thun\'s eye opens over the sands. His cultists whisper from the rubble — and they fear only fel.',
+    objective: { type: 'rout' },
+    scale: 1.1,
+    reward: 'cthun',
+    rewardLine: 'The Old God\'s gaze turns to your cause. Eye Beam answers to you now.',
+    terrain: [
+      '.%%....%%.',
+      '..........',
+      '..~....~..',
+      '..........',
+      '...%..%...',
+      '..........',
+      '..~....~..',
+      '..........',
+      '.%%....%%.',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'cthun', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 6, y: 2 },
+      { boss: 'cultist', x: 6, y: 6 },
+      { boss: 'ghoul', x: 9, y: 3 },
+      { boss: 'ghoul', x: 9, y: 5 },
+    ],
+  },
+  {
+    id: 'dragon-soul', index: 5, name: 'The Dragon Soul', region: 'The Maelstrom',
+    intro: 'Deathwing has come to unmake the world. Cut down the Destroyer himself — his servants do not matter.',
+    objective: { type: 'assassinate' },
+    scale: 1.15,
+    reward: 'deathwing',
+    rewardLine: 'The Destroyer is broken and bound. The realms are yours.',
+    terrain: [
+      '~.........',
+      '.~...##...',
+      '..~.......',
+      '...~..~...',
+      '....##....',
+      '...~..~...',
+      '.......~..',
+      '...##...~.',
+      '.........~',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [2, 8], [0, 7]],
+    enemies: [
+      { boss: 'deathwing', x: 8, y: 3, isBoss: true },
+      { boss: 'flamewaker', x: 7, y: 2 },
+      { boss: 'flamewaker', x: 8, y: 5 },
+      { boss: 'ghoul', x: 9, y: 6 },
+    ],
+  },
+];
+
+export const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
+
+export function objectiveText(objective, bossName) {
+  if (objective.type === 'assassinate') return `Slay ${bossName || 'the boss'} — the rest of his host does not matter.`;
+  return 'Defeat every enemy on the field.';
+}
+
+// First letter used on unit medallions ("The Lich King" -> "L").
+export function initialOf(name) {
+  const m = String(name).replace(/^The\s+/i, '').match(/[A-Za-z]/);
+  return m ? m[0].toUpperCase() : '?';
+}
