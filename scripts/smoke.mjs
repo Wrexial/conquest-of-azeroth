@@ -3,6 +3,7 @@
 // real mouse clicks) -> result overlay -> back to the map with saved progress.
 //
 // Usage: node scripts/smoke.mjs [--keep]
+//        SMOKE_URL=https://conquest-of-azeroth.netlify.app node scripts/smoke.mjs   (test a deployed site)
 // Screenshots are written to .smoke/ (gitignored). Requires Chrome or Edge.
 
 import { spawn } from 'node:child_process';
@@ -104,7 +105,9 @@ async function main() {
   }
   await fsp.mkdir(SHOTS, { recursive: true });
 
-  const server = spawn(process.execPath, ['server.mjs'], {
+  const DEPLOYED = process.env.SMOKE_URL ? process.env.SMOKE_URL.replace(/\/$/, '') : null;
+  const BASE = DEPLOYED || `http://127.0.0.1:${PORT}`;
+  const server = DEPLOYED ? null : spawn(process.execPath, ['server.mjs'], {
     cwd: ROOT, env: { ...process.env, PORT: String(PORT) }, stdio: 'ignore',
   });
   const userDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'conquest-smoke-'));
@@ -123,7 +126,7 @@ async function main() {
   const log = (...a) => console.log(...a);
 
   try {
-    await waitFor(async () => (await fetch(`http://127.0.0.1:${PORT}/`)).ok, 8000, 'local server');
+    if (!DEPLOYED) await waitFor(async () => (await fetch(`${BASE}/`)).ok, 8000, 'local server');
     const target = await waitFor(async () => {
       const list = await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json();
       return list.find((t) => t.type === 'page');
@@ -198,7 +201,7 @@ async function main() {
 
     // -----------------------------------------------------------------------
     log('1. War map');
-    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/#/map` });
+    await cdp.send('Page.navigate', { url: `${BASE}/#/map` });
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 8000, 'map screen');
     await sleep(600);
     const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, roster: document.querySelectorAll('.roster-strip .roster-card').length })`);
@@ -387,7 +390,7 @@ async function main() {
 
       // Reload on the squad route: deep link should still work and keep saved progress.
       log('7. Reload / deep-link check');
-      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/#/squad/icecrown` });
+      await cdp.send('Page.navigate', { url: `${BASE}/#/squad/icecrown` });
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'deep link squad');
       const deep = await cdp.eval(`({ title: document.querySelector('.stage-head h1')?.textContent, cards: document.querySelectorAll('.roster-card.pick').length })`);
       log('  ', JSON.stringify(deep));
@@ -413,7 +416,7 @@ async function main() {
       cdp.close();
     }
     chrome.kill();
-    server.kill();
+    if (server) server.kill();
     if (!KEEP) {
       await sleep(200);
       await fsp.rm(userDir, { recursive: true, force: true }).catch(() => {});
