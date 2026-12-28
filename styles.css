@@ -2381,3 +2381,9 @@ a.pf-pill:hover { border-color: var(--gold); color: var(--gold-2); }
   .page-card { padding: 14px 12px 16px; }
   .page-head .btn { width: 100%; justify-content: center; }
 }
+
+/* warband management sections (training + champions moved from Market) */
+.warband-res { margin: 0 0 12px; }
+.warband-section { margin-top: 18px; }
+.warband-section h3 { margin-top: 0; }
+.warband-section .train-list { max-height: none; }

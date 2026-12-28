@@ -102,7 +102,7 @@ learn the cycle and the eight realms fall in order.
   where each recruitable boss is claimed.
 - **Champion ranks** — champions earn battle XP and grow from Rank 1–5 (0/20/50/90/140);
   each rank above 1 gives their paired boss **+2% HP and ATK**; shown on the picker,
-  battle unit cards, Market & Training and result screens.
+  battle unit cards, the Warband page and result screens.
 - **New mechanics** — **Rooted** (a unit cannot move on its next turn, still acts) on new
   Act 9/10 bosses; **Mira · Void Pull** (the 5th champion pulls every enemy within 3 tiles
   1 tile toward her; Link-100 evolution extends it to 4 tiles). **Boss Rush** unlocks after
@@ -113,11 +113,11 @@ learn the cycle and the eight realms fall in order.
   champion has a **perfect boss** they evolve with at Link 100 (stronger Rally/Bulwark/
   Windstep/Mend). Bosses **evolve at Link 50** (+8% HP/ATK) before **Ascension at Link 100**.
 - **Recruit minions** — cleared acts make their lesser minions (Flamewaker, Ghoul, Cultist,
-  Stormcaller) hireable for Gold in Market & Training, joining at Link 10%; they gain Link,
+  Stormcaller) hireable for Gold in Market, joining at Link 10%; they gain Link,
   XP, levels, relics and training like any other boss. Minions marked **RECRUIT** can also
   be won for free by defeating them during a victorious campaign battle (Act 1 Flamewaker,
   Act 2 Ghoul, Act 3 Cultist, Act 5 Stormcaller).
-- **Held items** — buy six items with Gold in **Market & Training**, equip one per boss on
+- **Held items** — buy six items with Gold in **Market**, equip one per boss on
   the warband picker, and they are consumed at battle start: **Potion** (auto-heal 25),
   **Guard Charm** (15 Shield), **Omni Booster** (+3 ATK/DEF), **Full Restore** (heal 40
   + cleanse at low HP), **Revive Sigil** (auto-revive once at 30% HP) and **Calling Horn**
@@ -128,9 +128,11 @@ learn the cycle and the eight realms fall in order.
   NG+ also unlocks cumulative enemy **affixes**: NG+1 **Swift** (+1 Move), NG+2 **Warded**
   (+3 DEF), NG+3 **Vampiric** (15% attack lifesteal) and NG+5 **Frenzied** (+10% ATK).
 - **Economy, farming & levelling** — victories pay **Gold** and grant **XP** to every
-  participating boss (levels 1–5 give +2 HP / +1 ATK each). Open **Market & Training** on
-  the war map to buy **farm plots** with Gold (each plot yields **Produce** after every
-  campaign or trial victory), buy Produce directly, and spend Produce to train bosses.
+  participating boss (levels 1–5 give +2 HP / +1 ATK each). Open **Market** in the top bar
+  to buy **farm plots** with Gold (each plot yields **Produce** after every campaign or
+  trial victory), buy Produce directly, and hire minions/items. Manage **Training Grounds**
+  (spend Produce to train, Gold to Rest for Energy) and **Champions** on the **Warband**
+  page alongside your roster.
 - **Realm upgrades** — victories earn **Renown** (first clears, replays, +bonus on Heroic);
   spend it on the war map for a **Forge** (+1 ATK/level to every boss), **Bastion**
   (+4 max HP/level) and **Shrine** (+2 Link per win/level), each up to level 3.
@@ -168,7 +170,7 @@ learn the cycle and the eight realms fall in order.
    rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on
    it blocks it. If your warband falls, the act is lost (nothing is lost but time; your
    squad selection is kept).
-4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown in **Market & Training** and the war map's Realm upgrades.
+4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown in **Market**, the **Warband** page (Training Grounds) and **Realm**.
 
 **Selected / inspected unit panels:** active and hovered/clicked units show a full
 breakdown — HP + shield, statuses with plain-language explanations, effective stats,
@@ -273,7 +275,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.40. The full design document — pillars, systems spec,
+The current build is v0.41. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

@@ -60,16 +60,9 @@ function closeModal() {
   modal.innerHTML = '';
 }
 
-function showMarket() {
-  const screen = $('#screen');
-  if (!screen) return null;
-  const prevY = window.scrollY;
-  const save = app.save;
-  const plots = save.farm || 0;
-  const cost = Save.farmCost(save);
-  const canFarm = cost !== null && (save.gold || 0) >= cost;
-  const canProduce = (save.gold || 0) >= PRODUCE_BUY_COST;
-  const rows = Save.rosterIds(save).map((id) => {
+// Training and Champion management live on the Warband page.
+function trainRowsHtml(save) {
+  return Save.rosterIds(save).map((id) => {
     const b = BOSSES[id];
     const info = Save.xpInfo(save, id);
     const canTrain = (save.produce || 0) >= TRAIN_COST && !info.maxed;
@@ -89,6 +82,32 @@ function showMarket() {
       </div>
     </li>`;
   }).join('');
+}
+
+function championRowsHtml(save) {
+  return CHAMPIONS.map((c) => {
+    const info = Save.championRankInfo(save, c.id);
+    return `<li class="champ-rank-row" style="--tc:${TYPES[c.type].color}">
+      <span class="champ-mark">✦</span>
+      <div class="train-body">
+        <b>${esc(c.name)}</b> <span class="lvl-tag">Rank ${info.rank}</span>
+        ${xpBar({ xp: info.xp, pct: info.pct, next: info.next })}
+        <span class="muted small">${info.maxed ? 'Max rank' : `XP ${info.xp} / ${info.next}`} · ${esc(c.skill.name)} · +${info.bonusPct}% HP/ATK to paired boss</span>
+      </div>
+      <span class="muted small">${esc(TYPES[c.type].name)} affinity</span>
+    </li>`;
+  }).join('');
+}
+
+function showMarket() {
+  const screen = $('#screen');
+  if (!screen) return null;
+  const prevY = window.scrollY;
+  const save = app.save;
+  const plots = save.farm || 0;
+  const cost = Save.farmCost(save);
+  const canFarm = cost !== null && (save.gold || 0) >= cost;
+  const canProduce = (save.gold || 0) >= PRODUCE_BUY_COST;
   const pips = Array.from({ length: FARM_PLOTS_MAX }, (_, i) => `<span class="pip ${i < plots ? 'on' : ''}"></span>`).join('');
   const recruitRows = Save.minionRecruitInfo(save).map((r) => {
     const b = BOSSES[r.id];
@@ -105,18 +124,6 @@ function showMarket() {
       <button class="btn small" type="button" data-recruit="${r.id}"${disabled ? ' disabled' : ''}>${label}</button>
     </li>`;
   }).join('');
-  const championRows = CHAMPIONS.map((c) => {
-    const info = Save.championRankInfo(save, c.id);
-    return `<li class="champ-rank-row" style="--tc:${TYPES[c.type].color}">
-      <span class="champ-mark">✦</span>
-      <div class="train-body">
-        <b>${esc(c.name)}</b> <span class="lvl-tag">Rank ${info.rank}</span>
-        ${xpBar({ xp: info.xp, pct: info.pct, next: info.next })}
-        <span class="muted small">${info.maxed ? 'Max rank' : `XP ${info.xp} / ${info.next}`} · ${esc(c.skill.name)} · +${info.bonusPct}% HP/ATK to paired boss</span>
-      </div>
-      <span class="muted small">${esc(TYPES[c.type].name)} affinity</span>
-    </li>`;
-  }).join('');
   const itemRows = ITEMS.map((it) => {
     const stock = Save.itemStock(save, it.id);
     const afford = (save.gold || 0) >= it.cost;
@@ -130,8 +137,8 @@ function showMarket() {
     <div class="page-head">
       <div>
         <p class="kicker">Your realm</p>
-        <h1>Market &amp; Training</h1>
-        <p class="lede">Spend Gold on farm plots, held items, minion contracts and rest; spend Produce to train bosses.</p>
+        <h1>Market</h1>
+        <p class="lede">Spend Gold on farm plots, held items and minion contracts. Train and rest your bosses on the Warband page.</p>
       </div>
       <a class="btn ghost small" href="#/map">← Campaign</a>
     </div>
@@ -152,11 +159,7 @@ function showMarket() {
     <ul class="shop-list">${itemRows}</ul>
     <h3>Recruit minions <span class="muted small">— clear the act they appear in, then hire them with Gold</span></h3>
     <ul class="recruit-list">${recruitRows}</ul>
-    <h3>Training grounds <span class="muted small">— Produce trains bosses (+${TRAIN_XP} XP each; +${LEVEL_STATS.hp} HP / +${LEVEL_STATS.atk} ATK per level, max Lv ${MAX_LEVEL})</span></h3>
-    <ul class="train-list">${rows}</ul>
-    <h3>Champions <span class="muted small">— battle XP raises Champion Ranks (1–5); each rank above 1 gives their paired boss +2% HP/ATK</span></h3>
-    <ul class="champ-rank-list">${championRows}</ul>
-    <div class="help-footer"><span class="muted small">Battles also grant XP to every boss and champion that fought. Gold and Produce are saved with this slot.</span></div>
+    <div class="help-footer"><span class="muted small">Battles also grant XP and Gold to every boss and champion that fought. Manage training and Champion Ranks on the Warband page.</span></div>
 
     </div>
   </section>`;
@@ -168,17 +171,11 @@ function showMarket() {
   if (farmBtn) farmBtn.addEventListener('click', () => { if (Save.buyFarmPlot(app.save)) rerender(); });
   const produceBtn = $('[data-buy-produce]', root);
   if (produceBtn) produceBtn.addEventListener('click', () => { if (Save.buyProduce(app.save)) rerender(); });
-  root.querySelectorAll('[data-train]').forEach((btn) => {
-    btn.addEventListener('click', () => { if (Save.trainBoss(app.save, btn.dataset.train)) rerender(); });
-  });
   root.querySelectorAll('[data-buy-item]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.buyItem(app.save, btn.dataset.buyItem)) rerender(); });
   });
   root.querySelectorAll('[data-recruit]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.recruitMinion(app.save, btn.dataset.recruit)) rerender(); });
-  });
-  root.querySelectorAll('[data-rest]').forEach((btn) => {
-    btn.addEventListener('click', () => { if (Save.restBoss(app.save, btn.dataset.rest)) rerender(); });
   });
   return null;
 }
@@ -203,13 +200,13 @@ function helpBodyHtml() {
       <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle. Most acts are won by routing every enemy; the finale is won by slaying Deathwing — but the Destroyer rises once more as the <b>Worldbreaker</b> when first defeated, with renewed strength and two summoned Flamewakers. Finish both phases to win. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add two more objectives: <b>escape</b> (get every surviving boss onto a gate tile) and <b>protect</b> (keep the marked AI ally alive for the required rounds). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
-      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP.</li>
-      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market &amp; Training for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
+      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market</b> in the top bar to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP on the <b>Warband</b> page.</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> on the war map: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
       <li><b>Boss Rush.</b> After clearing The Dragon Soul, enter the Boss Rush: every act master returns one after another in a single battle with no healing between bosses. Each defeated boss pays Gold and XP; clearing all ${BOSSRUSH_TOTAL} awards +5 Renown.</li>
-      <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest in Market &amp; Training costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
+      <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest on the Warband page costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource. NG+ also unlocks enemy affixes: <b>NG+1 Swift</b> (+1 Move), <b>NG+2 Warded</b> (+3 DEF), <b>NG+3 Vampiric</b> (15% attack lifesteal) and <b>NG+5 Frenzied</b> (+10% ATK).</li>
     </ol>
     <h3>The element cycle</h3>
@@ -827,10 +824,23 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     </section>`;
   } else if (section === 'warband') {
     body = `
+    <div class="market-res warband-res">
+      <span class="gold-tag">Gold ${save.gold || 0}</span>
+      <span class="produce-tag">Produce ${save.produce || 0}</span>
+      <span class="muted small">Spend Produce to train bosses and Gold to restore Energy.</span>
+    </div>
     <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
     ${rosterIds.length < BOSSES_COUNT_TOTAL()
-      ? `<p class="hint muted small">Defeat an act's master, hire minions in Market &amp; Training, or defeat RECRUIT targets in battle to bind more. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
-      : '<p class="hint muted small">Every recruitable boss is bound to your banner.</p>'}`;
+      ? `<p class="hint muted small">Defeat an act's master, hire minions in Market, or defeat RECRUIT targets in battle to bind more. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
+      : '<p class="hint muted small">Every recruitable boss is bound to your banner.</p>'}
+    <div class="page-card warband-section">
+      <h3>Training grounds <span class="muted small">— Produce trains bosses (+${TRAIN_XP} XP each; +${LEVEL_STATS.hp} HP / +${LEVEL_STATS.atk} ATK per level, max Lv ${MAX_LEVEL}). Rest with Gold to restore ${REST_AMOUNT} Energy.</span></h3>
+      <ul class="train-list">${trainRowsHtml(save)}</ul>
+    </div>
+    <div class="page-card warband-section">
+      <h3>Champions <span class="muted small">— battle XP raises Champion Ranks (1–5); each rank above 1 gives their paired boss +2% HP/ATK</span></h3>
+      <ul class="champ-rank-list">${championRowsHtml(save)}</ul>
+    </div>`;
   } else if (section === 'challenges') {
     body = `
     ${dailyBannerHtml(save)}
@@ -908,6 +918,12 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     });
     screen.querySelectorAll('[data-upgrade]').forEach((btn) => {
       btn.addEventListener('click', () => { if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) showMap('realm', true); });
+    });
+    screen.querySelectorAll('[data-train]').forEach((btn) => {
+      btn.addEventListener('click', () => { if (Save.trainBoss(app.save, btn.dataset.train)) showMap('warband', true); });
+    });
+    screen.querySelectorAll('[data-rest]').forEach((btn) => {
+      btn.addEventListener('click', () => { if (Save.restBoss(app.save, btn.dataset.rest)) showMap('warband', true); });
     });
     const dailyBtn = screen.querySelector('[data-daily]');
     if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
