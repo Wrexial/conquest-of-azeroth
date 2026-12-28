@@ -1517,3 +1517,26 @@ code {
 .codex-blurb { margin: 0; font-size: 12px; line-height: 1.45; color: var(--dim); font-style: italic; }
 .codex-relic { font-size: 11px; color: #f4d98e; }
 .codex-reward { font-size: 10.5px; color: var(--dim); letter-spacing: 0.03em; border-top: 1px solid var(--line); padding-top: 5px; }
+
+/* --- daily trial ----------------------------------------------------------------- */
+.daily-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px 20px;
+  margin: 0 0 22px;
+  padding: 14px 16px;
+  border-radius: 15px;
+  border: 1px solid rgba(217, 178, 90, 0.35);
+  background: linear-gradient(135deg, rgba(217, 178, 90, 0.1), rgba(20, 16, 12, 0.7));
+}
+.daily-info { min-width: 0; }
+.daily-info .kicker { margin: 0 0 4px; }
+.daily-info h3 { margin: 0 0 8px; font-family: var(--serif); font-size: 21px; color: #f6ecd8; }
+.daily-squad { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.daily-unit { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #ecdfc5; }
+.daily-unit em { display: block; font-style: normal; font-size: 10.5px; color: var(--dim); }
+.daily-action { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
+.daily-action p { margin: 0; }
+.daily-tag { border-color: rgba(217, 178, 90, 0.55); background: rgba(217, 178, 90, 0.14); color: #f4d98e; }

@@ -5,6 +5,7 @@ import {
   STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY, RELICS, RELIC_BY_ID,
   BUILDING_BY_ID, BUILDINGS, RENOWN_REWARDS, LINK_MAX,
 } from './data.js';
+import { DAILY_RENOWN } from './daily.js';
 
 const KEY = 'conquest-of-azeroth.save.v1';
 export const LINK_PER_WIN = 12;
@@ -15,7 +16,8 @@ export function freshSave() {
   for (const id of STARTER_BOSSES) roster[id] = 0;
   return {
     roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY,
-    equipment: {}, renown: 0, buildings: freshBuildings(), version: 1,
+    equipment: {}, renown: 0, buildings: freshBuildings(),
+    daily: freshDaily(), version: 1,
   };
 }
 
@@ -23,6 +25,10 @@ function freshBuildings() {
   const out = {};
   for (const b of BUILDINGS) out[b.id] = 0;
   return out;
+}
+
+function freshDaily() {
+  return { date: null, cleared: false, rounds: null, survivors: null };
 }
 
 export function sanitise(data) {
@@ -62,12 +68,25 @@ export function sanitise(data) {
   }
   const rawRenown = Number(data.renown);
   const renown = Number.isFinite(rawRenown) ? Math.max(0, Math.floor(rawRenown)) : 0;
+  const rawDaily = data.daily && typeof data.daily === 'object' ? data.daily : {};
+  const toPosInt = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : null;
+  };
+  const daily = {
+    date: typeof rawDaily.date === 'string' ? rawDaily.date : null,
+    cleared: !!rawDaily.cleared,
+    rounds: toPosInt(rawDaily.rounds),
+    survivors: toPosInt(rawDaily.survivors),
+  };
   return {
     roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast,
     difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
     equipment,
     renown,
     buildings,
+    daily,
     version: 1,
   };
 }
@@ -199,6 +218,30 @@ export function applyVictory(save, stageId, squad, opts = {}) {
 export function markHelpSeen(save) {
   save.helpSeen = true;
   persistSave(save);
+}
+
+// Records a Daily Trial attempt. The first win for `dateKey` awards Renown once;
+// earlier results for the same day keep their best recorded rounds/survivors.
+export function recordDaily(save, dateKey, { won = false, rounds = null, survivors = null } = {}) {
+  const sameDay = save.daily && save.daily.date === dateKey;
+  const previouslyCleared = !!(sameDay && save.daily.cleared);
+  const cleared = !!won || previouslyCleared;
+  const firstToday = !!won && !previouslyCleared;
+  if (!save.daily || typeof save.daily !== 'object') save.daily = freshDaily();
+  let recRounds = rounds === null || rounds === undefined ? null : Math.max(1, Math.floor(Number(rounds) || 0));
+  let recSurv = survivors === null || survivors === undefined ? null : Math.max(0, Math.floor(Number(survivors) || 0));
+  if (previouslyCleared && !won) {
+    recRounds = save.daily.rounds;
+    recSurv = save.daily.survivors;
+  }
+  save.daily = { date: dateKey, cleared, rounds: recRounds, survivors: recSurv };
+  const renownGain = firstToday ? DAILY_RENOWN : 0;
+  if (renownGain) save.renown = (save.renown || 0) + renownGain;
+  persistSave(save);
+  return {
+    daily: true, dateKey, cleared, firstToday, renownGain,
+    rounds: recRounds, survivors: recSurv,
+  };
 }
 
 // Save export/import as plain JSON text. Imports are always sanitised, so a

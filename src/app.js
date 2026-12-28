@@ -12,6 +12,7 @@ import * as AI from './ai.js';
 import { BattleView } from './battleView.js';
 import { portraitUrl, preloadPortraits } from './portraits.js';
 import * as Save from './save.js';
+import { dailyChallenge, todayKey } from './daily.js';
 
 // ---------------------------------------------------------------------------
 // Tiny helpers
@@ -69,6 +70,7 @@ function openHelp() {
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
+      <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round.</li>
     </ol>
     <h3>The element cycle</h3>
@@ -330,6 +332,9 @@ function showMap() {
   const complete = Save.isCampaignComplete(save);
   const rosterIds = Save.rosterIds(save);
   const diff = difficultyDef(save.difficulty);
+  const daily = dailyChallenge(todayKey());
+  const dailyStage = STAGE_BY_ID[daily.stageId];
+  const dailyCleared = !!(save.daily && save.daily.date === daily.dateKey && save.daily.cleared);
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
 
@@ -356,6 +361,19 @@ function showMap() {
 
     <h2 class="section-title">The campaign</h2>
     <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>
+
+    <section class="daily-banner">
+      <div class="daily-info">
+        <p class="kicker">Daily Trial · ${esc(daily.dateKey)}</p>
+        <h3>${esc(dailyStage.name)} <span class="muted small">· ${esc(objectiveShort(dailyStage.objective))} · Link ${daily.link}</span></h3>
+        <div class="daily-squad">${daily.squad.map((p) => `<span class="daily-unit">${medallion(p.bossId, 'sm')}<span>${esc(BOSSES[p.bossId].name)}<em>${esc(CHAMPION_BY_ID[p.championId].name)} · ${esc(CHAMPION_BY_ID[p.championId].skill.name)}</em></span></span>`).join('')}</div>
+      </div>
+      <div class="daily-action">
+        ${dailyCleared ? `<span class="badge done">Cleared today${save.daily.rounds ? ` · ${save.daily.rounds} rounds` : ''}</span>` : '<span class="badge open">Fresh challenge</span>'}
+        <button class="btn ${dailyCleared ? '' : 'primary'}" type="button" data-daily>${dailyCleared ? 'Replay daily' : 'Start daily trial →'}</button>
+        <p class="muted small">${dailyCleared ? 'Renown already claimed today.' : 'First clear today awards +2 Renown.'}</p>
+      </div>
+    </section>
 
     <h2 class="section-title">Realm upgrades <span class="muted">— spend Renown earned in battle</span></h2>
     <div class="building-grid">${BUILDINGS.map((b) => {
@@ -399,6 +417,8 @@ function showMap() {
         if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) showMap();
       });
     });
+    const dailyBtn = screen.querySelector('[data-daily]');
+    if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
   }
   return null;
 }
@@ -630,6 +650,24 @@ function showSquad(stageId) {
   return null;
 }
 
+function startDailyBattle(challenge) {
+  const linkMap = {};
+  for (const pick of challenge.squad) linkMap[pick.bossId] = challenge.link;
+  const squad = challenge.squad.map((p) => ({
+    ...p,
+    relicId: Save.equippedRelic(app.save, p.bossId),
+  }));
+  app.battle = R.createBattle({
+    stageId: challenge.stageId, squad, linkMap,
+    difficulty: challenge.difficulty,
+    upgrades: app.save.buildings,
+  });
+  app.battle.isDaily = true;
+  app.battle.dailyDate = challenge.dateKey;
+  app.ui = null;
+  navigate(`#/battle/${challenge.stageId}`);
+}
+
 function startBattle(stageId) {
   if (app.squad.length === 0) return;
   const squad = app.squad.map((p) => ({
@@ -648,13 +686,14 @@ function startBattle(stageId) {
 // ---------------------------------------------------------------------------
 // Screen: battle
 // ---------------------------------------------------------------------------
-function battleHtml(stage, difficultyName) {
+function battleHtml(stage, difficultyName, isDaily = false) {
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const objective = stage.objective.type === 'assassinate'
     ? `Slay ${esc(BOSSES[bossEntry.boss].name)}`
     : objectiveShort(stage.objective);
   const diffTag = difficultyName && difficultyName !== 'Normal'
     ? `<span class="diff-tag">${esc(difficultyName)}</span>` : '';
+  const dailyTag = isDaily ? '<span class="diff-tag daily-tag">Daily Trial</span>' : '';
   return `
   <section class="screen battle-screen">
     <div class="battle-top">
@@ -662,7 +701,7 @@ function battleHtml(stage, difficultyName) {
       <div class="battle-title">
         <h1>${esc(stage.name)}</h1>
         <span class="obj-tag">${objective}</span>
-        ${diffTag}
+        ${diffTag}${dailyTag}
         <span id="obj-progress" class="obj-progress"></span>
       </div>
       <div class="round-badge">Round <strong id="round-num">1</strong></div>
@@ -1215,7 +1254,15 @@ function finishBattle() {
   ui.mode = 'idle';
   const result = st.result || 'draw';
   let summary = null;
-  if (result === 'win') summary = Save.applyVictory(app.save, st.stageId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
+  if (st.isDaily) {
+    summary = Save.recordDaily(app.save, st.dailyDate, {
+      won: result === 'win',
+      rounds: st.round,
+      survivors: st.units.filter((u) => u.team === 'player' && u.alive).length,
+    });
+  } else if (result === 'win') {
+    summary = Save.applyVictory(app.save, st.stageId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
+  }
   if (app.view) app.view.stop();
   const el = app.battleEls.banner;
   if (el) el.classList.remove('show');
@@ -1228,7 +1275,23 @@ function renderResult(result, summary, st) {
   const el = app.battleEls.result;
   if (!el) return;
   const stage = st.stage;
+  const dailyRun = !!(summary && summary.daily);
   el.classList.remove('hidden');
+  if (result === 'win' && dailyRun) {
+    el.innerHTML = `
+      <div class="result-inner win">
+        <p class="kicker">Daily Trial · ${esc(summary.dateKey)}</p>
+        <h2>Victory</h2>
+        <p class="result-line">${esc(stage.name)} cleared with the daily warband${summary.rounds ? ` in ${summary.rounds} rounds` : ''}.</p>
+        ${summary.renownGain > 0
+          ? `<p class="renown-note">+${summary.renownGain} Renown <span class="muted small">— first daily clear today</span></p>`
+          : '<p class="muted small">Today\'s daily Renown was already claimed.</p>'}
+        <div class="result-actions">
+          <a class="btn primary" href="#/map">Return to the war map</a>
+        </div>
+      </div>`;
+    return;
+  }
   if (result === 'win') {
     const complete = Save.isCampaignComplete(app.save);
     const gains = (summary ? summary.linkGains : []).map((g) => {
@@ -1262,6 +1325,18 @@ function renderResult(result, summary, st) {
       </div>`;
   } else {
     const stalemate = result === 'draw';
+    if (dailyRun) {
+      el.innerHTML = `
+        <div class="result-inner lose">
+          <p class="kicker">Daily Trial · ${esc(summary.dateKey)}</p>
+          <h2>${stalemate ? 'The trial stalls' : 'The trial slips away'}</h2>
+          <p class="result-line">Try again — the daily warband and map are fixed for the whole day.</p>
+          <div class="result-actions">
+            <a class="btn primary" href="#/map">Return to the war map</a>
+          </div>
+        </div>`;
+      return;
+    }
     el.innerHTML = `
       <div class="result-inner lose">
         <p class="kicker">${stalemate ? 'Stalemate' : 'Defeat'}</p>
@@ -1459,7 +1534,7 @@ function showBattle() {
     cursor: null,
   };
   app.ui = ui;
-  $('#screen').innerHTML = battleHtml(st.stage, difficultyDef(st.difficulty || app.save.difficulty).name);
+  $('#screen').innerHTML = battleHtml(st.stage, difficultyDef(st.difficulty || app.save.difficulty).name, !!st.isDaily);
 
   const el = {
     roundNum: $('#round-num'),

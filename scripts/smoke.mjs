@@ -249,6 +249,11 @@ async function main() {
     if (bld.cards !== 3 || bld.buttons !== 3 || bld.disabled !== 3 || !/Renown 0/.test(bld.renown)) {
       throw new Error(`realm upgrades panel wrong on fresh map: ${JSON.stringify(bld)}`);
     }
+    const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.daily-banner'), units: document.querySelectorAll('.daily-unit').length, btn: !!document.querySelector('[data-daily]'), title: document.querySelector('.daily-banner h3')?.innerText || '' })`);
+    if (!dailyInfo.banner || dailyInfo.units !== 4 || !dailyInfo.btn || !dailyInfo.title) {
+      throw new Error(`daily trial banner wrong: ${JSON.stringify(dailyInfo)}`);
+    }
+    log('   daily trial: ' + dailyInfo.title.replace(/\s+/g, ' ').slice(0, 60));
     await shot('01-map');
 
     // Help modal from the map

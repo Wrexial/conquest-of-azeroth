@@ -10,8 +10,9 @@ import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
 import {
   freshSave, sanitise, unlockedRelics, equippedRelic, exportSaveText, importSaveText,
-  LINK_PER_WIN, buildingLevel, buildingCost, canUpgradeBuilding, upgradeBuilding, applyVictory,
+  LINK_PER_WIN, buildingLevel, buildingCost, canUpgradeBuilding, upgradeBuilding, applyVictory, recordDaily,
 } from '../src/save.js';
+import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -2236,4 +2237,72 @@ test('realm upgrades: Forge/Bastion boost player stats and battle units, never e
   const normalEnemy = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]).units.find(u => u.uid === 'e0');
   assert.equal(enemy.maxHp, normalEnemy.maxHp, 'enemies are not buffed by player facilities');
   assert.equal(enemy.atk, normalEnemy.atk);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.13: Daily Trial
+// ---------------------------------------------------------------------------
+test('daily trial: deterministic per date, valid fixed warband/stage/link, and date keys format correctly', () => {
+  const a = dailyChallenge('2026-05-04');
+  const b = dailyChallenge('2026-05-04');
+  assert.deepEqual(a, b, 'same date = same challenge');
+  assert.equal(a.dateKey, '2026-05-04');
+  assert.equal(a.link, DAILY_LINK);
+  assert.equal(a.difficulty, 'normal');
+  assert.ok(STAGE_BY_ID[a.stageId], 'stage exists');
+  assert.equal(a.squad.length, 4);
+  assert.equal(new Set(a.squad.map(p => p.bossId)).size, 4, 'unique bosses');
+  assert.equal(new Set(a.squad.map(p => p.championId)).size, 4, 'unique champions');
+  for (const p of a.squad) {
+    assert.ok(BOSSES[p.bossId], `valid boss ${p.bossId}`);
+    assert.ok(CHAMPION_BY_ID[p.championId], `valid champion ${p.championId}`);
+  }
+  const week = ['2026-05-04', '2026-05-05', '2026-05-06', '2026-05-07', '2026-05-08', '2026-05-09', '2026-05-10']
+    .map(d => JSON.stringify(dailyChallenge(d)));
+  assert.ok(new Set(week).size >= 5, 'challenges vary across the week');
+  assert.equal(todayKey(new Date(2026, 4, 4)), '2026-05-04');
+  assert.equal(todayKey(new Date(2026, 11, 31)), '2026-12-31');
+  assert.equal(todayKey(new Date(2026, 0, 9)), '2026-01-09');
+});
+
+test('save: Daily Trial results persist, Renown is awarded once per day, and sanitise cleans daily data', () => {
+  const save = freshSave();
+  assert.deepEqual(save.daily, { date: null, cleared: false, rounds: null, survivors: null });
+
+  const loss = recordDaily(save, '2026-05-04', { won: false, rounds: 5, survivors: 0 });
+  assert.equal(loss.cleared, false);
+  assert.equal(loss.renownGain, 0);
+  assert.equal(save.renown, 0);
+  assert.deepEqual(save.daily, { date: '2026-05-04', cleared: false, rounds: 5, survivors: 0 });
+
+  const win = recordDaily(save, '2026-05-04', { won: true, rounds: 6, survivors: 2 });
+  assert.equal(win.cleared, true);
+  assert.equal(win.firstToday, true);
+  assert.equal(win.renownGain, DAILY_RENOWN);
+  assert.equal(save.renown, DAILY_RENOWN);
+  assert.deepEqual(save.daily, { date: '2026-05-04', cleared: true, rounds: 6, survivors: 2 });
+
+  // A second win the same day gives no extra Renown; a later loss keeps the best result.
+  const replay = recordDaily(save, '2026-05-04', { won: true, rounds: 4, survivors: 3 });
+  assert.equal(replay.firstToday, false);
+  assert.equal(replay.renownGain, 0);
+  assert.equal(save.renown, DAILY_RENOWN);
+  const lossAfter = recordDaily(save, '2026-05-04', { won: false, rounds: 3, survivors: 0 });
+  assert.equal(lossAfter.cleared, true, 'cleared stays true for the rest of the day');
+  assert.equal(save.daily.rounds, 4);
+  assert.equal(save.daily.survivors, 3);
+
+  // A new day resets the cleared state and awards Renown again on first win.
+  const nextDay = recordDaily(save, '2026-05-05', { won: true, rounds: 5, survivors: 1 });
+  assert.equal(nextDay.firstToday, true);
+  assert.equal(nextDay.renownGain, DAILY_RENOWN);
+  assert.equal(save.renown, DAILY_RENOWN * 2);
+  assert.deepEqual(save.daily, { date: '2026-05-05', cleared: true, rounds: 5, survivors: 1 });
+
+  const clean = sanitise({ daily: { date: 42, cleared: 'yes', rounds: -4, survivors: 2.9 } });
+  assert.equal(clean.daily.date, null);
+  assert.equal(clean.daily.cleared, true);
+  assert.equal(clean.daily.rounds, null);
+  assert.equal(clean.daily.survivors, 2);
 });
