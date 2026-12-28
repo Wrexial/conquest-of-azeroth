@@ -79,13 +79,15 @@ learn the cycle and the eight realms fall in order.
 - **Chronicle & story prologues** — every act opens with a short character vignette
   (visible on the warband picker) and the war-map **Chronicle** archives all 8 chapters,
   revealing cleared outcomes as you progress.
-- **Tabbed war map** — the war map is split into four focused screens reachable from a
-  slim tab bar: **Campaign** (the 10 acts + difficulty + compact challenges glance),
-  **Warband** (all bound bosses), **Challenges** (Daily Trial, side trials, Endless
-  Gauntlet, Boss Rush) and **Realm** (Renown upgrades + Kingdom facilities). A compact
-  shared header holds the Continue button, resources and tool buttons (Market & Training,
-  Boss Codex, Medals, Chronicle, How to play); each tab is deep-linkable
-  (`#/map`, `#/warband`, `#/challenges`, `#/realm`).
+- **Navbar pages, no map popups** — the sticky topbar is now the single navigation:
+  **Campaign** (`#/map`), **Warband** (`#/warband`), **Challenges** (`#/challenges`),
+  **Realm** (`#/realm`), **Market** (`#/market`), **Codex** (`#/codex`),
+  **Chronicle** (`#/chronicle`), **Medals** (`#/medals`, with live earned count) and
+  **Help** (`#/help`). Former popups are now dedicated pages with their own headers and
+  a `← Campaign` link; the campaign header keeps only the Continue CTA, resources and
+  difficulty, so the acts start right below a compact topbar. Active nav links are
+  highlighted and every page is deep-linkable. Help stays available as an in-battle
+  modal for the first-time prompt.
 - **Scrollable combat inspection** — hovering a unit opens a rich **Inspecting**
   tooltip card (stats, terrain, matchups, skill breakdown, enemy intent) with its own
   scrollable body and sticky header. It stays open when the pointer leaves the board
@@ -271,7 +273,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.39. The full design document — pillars, systems spec,
+The current build is v0.40. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

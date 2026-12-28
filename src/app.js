@@ -60,9 +60,10 @@ function closeModal() {
   modal.innerHTML = '';
 }
 
-function openMarket() {
-  const modal = $('#modal');
-  if (!modal) return;
+function showMarket() {
+  const screen = $('#screen');
+  if (!screen) return null;
+  const prevY = window.scrollY;
   const save = app.save;
   const plots = save.farm || 0;
   const cost = Save.farmCost(save);
@@ -124,10 +125,17 @@ function openMarket() {
       <button class="btn small" type="button" data-buy-item="${it.id}"${afford ? '' : ' disabled'}>Buy · ${it.cost} Gold</button>
     </li>`;
   }).join('');
-  modal.innerHTML = `
-  <div class="modal-card market-card" role="dialog" aria-modal="true" aria-label="Market and Training">
-    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
-    <h2>Market &amp; Training</h2>
+  screen.innerHTML = `
+  <section class="screen page-screen market-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Your realm</p>
+        <h1>Market &amp; Training</h1>
+        <p class="lede">Spend Gold on farm plots, held items, minion contracts and rest; spend Produce to train bosses.</p>
+      </div>
+      <a class="btn ghost small" href="#/map">← Campaign</a>
+    </div>
+    <div class="page-card market-card">
     <div class="market-res">
       <span class="gold-tag">Gold ${save.gold || 0}</span>
       <span class="produce-tag">Produce ${save.produce || 0}</span>
@@ -149,30 +157,34 @@ function openMarket() {
     <h3>Champions <span class="muted small">— battle XP raises Champion Ranks (1–5); each rank above 1 gives their paired boss +2% HP/ATK</span></h3>
     <ul class="champ-rank-list">${championRows}</ul>
     <div class="help-footer"><span class="muted small">Battles also grant XP to every boss and champion that fought. Gold and Produce are saved with this slot.</span></div>
-  </div>`;
-  modal.classList.add('open');
-  const rerender = () => { showMap(app.mapSection || 'campaign', true); openMarket(); };
-  const farmBtn = $('[data-buy-farm]', modal);
+
+    </div>
+  </section>`;
+  window.scrollTo(0, prevY);
+  const root = screen.querySelector('.market-page');
+  if (!root) return null;
+  const rerender = () => showMarket();
+  const farmBtn = $('[data-buy-farm]', root);
   if (farmBtn) farmBtn.addEventListener('click', () => { if (Save.buyFarmPlot(app.save)) rerender(); });
-  const produceBtn = $('[data-buy-produce]', modal);
+  const produceBtn = $('[data-buy-produce]', root);
   if (produceBtn) produceBtn.addEventListener('click', () => { if (Save.buyProduce(app.save)) rerender(); });
-  modal.querySelectorAll('[data-train]').forEach((btn) => {
+  root.querySelectorAll('[data-train]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.trainBoss(app.save, btn.dataset.train)) rerender(); });
   });
-  modal.querySelectorAll('[data-buy-item]').forEach((btn) => {
+  root.querySelectorAll('[data-buy-item]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.buyItem(app.save, btn.dataset.buyItem)) rerender(); });
   });
-  modal.querySelectorAll('[data-recruit]').forEach((btn) => {
+  root.querySelectorAll('[data-recruit]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.recruitMinion(app.save, btn.dataset.recruit)) rerender(); });
   });
-  modal.querySelectorAll('[data-rest]').forEach((btn) => {
+  root.querySelectorAll('[data-rest]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.restBoss(app.save, btn.dataset.rest)) rerender(); });
   });
+  return null;
 }
 
-function openHelp() {
-  const modal = $('#modal');
-  if (!modal) return;
+function helpBodyHtml() {
+  const save = app.save;
   const rows = TYPE_ORDER.map((t) => {
     const tt = TYPES[t];
     return `<tr><td>${typeChip(t)}</td><td>beats ${typeChip(tt.beats)} <span class="eff-up">+50%</span></td><td>weak to ${typeChip(tt.losesTo)} <span class="eff-down">−33%</span></td></tr>`;
@@ -183,10 +195,7 @@ function openHelp() {
     const detail = info.started ? `${info.cleared}/${STAGES.length} acts · ${info.renown} Renown` : 'empty';
     return `<button type="button" class="seg-btn ${i === activeSlot ? 'active' : ''}" data-slot="${i}" aria-pressed="${i === activeSlot}"${i === activeSlot ? ' disabled' : ''}>Slot ${i + 1} <span class="slot-detail">${esc(detail)}</span></button>`;
   }).join('');
-  modal.innerHTML = `
-  <div class="modal-card" role="dialog" aria-modal="true" aria-label="How to play">
-    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
-    <h2>How to play</h2>
+  return `
     <ol class="help-steps">
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
@@ -254,23 +263,27 @@ function openHelp() {
     <div class="help-footer">
       <button class="btn danger" type="button" id="help-reset">Erase this slot</button>
       <span class="muted small">Progress is stored in this browser only. Each slot has its own bosses, Link, Renown, relics and upgrades. For testing, open the console and run <b>__conquestReset()</b> (active slot) or <b>__conquestResetAll()</b>. Medals on the war map track permanent milestones and survive New Game+.</span>
-    </div>
-  </div>`;
-  modal.classList.add('open');
-  const saveIoText = $('#save-io-text', modal);
-  const saveIoMsg = $('#save-io-msg', modal);
-  const exportBtn = $('#help-export', modal);
-  const importBtn = $('#help-import', modal);
-  modal.querySelectorAll('[data-slot]').forEach((btn) => {
+    </div>`;
+}
+
+function bindHelpActions(root) {
+  const saveIoText = $('#save-io-text', root);
+  const saveIoMsg = $('#save-io-msg', root);
+  const exportBtn = $('#help-export', root);
+  const importBtn = $('#help-import', root);
+  const leaveHelp = () => {
+    closeModal();
+    app.squad = [];
+    app.squadStageId = null;
+    app.battle = null;
+    navigate('#/map');
+  };
+  root.querySelectorAll('[data-slot]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const slot = Number(btn.dataset.slot);
       if (slot === Save.activeSlot() || !Save.setActiveSlot(slot)) return;
       app.save = Save.loadSave(slot);
-      app.squad = [];
-      app.squadStageId = null;
-      app.battle = null;
-      closeModal();
-      navigate('#/map');
+      leaveHelp();
     });
   });
   if (exportBtn) {
@@ -292,26 +305,52 @@ function openHelp() {
       }
       app.save = next;
       Save.persistSave(app.save);
-      app.squad = [];
-      app.squadStageId = null;
-      app.battle = null;
-      closeModal();
-      navigate('#/map');
+      leaveHelp();
     });
   }
-  const resetBtn = $('#help-reset', modal);
+  const resetBtn = $('#help-reset', root);
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
       if (!window.confirm(`Erase progress in Save Slot ${Save.activeSlot() + 1} and start over?`)) return;
       Save.resetSave();
       app.save = Save.freshSave();
-      app.squad = [];
-      app.squadStageId = null;
-      app.battle = null;
-      closeModal();
-      navigate('#/map');
+      leaveHelp();
     });
   }
+}
+
+// Battle auto-help still uses the modal so it overlays the fight without losing it.
+function openHelp() {
+  const modal = $('#modal');
+  if (!modal) return;
+  modal.innerHTML = `
+  <div class="modal-card help-modal-card" role="dialog" aria-modal="true" aria-label="How to play">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
+    <h2>How to play</h2>
+    ${helpBodyHtml()}
+  </div>`;
+  modal.classList.add('open');
+  bindHelpActions(modal);
+}
+
+function showHelp() {
+  const screen = $('#screen');
+  if (!screen) return null;
+  screen.innerHTML = `
+  <section class="screen page-screen help-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Field manual</p>
+        <h1>How to play</h1>
+        <p class="lede">Everything you need to know about battles, growth, the realm and your save.</p>
+      </div>
+      <a class="btn ghost small" href="#/map">← Campaign</a>
+    </div>
+    <div class="help-card">${helpBodyHtml()}</div>
+  </section>`;
+  window.scrollTo(0, 0);
+  bindHelpActions(screen.querySelector('.help-page'));
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -327,9 +366,9 @@ function storyLinesHtml(stage) {
   }).join('');
 }
 
-function openChronicle() {
-  const modal = $('#modal');
-  if (!modal) return;
+function showChronicle() {
+  const screen = $('#screen');
+  if (!screen) return null;
   const save = app.save;
   const cards = STAGES.map((stage) => {
     const unlocked = Save.isActUnlocked(save, stage.id) || Save.isStageCleared(save, stage.id);
@@ -346,22 +385,28 @@ function openChronicle() {
         : `<p class="muted small">Clear ${esc(prev ? prev.name : 'the previous act')} to reveal this chapter.</p>`}
     </article>`;
   }).join('');
-  modal.innerHTML = `
-  <div class="modal-card chronicle-modal-card" role="dialog" aria-modal="true" aria-label="Chronicle">
-    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
-    <h2>Chronicle of the Realms</h2>
-    <p class="muted small">${save.cleared.length} of ${STAGES.length} chapters completed · read every act's story here.</p>
+  screen.innerHTML = `
+  <section class="screen page-screen chronicle-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Lore</p>
+        <h1>Chronicle of the Realms</h1>
+        <p class="lede">${save.cleared.length} of ${STAGES.length} chapters completed · read every act's story here.</p>
+      </div>
+      <a class="btn ghost small" href="#/map">← Campaign</a>
+    </div>
     <div class="chronicle-grid">${cards}</div>
-  </div>`;
-  modal.classList.add('open');
+  </section>`;
+  window.scrollTo(0, 0);
+  return null;
 }
 
 // ---------------------------------------------------------------------------
 // Modal: medals / achievements
 // ---------------------------------------------------------------------------
-function openMedals() {
-  const modal = $('#modal');
-  if (!modal) return;
+function showMedals() {
+  const screen = $('#screen');
+  if (!screen) return null;
   const status = Save.medalStatus(app.save);
   const earned = status.filter((m) => m.earned).length;
   const cards = status.map((m) => {
@@ -377,22 +422,28 @@ function openMedals() {
       </div>
     </article>`;
   }).join('');
-  modal.innerHTML = `
-  <div class="modal-card medals-modal-card" role="dialog" aria-modal="true" aria-label="Medals">
-    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
-    <h2>Medals</h2>
-    <p class="muted small">${earned} of ${status.length} earned · permanent milestones across all runs and New Game+.</p>
+  screen.innerHTML = `
+  <section class="screen page-screen medals-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Achievements</p>
+        <h1>Medals</h1>
+        <p class="lede">${earned} of ${status.length} earned · permanent milestones across all runs and New Game+.</p>
+      </div>
+      <a class="btn ghost small" href="#/map">← Campaign</a>
+    </div>
     <div class="medal-grid">${cards}</div>
-  </div>`;
-  modal.classList.add('open');
+  </section>`;
+  window.scrollTo(0, 0);
+  return null;
 }
 
 // ---------------------------------------------------------------------------
 // Modal: boss codex
 // ---------------------------------------------------------------------------
-function openCodex() {
-  const modal = $('#modal');
-  if (!modal) return;
+function showCodex() {
+  const screen = $('#screen');
+  if (!screen) return null;
   const save = app.save;
   const ownedCount = Save.rosterIds(save).length;
   const total = BOSSES_COUNT_TOTAL();
@@ -436,14 +487,20 @@ function openCodex() {
       ${rewardStage ? `<div class="codex-reward">Act ${rewardStage.index} reward · ${esc(rewardStage.region)}</div>` : ''}
     </article>`;
   }).join('');
-  modal.innerHTML = `
-  <div class="modal-card codex-modal-card" role="dialog" aria-modal="true" aria-label="Boss Codex">
-    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
-    <h2>Boss Codex</h2>
-    <p class="muted small">${ownedCount} of ${total} bosses bound · ${Save.unlockedRelics(save).length} relics unlocked · ${Object.keys(BOSSES).length} entries · stats include Link, Ascension and realm upgrades for bound bosses.</p>
+  screen.innerHTML = `
+  <section class="screen page-screen codex-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Bestiary</p>
+        <h1>Boss Codex</h1>
+        <p class="lede">${ownedCount} of ${total} bosses bound · ${Save.unlockedRelics(save).length} relics unlocked · ${Object.keys(BOSSES).length} entries · stats include Link, Ascension and realm upgrades for bound bosses.</p>
+      </div>
+      <a class="btn ghost small" href="#/map">← Campaign</a>
+    </div>
     <div class="codex-grid">${cards}</div>
-  </div>`;
-  modal.classList.add('open');
+  </section>`;
+  window.scrollTo(0, 0);
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -460,6 +517,22 @@ function navigate(hash) {
   else window.location.hash = hash;
 }
 
+function markNav(route) {
+  const alias = { squad: 'map', battle: 'map' };
+  const active = alias[route] || route || 'map';
+  document.querySelectorAll('.top-nav .top-link').forEach((a) => {
+    const is = a.dataset.nav === active;
+    a.classList.toggle('active', is);
+    if (is) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  const count = document.querySelector('[data-medal-count]');
+  if (count) {
+    const medals = Save.medalStatus(app.save);
+    count.textContent = `${medals.filter((m) => m.earned).length}/${medals.length}`;
+  }
+}
+
 function router() {
   if (app.teardown) {
     try { app.teardown(); } catch (err) { console.error(err); }
@@ -467,6 +540,7 @@ function router() {
   }
   closeModal();
   const { route, arg } = parseHash();
+  markNav(route);
 
   if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID)) {
     let unlocked;
@@ -486,6 +560,11 @@ function router() {
   if (route === 'battle' && STAGE_BY_ID[arg]) {
     // Reloaded mid-battle: the fight is not saved, go back to the warband picker.
     navigate(`#/squad/${arg}`);
+    return;
+  }
+  const pageRoutes = { market: showMarket, codex: showCodex, chronicle: showChronicle, medals: showMedals, help: showHelp };
+  if (pageRoutes[route]) {
+    app.teardown = pageRoutes[route]();
     return;
   }
   const mapRoutes = { map: 'campaign', warband: 'warband', challenges: 'challenges', realm: 'realm' };
@@ -724,16 +803,8 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
   const bossrushBest = save.bossRushBest || 0;
   const bossrushCleared = !!save.bossRushCleared;
   const trialsClearedCount = TRIALS.filter((t) => Save.isTrialCleared(save, t.id)).length;
-  const medals = Save.medalStatus(save);
-  const medalEarned = medals.filter((m) => m.earned).length;
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
-  const tabs = [
-    ['campaign', '#/map', 'Campaign'],
-    ['warband', '#/warband', `Warband (${rosterIds.length})`],
-    ['challenges', '#/challenges', 'Challenges'],
-    ['realm', '#/realm', 'Realm'],
-  ].map(([id, href, label]) => `<a class="map-tab ${section === id ? 'active' : ''}" href="${href}"${section === id ? ' aria-current="page"' : ''}>${label}</a>`).join('');
 
   let body = '';
   if (section === 'campaign') {
@@ -756,14 +827,12 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     </section>`;
   } else if (section === 'warband') {
     body = `
-    <h2 class="section-title">Your warband <span class="muted">— ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bound · Link rises each time a boss wins a battle</span></h2>
     <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
     ${rosterIds.length < BOSSES_COUNT_TOTAL()
       ? `<p class="hint muted small">Defeat an act's master, hire minions in Market &amp; Training, or defeat RECRUIT targets in battle to bind more. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
       : '<p class="hint muted small">Every recruitable boss is bound to your banner.</p>'}`;
   } else if (section === 'challenges') {
     body = `
-    <h2 class="section-title">Challenges <span class="muted">— optional modes, separate from the campaign acts</span></h2>
     ${dailyBannerHtml(save)}
     <h3 class="modal-subhead">Side trials <span class="muted small">— special objectives, unlocked by campaign acts</span></h3>
     ${trialsGridHtml(save)}
@@ -771,17 +840,31 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     ${bossrushBannerHtml(save)}`;
   } else if (section === 'realm') {
     body = `
-    <h2 class="section-title">Realm Management <span class="muted">— spend Renown and commission facilities</span></h2>
     <p class="muted small">Available: <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span></p>
     <h3 class="modal-subhead">Realm upgrades <span class="muted small">— permanent bonuses from Renown</span></h3>
     ${buildingGridHtml(save)}
     <h3 class="modal-subhead">Kingdom facilities <span class="muted small">— each cleared act commissions one facility</span></h3>
     ${realmFacilitiesHtml(save)}`;
   }
-
-  $('#screen').innerHTML = `
-  <section class="screen map-screen map-${section}">
-    <div class="hero map-hero">
+  const sectionHead = {
+    warband: {
+      kicker: 'Conquest of Azeroth',
+      title: 'Your warband',
+      lede: `${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound · Link rises each time a boss wins a battle.`,
+    },
+    challenges: {
+      kicker: 'Conquest of Azeroth',
+      title: 'Challenges',
+      lede: 'Optional modes, separate from the campaign acts — daily trials, side trials, the Endless Gauntlet and Boss Rush.',
+    },
+    realm: {
+      kicker: 'Conquest of Azeroth',
+      title: 'Realm Management',
+      lede: 'Spend Renown on permanent realm upgrades and commission one kingdom facility per cleared act.',
+    },
+  }[section];
+  const baseHead = section === 'campaign'
+    ? `<div class="hero map-hero">
       <div class="map-hero-main">
         <div class="map-hero-title">
           <p class="kicker">A tactical boss-battler</p>
@@ -793,16 +876,22 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
             : (Save.canBeginNewGamePlus(save)
               ? `<button class="btn primary" type="button" data-ngplus>Begin New Game+ ${ngPlus + 1} →</button><span class="complete-pill">All ${STAGES.length} acts cleared</span>`
               : `<span class="complete-pill">All ${STAGES.length} acts cleared · NG+${ngPlus} max</span>`)}
-          <button class="btn small" type="button" data-market>Market &amp; Training</button>
-          <button class="btn small" type="button" data-codex>Boss codex</button>
-          <button class="btn small" type="button" data-medals>Medals ${medalEarned}/${medals.length}</button>
-          <button class="btn small" type="button" data-chronicle>Chronicle</button>
-          <button class="btn small ghost" type="button" data-help>How to play</button>
         </div>
       </div>
       <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared${ngPlus > 0 ? ` · <span class="ng-tag">NG+${ngPlus}</span>` : ''} · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete && ngPlus === 0 ? ' · the realms are yours' : ''}</p>
-      <nav class="map-tabs" aria-label="War map sections">${tabs}</nav>
-    </div>
+    </div>`
+    : `<div class="page-head">
+      <div>
+        <p class="kicker">${esc(sectionHead.kicker)}</p>
+        <h1>${esc(sectionHead.title)}</h1>
+        <p class="lede">${esc(sectionHead.lede)}</p>
+      </div>
+      <a class="btn ghost small" href="#/map">← Campaign</a>
+    </div>`;
+
+  $('#screen').innerHTML = `
+  <section class="screen map-screen ${section === 'campaign' ? '' : 'page-screen '}map-${section}">
+    ${baseHead}
     <div class="map-body">${body}</div>
   </section>`;
   if (!preserveScroll) window.scrollTo(0, 0);
@@ -2480,13 +2569,6 @@ export function initApp() {
       if (e.target === modal || e.target.closest('[data-close-modal]')) closeModal();
     });
   }
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('[data-help]')) openHelp();
-    else if (e.target.closest('[data-codex]')) openCodex();
-    else if (e.target.closest('[data-market]')) openMarket();
-    else if (e.target.closest('[data-chronicle]')) openChronicle();
-    else if (e.target.closest('[data-medals]')) openMedals();
-  });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();
   });
@@ -2516,7 +2598,7 @@ export function resetSaveForTesting(opts = {}) {
   app.ui = null;
   app.battleEls = null;
   setSoundEnabled(app.save.sound);
-  if (window.location.hash === '#/map' || !window.location.hash) showMap();
+  if (window.location.hash === '#/map' || !window.location.hash) { markNav('map'); showMap(); }
   else navigate('#/map');
   return { slot: Save.activeSlot(), save: app.save };
 }

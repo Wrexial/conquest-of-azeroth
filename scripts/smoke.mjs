@@ -225,9 +225,9 @@ async function main() {
     await cdp.send('Page.navigate', { url: `${BASE}/#/map` });
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 8000, 'map screen');
     await sleep(600);
-    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, tabs: document.querySelectorAll('.map-tabs .map-tab').length, roster: document.querySelectorAll('.roster-strip .roster-card').length })`);
+    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.cards !== 10 || booted.locked !== 9 || booted.tabs !== 4 || booted.roster !== 0) {
+    if (!booted.booted || booted.cards !== 10 || booted.locked !== 9 || booted.nav !== 9 || booted.activeNav !== 'map' || booted.roster !== 0) {
       throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
     }
     await checkPortraits('map', 10); // campaign tab shows only the 10 stage cards
@@ -249,7 +249,7 @@ async function main() {
 
     // Tabs split the map into focused views: Warband, Challenges, Realm.
     log('1b. Warband tab');
-    await cdp.eval(`document.querySelector('.map-tabs a[href="#/warband"]').click()`);
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband tab');
     await sleep(200);
     const warbandUi = await cdp.eval(`({ cards: document.querySelectorAll('.map-warband .roster-strip .roster-card').length, stages: document.querySelectorAll('.map-warband .stage-card').length, title: document.querySelector('.map-warband .section-title')?.innerText || '' })`);
@@ -259,7 +259,7 @@ async function main() {
     await shot('01b-warband');
 
     log('1c. Challenges tab');
-    await cdp.eval(`document.querySelector('.map-tabs a[href="#/challenges"]').click()`);
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/challenges"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .daily-banner')`), 3000, 'challenges tab');
     await sleep(200);
     const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .daily-banner'), units: document.querySelectorAll('.map-challenges .daily-unit').length, btn: !!document.querySelector('.map-challenges [data-daily]'), title: document.querySelector('.map-challenges .daily-banner h3')?.innerText || '', stages: document.querySelectorAll('.map-challenges .stage-card').length })`);
@@ -283,7 +283,7 @@ async function main() {
     await shot('01c-challenges');
 
     log('1d. Realm tab');
-    await cdp.eval(`document.querySelector('.map-tabs a[href="#/realm"]').click()`);
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/realm"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .building-card')`), 3000, 'realm tab');
     await sleep(200);
     const bld = await cdp.eval(`({ cards: document.querySelectorAll('.map-realm .building-card').length, buttons: document.querySelectorAll('.map-realm [data-upgrade]').length, disabled: [...document.querySelectorAll('.map-realm [data-upgrade]')].filter(b => b.disabled).length, renown: document.querySelector('.map-realm .renown-tag')?.innerText || '', facilities: document.querySelectorAll('.map-realm .realm-card').length })`);
@@ -294,17 +294,17 @@ async function main() {
     await shot('01d-realm');
 
     // Back to the campaign tab for the remaining modal checks.
-    await cdp.eval(`document.querySelector('.map-tabs a[href="#/map"]').click()`);
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign tab');
     await sleep(180);
 
-    // Help modal from the map
-    log('2. Help modal');
-    await cdp.eval(`document.querySelector('.hero [data-help]').click()`);
-    await waitFor(() => cdp.eval(`!!document.querySelector('.modal.open')`), 3000, 'help modal');
+    // Navbar pages: Help, Codex, Chronicle, Medals.
+    log('2. Help page');
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/help"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.help-page')`), 3000, 'help page');
     await sleep(250);
-    await shot('02-help-modal');
-    // Save export: the modal can fill the textarea with the current save text.
+    await shot('02-help-page');
+    // Save export: the page can fill the textarea with the current save text.
     await cdp.eval(`document.querySelector('#help-export').click()`);
     await sleep(100);
     const exported = await cdp.eval(`document.querySelector('#save-io-text')?.value || ''`);
@@ -313,54 +313,50 @@ async function main() {
     const slotsUi = await cdp.eval(`({ count: document.querySelectorAll('[data-slot]').length, active: document.querySelector('[data-slot][aria-pressed="true"]')?.dataset.slot || null, labels: [...document.querySelectorAll('[data-slot]')].map(b => b.innerText.replace(/\s+/g, ' ').trim()) })`);
     if (slotsUi.count !== 3 || slotsUi.active !== '0') throw new Error(`save slot UI wrong: ${JSON.stringify(slotsUi)}`);
     log('   save slots: ' + slotsUi.labels.join(' | '));
-    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
-    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'help modal close');
+    if (await cdp.eval(`!!document.querySelector('.modal.open')`)) throw new Error('help page should not open a modal');
 
-    // Boss Codex modal from the map.
+    // Boss Codex page from the navbar.
     log('2b. Boss codex');
-    await cdp.eval(`document.querySelector('[data-codex]').click()`);
-    await waitFor(() => cdp.eval(`!!document.querySelector('.codex-modal-card')`), 3000, 'codex modal');
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/codex"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.codex-page')`), 3000, 'codex page');
     await sleep(250);
-    const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-modal-card h2')?.textContent || '' })`);
-    if (codex.cards !== 37 || codex.owned !== 3 || codex.title !== 'Boss Codex') {
+    const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-page h1')?.textContent || '', active: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
+    if (codex.cards !== 37 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== 'codex') {
       throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
     }
     await checkPortraits('codex', 37);
     await shot('02b-codex');
-    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
-    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'codex close');
     log('   codex: 37 entries, 3 bound on a fresh save');
 
-    // Chronicle modal from the map.
+    // Chronicle page from the navbar.
     log('2c. Chronicle');
-    await cdp.eval(`document.querySelector('[data-chronicle]').click()`);
-    await waitFor(() => cdp.eval(`!!document.querySelector('.chronicle-modal-card')`), 3000, 'chronicle modal');
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/chronicle"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.chronicle-page')`), 3000, 'chronicle page');
     await sleep(250);
-    const chron = await cdp.eval(`({ cards: document.querySelectorAll('.chapter-card').length, locked: document.querySelectorAll('.chapter-card.locked').length, lines: document.querySelectorAll('.chapter-card .story-line').length, title: document.querySelector('.chronicle-modal-card h2')?.textContent || '' })`);
+    const chron = await cdp.eval(`({ cards: document.querySelectorAll('.chapter-card').length, locked: document.querySelectorAll('.chapter-card.locked').length, lines: document.querySelectorAll('.chapter-card .story-line').length, title: document.querySelector('.chronicle-page h1')?.textContent || '' })`);
     if (chron.cards !== 10 || chron.locked !== 9 || chron.lines < 3 || !/Chronicle/.test(chron.title)) {
       throw new Error(`chronicle looks wrong: ${JSON.stringify(chron)}`);
     }
-    await checkPortraits('chronicle', 10);
+    await checkPortraits('chronicle', 1);
     await shot('02c-chronicle');
-    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
-    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'chronicle close');
     log('   chronicle: 10 chapters, chapter 1 open with story lines');
 
-    // Medals modal from the map.
+    // Medals page from the navbar.
     log('2d. Medals');
-    const medalLabel = await cdp.eval(`document.querySelector('[data-medals]')?.innerText || ''`);
-    if (!/Medals 0\/17/.test(medalLabel)) throw new Error(`medals button wrong on fresh map: ${medalLabel}`);
-    await cdp.eval(`document.querySelector('[data-medals]').click()`);
-    await waitFor(() => cdp.eval(`!!document.querySelector('.medals-modal-card')`), 3000, 'medals modal');
+    const medalLabel = await cdp.eval(`document.querySelector('.top-nav a[href="#/medals"]')?.innerText || ''`);
+    if (!/Medals\s*0\/17/.test(medalLabel)) throw new Error(`medals nav link wrong on fresh save: ${medalLabel}`);
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/medals"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.medals-page')`), 3000, 'medals page');
     await sleep(220);
-    const medalsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.medal-card').length, earned: document.querySelectorAll('.medal-card.earned').length, title: document.querySelector('.medals-modal-card h2')?.textContent || '' })`);
-    if (medalsInfo.cards !== 17 || medalsInfo.earned !== 0 || medalsInfo.title !== 'Medals') {
-      throw new Error(`medals modal wrong: ${JSON.stringify(medalsInfo)}`);
+    const medalsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.medal-card').length, earned: document.querySelectorAll('.medal-card.earned').length, title: document.querySelector('.medals-page h1')?.textContent || '', lede: document.querySelector('.medals-page .lede')?.innerText || '' })`);
+    if (medalsInfo.cards !== 17 || medalsInfo.earned !== 0 || medalsInfo.title !== 'Medals' || !/0 of 17 earned/.test(medalsInfo.lede)) {
+      throw new Error(`medals page wrong: ${JSON.stringify(medalsInfo)}`);
     }
     await shot('02d-medals');
-    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
-    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'medals close');
     log('   medals: 17 cards, 0 earned on a fresh save');
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign before picker');
+    await sleep(160);
 
     // -----------------------------------------------------------------------
     log('3. Warband picker');
@@ -650,7 +646,7 @@ async function main() {
         throw new Error(`field recruit missing after Act 1: ${JSON.stringify(saved.roster)}`);
       }
       log('   field recruit: Flamewaker joined at Link 10%');
-      const medalAfter = await cdp.eval(`document.querySelector('[data-medals]')?.innerText || ''`);
+      const medalAfter = await cdp.eval(`document.querySelector('.top-nav a[href="#/medals"]')?.innerText || ''`);
       if (!/Medals 1\/17/.test(medalAfter)) throw new Error(`expected 1 medal after Act 1: ${medalAfter}`);
       log('   medals: First Blood earned (1/17 on map)');
       const rosterAfterAct1 = Object.keys(saved.roster).length;
@@ -658,7 +654,7 @@ async function main() {
         throw new Error(`Renown should be 6 after two skirmishes + Act 1 clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
       }
       // Spend Renown on the Forge and commission a Kingdom facility (Realm tab).
-      await cdp.eval(`document.querySelector('.map-tabs a[href="#/realm"]').click()`);
+      await cdp.eval(`document.querySelector('.top-nav a[href="#/realm"]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .building-card')`), 3000, 'realm tab after win');
       await sleep(180);
       const realmUi = await cdp.eval(`({ upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length })`);
@@ -675,7 +671,7 @@ async function main() {
       const facSaved = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').realmFacilities`);
       if (!facSaved || facSaved['molten-core'] !== 'bank') throw new Error(`facility commission failed: ${JSON.stringify(facSaved)}`);
       log('   kingdom facility: Molten Core commissioned Bank (+3 Gold per win)');
-      await cdp.eval(`document.querySelector('.map-tabs a[href="#/map"]').click()`);
+      await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign tab after realm');
       await sleep(180);
 
@@ -684,12 +680,12 @@ async function main() {
       if (econ0.gold !== 45 || econ0.produce !== 0 || econ0.farm !== 0 || econ0.xp?.patchwerk !== 35 || econ0.energy?.patchwerk !== 2) {
         throw new Error(`victory spoils wrong: ${JSON.stringify({ gold: econ0.gold, produce: econ0.produce, farm: econ0.farm, xp: econ0.xp, energy: econ0.energy })}`);
       }
-      await cdp.eval(`document.querySelector('[data-market]').click()`);
-      await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
+      await cdp.eval(`document.querySelector('.top-nav a[href="#/market"]').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.market-page .market-card')`), 3000, 'market page');
       await sleep(180);
-      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length, champions: document.querySelectorAll('.champ-rank-row').length, champRanks: [...document.querySelectorAll('.champ-rank-row .lvl-tag')].map(e => e.innerText) })`);
+      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-page h1')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length, champions: document.querySelectorAll('.champ-rank-row').length, champRanks: [...document.querySelectorAll('.champ-rank-row .lvl-tag')].map(e => e.innerText) })`);
       if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1 || marketUi.champions !== 5) {
-        throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
+        throw new Error(`market page wrong: ${JSON.stringify(marketUi)}`);
       }
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
       await sleep(180);
@@ -706,10 +702,8 @@ async function main() {
       if (econ2.gold !== 20 || econ2.energy?.patchwerk !== 4) {
         throw new Error(`rest transaction wrong: ${JSON.stringify({ gold: econ2.gold, energy: econ2.energy })}`);
       }
-      await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
-      await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'market modal close');
       await sleep(160);
-      await cdp.eval(`document.querySelector('.map-tabs a[href="#/warband"]').click()`);
+      await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband tab after market');
       await sleep(180);
       const lvlTag = await cdp.eval(`document.querySelector('.roster-strip .roster-card .lvl-tag')?.innerText || ''`);
@@ -722,7 +716,7 @@ async function main() {
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);
-      await cdp.eval(`document.querySelector('.map-tabs a[href="#/map"]').click()`);
+      await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign tab before act 2');
       await sleep(160);
       const unlocked = await cdp.eval(`document.querySelectorAll('.stage-card:not(.locked)').length`);
@@ -899,7 +893,7 @@ async function main() {
     await sleep(250);
     const resetUi = await cdp.eval(`({ campaign: !!document.querySelector('.map-campaign'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length })`);
     if (!resetUi.campaign || resetUi.cards !== 10 || resetUi.locked !== 9) throw new Error(`map after reset looks wrong: ${JSON.stringify(resetUi)}`);
-    await cdp.eval(`document.querySelector('.map-tabs a[href="#/warband"]').click()`);
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband tab after reset');
     const resetRoster = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
     if (resetRoster !== 3) throw new Error(`warband after reset shows ${resetRoster}, expected 3`);
