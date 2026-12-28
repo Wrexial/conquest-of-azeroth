@@ -58,6 +58,12 @@ function openHelp() {
     const tt = TYPES[t];
     return `<tr><td>${typeChip(t)}</td><td>beats ${typeChip(tt.beats)} <span class="eff-up">+50%</span></td><td>weak to ${typeChip(tt.losesTo)} <span class="eff-down">−33%</span></td></tr>`;
   }).join('');
+  const activeSlot = Save.activeSlot();
+  const slotButtons = Array.from({ length: Save.SAVE_SLOTS }, (_, i) => {
+    const info = Save.slotInfo(i);
+    const detail = info.started ? `${info.cleared}/${STAGES.length} acts · ${info.renown} Renown` : 'empty';
+    return `<button type="button" class="seg-btn ${i === activeSlot ? 'active' : ''}" data-slot="${i}" aria-pressed="${i === activeSlot}"${i === activeSlot ? ' disabled' : ''}>Slot ${i + 1} <span class="slot-detail">${esc(detail)}</span></button>`;
+  }).join('');
   modal.innerHTML = `
   <div class="modal-card" role="dialog" aria-modal="true" aria-label="How to play">
     <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
@@ -108,6 +114,10 @@ function openHelp() {
       <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered. <b>Threat</b> (next to it) overlays every tile the enemy could hit next turn.</li>
     </ul>
     <h3>Save data</h3>
+    <div class="slot-row">
+      <span class="muted small">Save slot</span>
+      <div class="seg slot-seg" role="group" aria-label="Save slots">${slotButtons}</div>
+    </div>
     <div class="save-io">
       <div class="save-io-actions">
         <button class="btn small" type="button" id="help-export">Export progress</button>
@@ -117,8 +127,8 @@ function openHelp() {
       <p class="muted small" id="save-io-msg"></p>
     </div>
     <div class="help-footer">
-      <button class="btn danger" type="button" id="help-reset">Erase saved progress</button>
-      <span class="muted small">Progress is stored in this browser only.</span>
+      <button class="btn danger" type="button" id="help-reset">Erase this slot</button>
+      <span class="muted small">Progress is stored in this browser only. Each slot has its own bosses, Link, Renown, relics and upgrades.</span>
     </div>
   </div>`;
   modal.classList.add('open');
@@ -126,6 +136,18 @@ function openHelp() {
   const saveIoMsg = $('#save-io-msg', modal);
   const exportBtn = $('#help-export', modal);
   const importBtn = $('#help-import', modal);
+  modal.querySelectorAll('[data-slot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const slot = Number(btn.dataset.slot);
+      if (slot === Save.activeSlot() || !Save.setActiveSlot(slot)) return;
+      app.save = Save.loadSave(slot);
+      app.squad = [];
+      app.squadStageId = null;
+      app.battle = null;
+      closeModal();
+      navigate('#/map');
+    });
+  });
   if (exportBtn) {
     exportBtn.addEventListener('click', () => {
       if (saveIoText) {
@@ -155,7 +177,7 @@ function openHelp() {
   const resetBtn = $('#help-reset', modal);
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
-      if (!window.confirm('Erase all campaign progress and start over?')) return;
+      if (!window.confirm(`Erase progress in Save Slot ${Save.activeSlot() + 1} and start over?`)) return;
       Save.resetSave();
       app.save = Save.freshSave();
       app.squad = [];
@@ -351,7 +373,7 @@ function showMap() {
         <button class="btn" type="button" data-help>How to play</button>
         <button class="btn" type="button" data-codex>Boss codex</button>
       </div>
-      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span>${complete ? ' · the realms are yours' : ''}</p>
+      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete ? ' · the realms are yours' : ''}</p>
       <div class="difficulty-row">
         <span class="muted small">Difficulty</span>
         <div class="seg" role="group" aria-label="Difficulty">${diffButtons}</div>

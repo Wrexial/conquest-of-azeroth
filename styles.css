@@ -1540,3 +1540,19 @@ code {
 .daily-action { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; }
 .daily-action p { margin: 0; }
 .daily-tag { border-color: rgba(217, 178, 90, 0.55); background: rgba(217, 178, 90, 0.14); color: #f4d98e; }
+
+/* --- save slots --------------------------------------------------------------- */
+.slot-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 10px; }
+.slot-seg { flex-wrap: wrap; }
+.slot-seg .seg-btn { text-transform: none; letter-spacing: 0.01em; font-size: 11.5px; }
+.slot-seg .seg-btn[disabled] { opacity: 1; cursor: default; }
+.slot-detail { font-weight: 500; opacity: 0.72; margin-left: 3px; }
+.slot-note {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  color: var(--dim);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}

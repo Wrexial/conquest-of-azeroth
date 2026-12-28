@@ -8,8 +8,30 @@ import {
 import { DAILY_RENOWN } from './daily.js';
 
 const KEY = 'conquest-of-azeroth.save.v1';
+export const SAVE_SLOTS = 3;
+export const SLOT_KEYS = [KEY, `${KEY}.s2`, `${KEY}.s3`];
+const SLOT_META_KEY = 'conquest-of-azeroth.slot';
 export const LINK_PER_WIN = 12;
 export const NEW_BOSS_LINK = 10;
+
+// Which save slot is active (0-based). Slot 0 keeps the original key so old
+// saves and existing links/tests keep working untouched.
+export function activeSlot() {
+  try {
+    const raw = localStorage.getItem(SLOT_META_KEY);
+    const n = Number(raw);
+    return Number.isInteger(n) && n >= 0 && n < SAVE_SLOTS ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function setActiveSlot(slot) {
+  const n = Number(slot);
+  if (!Number.isInteger(n) || n < 0 || n >= SAVE_SLOTS) return false;
+  try { localStorage.setItem(SLOT_META_KEY, String(n)); } catch { /* ignore */ }
+  return true;
+}
 
 export function freshSave() {
   const roster = {};
@@ -91,9 +113,10 @@ export function sanitise(data) {
   };
 }
 
-export function loadSave() {
+export function loadSave(slot = activeSlot()) {
   try {
-    const raw = localStorage.getItem(KEY);
+    const key = SLOT_KEYS[Math.max(0, Math.min(SAVE_SLOTS - 1, Number(slot) | 0))];
+    const raw = localStorage.getItem(key);
     if (!raw) return freshSave();
     return sanitise(JSON.parse(raw));
   } catch {
@@ -101,12 +124,34 @@ export function loadSave() {
   }
 }
 
-export function persistSave(save) {
-  try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* private mode etc. */ }
+export function persistSave(save, slot = activeSlot()) {
+  try {
+    const key = SLOT_KEYS[Math.max(0, Math.min(SAVE_SLOTS - 1, Number(slot) | 0))];
+    localStorage.setItem(key, JSON.stringify(save));
+  } catch { /* private mode etc. */ }
 }
 
-export function resetSave() {
-  try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+export function resetSave(slot = activeSlot()) {
+  try {
+    const key = SLOT_KEYS[Math.max(0, Math.min(SAVE_SLOTS - 1, Number(slot) | 0))];
+    localStorage.removeItem(key);
+  } catch { /* ignore */ }
+}
+
+// Human-readable summary of a slot, used by the save-slot switcher.
+export function slotInfo(slot = activeSlot()) {
+  const save = loadSave(slot);
+  const started = save.cleared.length > 0
+    || Object.values(save.roster).some(v => v > 0)
+    || (save.renown || 0) > 0
+    || Object.values(save.buildings || {}).some(v => v > 0);
+  return {
+    slot,
+    started,
+    cleared: save.cleared.length,
+    renown: save.renown || 0,
+    bosses: rosterIds(save).length,
+  };
 }
 
 // ---------------------------------------------------------------------------

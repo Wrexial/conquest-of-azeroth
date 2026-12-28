@@ -268,6 +268,9 @@ async function main() {
     const exported = await cdp.eval(`document.querySelector('#save-io-text')?.value || ''`);
     if (!exported.includes('"roster"') || !exported.includes('"difficulty"')) throw new Error(`save export did not fill textarea: ${exported.slice(0, 80)}`);
     log('   save export: textarea filled with save JSON');
+    const slotsUi = await cdp.eval(`({ count: document.querySelectorAll('[data-slot]').length, active: document.querySelector('[data-slot][aria-pressed="true"]')?.dataset.slot || null, labels: [...document.querySelectorAll('[data-slot]')].map(b => b.innerText.replace(/\s+/g, ' ').trim()) })`);
+    if (slotsUi.count !== 3 || slotsUi.active !== '0') throw new Error(`save slot UI wrong: ${JSON.stringify(slotsUi)}`);
+    log('   save slots: ' + slotsUi.labels.join(' | '));
     await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
     await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'help modal close');
 

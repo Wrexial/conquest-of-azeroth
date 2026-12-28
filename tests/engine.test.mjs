@@ -11,6 +11,7 @@ import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from
 import {
   freshSave, sanitise, unlockedRelics, equippedRelic, exportSaveText, importSaveText,
   LINK_PER_WIN, buildingLevel, buildingCost, canUpgradeBuilding, upgradeBuilding, applyVictory, recordDaily,
+  activeSlot, setActiveSlot, loadSave, persistSave, resetSave, slotInfo, SLOT_KEYS,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 
@@ -2305,4 +2306,73 @@ test('save: Daily Trial results persist, Renown is awarded once per day, and san
   assert.equal(clean.daily.cleared, true);
   assert.equal(clean.daily.rounds, null);
   assert.equal(clean.daily.survivors, 2);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.14: multiple save slots
+// ---------------------------------------------------------------------------
+test('save slots: slot 0 keeps the legacy key, slots are independent, and switching/reset/slotInfo work', () => {
+  const store = new Map();
+  const prev = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
+  };
+  try {
+    assert.equal(SLOT_KEYS.length, 3);
+    assert.equal(SLOT_KEYS[0], 'conquest-of-azeroth.save.v1');
+    assert.equal(activeSlot(), 0);
+    assert.equal(setActiveSlot(1), true);
+    assert.equal(activeSlot(), 1);
+    assert.equal(setActiveSlot(7), false, 'out-of-range slots are rejected');
+    assert.equal(setActiveSlot('nope'), false);
+    assert.equal(activeSlot(), 1);
+
+    setActiveSlot(0);
+    const s0 = loadSave();
+    s0.renown = 7;
+    s0.cleared = ['molten-core'];
+    persistSave(s0);
+    const legacy = JSON.parse(store.get('conquest-of-azeroth.save.v1'));
+    assert.equal(legacy.renown, 7, 'slot 0 still writes the legacy key');
+    assert.deepEqual(legacy.cleared, ['molten-core']);
+
+    setActiveSlot(2);
+    const s2 = loadSave();
+    assert.equal(s2.renown, 0, 'slot 3 starts empty');
+    s2.renown = 3;
+    persistSave(s2);
+    assert.equal(loadSave(2).renown, 3);
+    assert.equal(JSON.parse(store.get('conquest-of-azeroth.save.v1.s3')).renown, 3);
+    assert.equal(loadSave(0).renown, 7, 'slot 1 is untouched');
+
+    setActiveSlot(1);
+    const s1 = loadSave();
+    s1.renown = 5;
+    persistSave(s1);
+    assert.equal(JSON.parse(store.get('conquest-of-azeroth.save.v1.s2')).renown, 5);
+
+    const info0 = slotInfo(0);
+    assert.equal(info0.started, true);
+    assert.equal(info0.cleared, 1);
+    assert.equal(info0.renown, 7);
+    assert.equal(slotInfo(2).renown, 3);
+    assert.equal(slotInfo(1).renown, 5);
+
+    resetSave(); // resets the active slot (slot 2 index 1)
+    assert.equal(loadSave(1).renown, 0);
+    assert.equal(loadSave(0).renown, 7, 'other slots survive a reset');
+
+    // Garbage meta falls back to slot 0.
+    store.set('conquest-of-azeroth.slot', 'banana');
+    assert.equal(activeSlot(), 0);
+    store.set('conquest-of-azeroth.slot', '9');
+    assert.equal(activeSlot(), 0);
+  } finally {
+    if (prev === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = prev;
+  }
 });
