@@ -263,32 +263,47 @@ code {
 }
 
 /* --- medallions & chips ------------------------------------------------------ */
+/* Circular portrait token: SVG portrait inside a ring tinted by the boss's element.
+   The element colour (--tc) is set inline wherever a medallion is rendered. */
 .medallion {
   --tc: #9aa4b2;
-  display: inline-grid;
-  place-items: center;
+  position: relative;
+  display: inline-block;
   flex: 0 0 auto;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   background: var(--tc);
-  background: radial-gradient(circle at 35% 28%, color-mix(in srgb, var(--tc) 78%, #fff) 0%, var(--tc) 46%, color-mix(in srgb, var(--tc) 52%, #000) 100%);
-  box-shadow:
-    inset 0 0 0 2px rgba(0, 0, 0, 0.38),
-    inset 0 0 0 5px rgba(255, 255, 255, 0.07),
-    0 2px 8px rgba(0, 0, 0, 0.5);
-  color: #fff8ea;
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: 20px;
-  line-height: 1;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  overflow: hidden;
   vertical-align: middle;
+  line-height: 0;
+  box-shadow:
+    0 0 0 1.5px #0d0a08,
+    0 0 0 3px color-mix(in srgb, var(--tc) 62%, #0d0a08),
+    0 3px 10px rgba(0, 0, 0, 0.55);
 }
-.medallion.lg { width: 54px; height: 54px; font-size: 24px; }
-.medallion.md { width: 48px; height: 48px; font-size: 22px; }
-.medallion.sm { width: 34px; height: 34px; font-size: 16px; }
-.medallion.xs { width: 26px; height: 26px; font-size: 13px; }
+.medallion img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+.medallion::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.5), inset 0 0 10px rgba(0, 0, 0, 0.26);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 40%);
+}
+.medallion.lg { width: 58px; height: 58px; }
+.medallion.md { width: 50px; height: 50px; }
+.medallion.sm { width: 36px; height: 36px; }
+.medallion.xs { width: 28px; height: 28px; }
 
 .chip {
   --tc: #9aa4b2;

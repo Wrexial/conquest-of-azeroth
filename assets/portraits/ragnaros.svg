@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Ragnaros">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="78%">
+      <stop offset="0" stop-color="#9a3210"/>
+      <stop offset="1" stop-color="#240903"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff8a2a" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#ff8a2a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset=".55" stop-color="#ff9a2e"/>
+      <stop offset="1" stop-color="#d1481a"/>
+    </linearGradient>
+    <path id="flame" d="M0 0 C -9 -8 -13 -19 -6 -27 C -6 -22 -2 -21 0 -24 C 2 -30 0 -34 -2 -38 C 10 -30 12 -12 0 0 Z"/>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <ellipse cx="50" cy="96" rx="52" ry="28" fill="url(#glow)"/>
+
+  <!-- back flames -->
+  <g fill="#a8340f">
+    <use href="#flame" transform="translate(13 94) rotate(-16) scale(1.5)"/>
+    <use href="#flame" transform="translate(87 94) rotate(16) scale(1.5)"/>
+    <use href="#flame" transform="translate(50 102) scale(1.9)"/>
+  </g>
+
+  <g stroke="#1a0b06" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- shoulders -->
+    <path d="M0 110 C 6 88 24 79 38 77 L 62 77 C 76 79 94 88 100 110 Z" fill="#2a1611"/>
+    <path d="M12 98 L 18 91 L 24 95 M 78 93 L 84 89 L 88 95" fill="none" stroke="#ff7a1e" stroke-width="1.4"/>
+    <!-- horns -->
+    <path d="M35 34 C 22 31 12 22 8 5 C 20 14 32 18 45 22 Z" fill="#3f2d26"/>
+    <path d="M65 34 C 78 31 88 22 92 5 C 80 14 68 18 55 22 Z" fill="#3f2d26"/>
+    <!-- crown spikes: tall centre, stepped sides -->
+    <path d="M30 34 L 28 17 L 36 26 L 37 9 L 45 22 L 50 2 L 55 22 L 63 9 L 64 26 L 72 17 L 70 34 Z" fill="#33190f"/>
+    <path d="M50 4 L 50 20 M 38 12 L 39 24 M 62 12 L 61 24" fill="none" stroke="#6a3a22" stroke-width="1.2"/>
+    <!-- helm -->
+    <path d="M30 46 C 28 32 34 20 50 20 C 66 20 72 32 70 46 L 67 56 L 33 56 Z" fill="#24120d"/>
+    <!-- face -->
+    <path d="M36 40 C 37 33 63 33 64 40 L 63 56 C 58 62 42 62 37 56 Z" fill="url(#face)"/>
+    <!-- brow -->
+    <path d="M32 42 L 50 49 L 68 42 L 67 33 L 50 39 L 33 33 Z" fill="#24120d"/>
+    <!-- eye glow -->
+    <circle cx="44" cy="48" r="6" fill="#ffd24a" opacity=".4" stroke="none"/>
+    <circle cx="56" cy="48" r="6" fill="#ffd24a" opacity=".4" stroke="none"/>
+    <!-- eyes -->
+    <path d="M39 45 L 48 48 L 41 51 Z" fill="#fff6c4" stroke="none"/>
+    <path d="M61 45 L 52 48 L 59 51 Z" fill="#fff6c4" stroke="none"/>
+    <!-- nose and mouth -->
+    <path d="M50 50 L 48 55 L 52 55" fill="none" stroke="#a33a12" stroke-width="1.4"/>
+    <path d="M41 57 L 45 55 L 48 58 L 51 55 L 54 58 L 57 55 L 61 57" fill="none" stroke="#3a1408" stroke-width="1.6"/>
+  </g>
+
+  <!-- flame beard -->
+  <g stroke="#3a1206" stroke-width="1.2" stroke-linejoin="round">
+    <use href="#flame" transform="translate(34 58) rotate(202) scale(0.92)" fill="#e0551c"/>
+    <use href="#flame" transform="translate(66 58) rotate(158) scale(0.92)" fill="#e0551c"/>
+    <use href="#flame" transform="translate(42 60) rotate(190) scale(0.98)" fill="#ff8a2a"/>
+    <use href="#flame" transform="translate(58 60) rotate(170) scale(0.98)" fill="#ff8a2a"/>
+    <use href="#flame" transform="translate(50 62) rotate(180) scale(1)" fill="#ffb03a"/>
+  </g>
+  <g fill="#ffe07a" opacity=".92">
+    <use href="#flame" transform="translate(46 62) rotate(184) scale(0.56)"/>
+    <use href="#flame" transform="translate(54 62) rotate(176) scale(0.52)"/>
+  </g>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

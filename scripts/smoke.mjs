@@ -185,6 +185,22 @@ async function main() {
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
     };
 
+    // Every medallion on the page must show a loaded portrait (no broken/blank tokens).
+    const checkPortraits = async (label, minCount) => {
+      await waitFor(() => cdp.eval(`(() => {
+        const list = [...document.querySelectorAll('.medallion img')];
+        return list.length >= ${minCount} && list.every(i => i.complete);
+      })()`), 5000, `portraits on ${label}`);
+      const info = await cdp.eval(`(() => {
+        const list = [...document.querySelectorAll('.medallion img')];
+        return { count: list.length, loaded: list.filter(i => i.naturalWidth > 0).length, broken: list.filter(i => i.naturalWidth === 0).length, other: [...document.images].filter(i => !i.closest('.medallion') && i.complete && i.naturalWidth === 0).length };
+      })()`);
+      if (info.broken > 0 || info.other > 0 || info.loaded !== info.count || info.count < minCount) {
+        throw new Error(`portraits on ${label} look wrong: ${JSON.stringify(info)}`);
+      }
+      log(`   portraits on ${label}: ${info.loaded}/${info.count} loaded`);
+    };
+
     const snap = () => cdp.eval(`(() => {
       const { app, rules: R } = window.__conquest;
       const st = app.battle, ui = app.ui;
@@ -209,6 +225,7 @@ async function main() {
     if (!booted.booted || booted.cards !== 5 || booted.locked !== 4 || booted.roster !== 3) {
       throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
     }
+    await checkPortraits('map', 8); // 5 stage cards + 3 roster cards
     await shot('01-map');
 
     // Help modal from the map
@@ -230,6 +247,7 @@ async function main() {
     if (squadInfo.cards !== 3 || squadInfo.picked !== 3 || squadInfo.warband !== 3 || !squadInfo.btn) {
       throw new Error(`Squad screen looks wrong: ${JSON.stringify(squadInfo)}`);
     }
+    await checkPortraits('warband picker', 6); // 3 roster cards + 3 enemy-list rows
     await shot('03-squad');
 
     // Toggle a card off and on to prove the picker works.
@@ -259,7 +277,10 @@ async function main() {
       }
       await waitFor(() => cdp.eval(`(() => { const { app } = window.__conquest; return !!(app.battle && app.ui && app.battle.activeUid && (app.ui.busy === false || app.battle.result)); })()`), 8000, 'first turn');
       await sleep(350);
-      if (battleNo === 1) await shot('05-battle-start');
+      if (battleNo === 1) {
+        await checkPortraits('battle sidebar', 7); // active card + inspect hint none + 6 queue rows
+        await shot('05-battle-start');
+      }
 
       let previewShot = false;
       let iterations = 0;
@@ -347,6 +368,7 @@ async function main() {
       }
       if (iterations >= 700 && !finalResult) throw new Error('battle did not finish within the iteration budget');
 
+      await checkPortraits('result overlay', 2);
       await shot(`07-result-${finalResult}`);
       const overlay = await cdp.eval(`(() => { const el = document.querySelector('#result'); return el ? el.innerText.replace(/\\s+/g, ' ').trim() : ''; })()`);
       log(`   result: ${finalResult} | overlay: ${overlay.slice(0, 160)}`);

@@ -74,6 +74,28 @@ bonding*. WoW raid bosses already are:
 - **Enemies block movement; allies can be moved through but not stood on.**
 - **No RNG in combat** — every number is deterministic and previewed before you commit.
 
+### 4.7 Portraits & visual identity (added in v0.2)
+
+Every unit is represented by an **original SVG portrait** (`assets/portraits/<boss>.svg`,
+11 files, `viewBox="0 0 100 100"`, element-tinted background, `aria-label` with the boss
+name). The style is a consistent "painted medallion": bold outlines, flat tonal shading,
+glowing eyes, and a signature feature per boss (Ragnaros's flame beard and crown,
+Sindragosa's horned skull, Al'Akir's cloud turban, Patchwerk's stitches, the Lich King's
+helm, Illidan's blindfold and horns, C'Thun's great eye, Deathwing's molten jaws, the
+Flamewaker's burning hood, the Cultist's void face, the Ghoul's maw).
+
+- **In the DOM**, portraits sit inside `.medallion` tokens at four sizes (28 / 36 / 46 / 58 px)
+  surrounded by a ring tinted with the boss's element colour, with an inner bezel and
+  gloss overlay. They appear on the war map, the warband picker, the enemy host list,
+  the active/inspect cards, the turn-order queue, the warband summary and the victory screen.
+- **On the canvas**, the portrait is drawn clipped to a circle (r ≈ 19 px of the 64 px tile)
+  inside an element-coloured rim, a dark bezel and the blue/red team ring, with the element
+  badge on top. While an image is still loading (or if it fails) the token falls back to a
+  dark disc with the boss's initial.
+- `src/portraits.js` is the single registry: `portraitUrl()` for markup, `portraitImage()`
+  for cached `HTMLImageElement`s used by canvas `drawImage`, and `preloadPortraits()` at boot.
+- All art is original and vector: tiny payloads, crisp at any DPI, no Blizzard assets.
+
 ### 4.2 Elements (the cycle)
 
 ```
@@ -164,17 +186,19 @@ reproducible and testable.
 - War map, warband picker (boss + champion, unique champions), battle screen with
   canvas board, targeting overlays, AoE preview, damage floaties, hover inspection,
   turn-order queue and battle log, victory/defeat overlays with rewards.
+- **Original SVG portraits for all 11 units**, used in every medallion across the UI and
+  as clipped circular tokens on the battle canvas (with an initial-letter fallback).
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
 - Help modal with the element table, terrain, statuses and controls.
 - Responsive layout down to phone widths; reduced-motion respected on the backdrop.
-- 36 engine/AI tests (`node --test`), a balance report script, and a headless-Chrome
-  smoke test that plays a whole battle through real mouse input.
+- 37 engine/AI/portrait tests (`node --test`), a balance report script, and a headless-Chrome
+  smoke test that plays a whole battle through real mouse input and verifies every portrait loads.
 
 **Deliberately cut from v0.1** (see roadmap)
 - Kingdom/facility management, shops, items, boss "evolution".
 - Recruiting generic enemies mid-battle, overworld travel, story/dialogue.
 - More than 5 acts, more skill shapes, enemy champions, undo, difficulty select.
-- Hand-made art and audio (v0.1 uses procedural canvas art and typographic medallions).
+- Audio, animated sprites and per-region tile art (v0.1/v0.2 use original SVG boss portraits + procedural canvas terrain).
 
 **Explicit non-goals for v0.1**
 - Multiplayer, accounts, server-side saves, analytics, monetisation.
@@ -187,18 +211,20 @@ No frameworks, no bundler, no dependencies. ES modules run by the browser direct
 
 ```
 index.html          static shell: top bar, #screen, #modal, fallback message
-styles.css          design system + all screen styles
+styles.css          design system + all screen styles (incl. .medallion portrait tokens)
+assets/portraits/   11 original SVG boss portraits, one per unit
 src/
   data.js           pure data: elements, bosses, champions, stages, helpers
   rules.js          pure rules engine: battle creation, turns, movement, LOS,
                     targeting, damage, statuses, actions, previews, end conditions
   ai.js             pure AI planner + simulateBattle + champion-use policy
   save.js           localStorage load/sanitise/persist, victory rewards, queries
+  portraits.js      portrait URLs, preload + cache for DOM and canvas
   battleView.js     canvas renderer + pointer input mapping (no rules)
   app.js            hash router, screens (map / picker / battle), DOM refresh,
                     battle flow orchestration, timers and teardown
   main.js           boot + error fallback
-tests/engine.test.mjs   36 node:test cases over data, rules and AI
+tests/engine.test.mjs   37 node:test cases over data, rules, AI and portraits
 scripts/smoke.mjs       headless-Chrome end-to-end playthrough with screenshots
 scripts/balance.mjs     AI-vs-AI campaign + sensitivity report
 server.mjs              zero-dependency local static server (`npm start`)
@@ -217,7 +243,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 36 engine/AI tests (types, turns, movement, LOS, skills, champions, lava, win conditions, AI, previews) |
+| `npm test` | 37 tests: types, turns, movement, LOS, skills, champions, lava, win conditions, AI, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -258,9 +284,10 @@ netlify.toml            publish = "." + security/cache headers
 - **Multiple save slots** and save export/import as text.
 
 ### M4 — Feel & launch
-- Hand-drawn or commissioned boss portraits/sprites (keep the medallion fallback),
-  tile art per region, hit/impact animations, particle bursts, ambient audio and a
-  small music loop (mute by default, respects `prefers-reduced-motion`).
+- Portrait upgrades: alternate "ascended" portraits for Link-100 bosses, idle/blink
+  animation, larger full-body art in the picker; per-region tile art; hit/impact
+  animations and particle bursts; ambient audio and a small music loop (mute by default,
+  respects `prefers-reduced-motion`).
 - Accessibility pass: full keyboard play, colour-blind-safe element symbols (already
   shape-coded), screen-reader labels for unit cards, adjustable animation speed.
 - PWA (installable + offline) and a share card for victory screens.

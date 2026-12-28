@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Sindragosa">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#2d7196"/>
+      <stop offset="1" stop-color="#06131e"/>
+    </radialGradient>
+    <linearGradient id="bone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4fbff"/>
+      <stop offset=".6" stop-color="#b8d9ec"/>
+      <stop offset="1" stop-color="#7aa9c6"/>
+    </linearGradient>
+    <linearGradient id="horn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e6f4fc"/>
+      <stop offset="1" stop-color="#7fa9c2"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+
+  <!-- ice shards -->
+  <g fill="#bdf0ff" opacity=".16">
+    <path d="M4 34 L 12 6 L 19 36 Z"/>
+    <path d="M86 30 L 94 2 L 97 38 Z"/>
+    <path d="M0 62 L 10 44 L 8 68 Z"/>
+    <path d="M92 60 L 88 42 L 100 56 Z"/>
+  </g>
+  <g fill="#dff6ff" opacity=".5">
+    <circle cx="16" cy="22" r="1.2"/>
+    <circle cx="82" cy="16" r="1.4"/>
+    <circle cx="28" cy="10" r="1"/>
+    <circle cx="72" cy="30" r="1"/>
+    <circle cx="12" cy="48" r="1.2"/>
+  </g>
+
+  <g stroke="#123044" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- shoulders / neck -->
+    <path d="M2 110 C 10 90 28 82 40 80 L 60 80 C 72 82 90 90 98 110 Z" fill="#1c3c52"/>
+    <path d="M28 96 C 34 90 42 88 50 88 C 58 88 66 90 72 96" fill="none" stroke="#2f5a76" stroke-width="1.4"/>
+    <!-- horns -->
+    <path d="M35 32 C 22 30 10 18 6 2 C 18 12 30 16 44 20 Z" fill="url(#horn)"/>
+    <path d="M65 32 C 78 30 90 18 94 2 C 82 12 70 16 56 20 Z" fill="url(#horn)"/>
+    <path d="M35 28 C 25 25 16 17 11 6 M 65 28 C 75 25 84 17 89 6" fill="none" stroke="#5b88a6" stroke-width="1.2"/>
+    <!-- cheek frills -->
+    <path d="M29 44 L 15 37 L 27 51 Z" fill="#a8cde3"/>
+    <path d="M71 44 L 85 37 L 73 51 Z" fill="#a8cde3"/>
+    <!-- skull: broad cranium tapering to a long snout -->
+    <path d="M50 14 C 65 14 74 25 73 39 C 72 46 68 50 64 55 L 62 66 L 57 78 L 50 82 L 43 78 L 38 66 L 36 55 C 32 50 28 46 27 39 C 26 25 35 14 50 14 Z" fill="url(#bone)"/>
+    <!-- brow ridges -->
+    <path d="M31 38 L 46 45 L 45 50 L 30 43 Z" fill="#3f6c88"/>
+    <path d="M69 38 L 54 45 L 55 50 L 70 43 Z" fill="#3f6c88"/>
+    <!-- eye sockets -->
+    <ellipse cx="40" cy="51" rx="6" ry="4.2" fill="#06131d"/>
+    <ellipse cx="60" cy="51" rx="6" ry="4.2" fill="#06131d"/>
+  </g>
+  <!-- glowing eyes -->
+  <circle cx="40" cy="51" r="7.5" fill="#4fd0ff" opacity=".28"/>
+  <circle cx="60" cy="51" r="7.5" fill="#4fd0ff" opacity=".28"/>
+  <ellipse cx="40" cy="51" rx="3.6" ry="2.2" fill="#9fecff"/>
+  <ellipse cx="60" cy="51" rx="3.6" ry="2.2" fill="#9fecff"/>
+  <g stroke="#123044" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- snout ridge and nostrils -->
+    <path d="M50 47 L 50 64" fill="none" stroke="#6f9db8" stroke-width="1.2"/>
+    <path d="M43 62 L 47 66 M 57 62 L 53 66" fill="none" stroke="#1d4159" stroke-width="2"/>
+    <!-- jaw line -->
+    <path d="M36 68 C 42 72 58 72 64 68" fill="none" stroke="#3f6c88" stroke-width="1.4"/>
+    <!-- teeth -->
+    <path d="M38 68 L 42 76 L 45 69 L 50 80 L 55 69 L 58 76 L 62 68 Z" fill="#e9f8ff"/>
+  </g>
+  <!-- frost breath -->
+  <g fill="#bdf0ff" opacity=".55">
+    <path d="M50 86 l 4 5 l -4 7 l -4 -7 Z"/>
+    <path d="M36 92 l 3 4 l -3 5 l -3 -5 Z"/>
+    <path d="M64 92 l 3 4 l -3 5 l -3 -5 Z"/>
+  </g>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

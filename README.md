@@ -20,6 +20,9 @@ learn the cycle and the five realms fall in order.
 - **8 bosses you can field** (Patchwerk, Sindragosa, Al'Akir, Ragnaros, The Lich King,
   Illidan, C'Thun, Deathwing) plus three minion types, each with its own stats and
   signature skill — plus-shape blasts, piercing beams, self-centred auras, slows.
+- **Hand-drawn portraits for every unit** — 11 original SVG illustrations (one per boss
+  and minion), drawn as element-tinted circular tokens on the war map, in the warband
+  picker, on the battle board and in the turn order.
 - **4 champions** with one-use warband skills (Rally, Bulwark, Windstep, Mend), one per boss.
 - **Terrain that matters** — walls block line of sight, lava burns (Fire units heal on it),
   rubble slows you down.
@@ -78,7 +81,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 36 headless tests over the data, rules engine and AI (`node --test`, no dependencies) |
+| `npm test` | 37 headless tests over the data, rules engine, AI and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: outcome, length and survivors for every act, plus act-1 lineup sensitivity (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays a full act with real mouse clicks, checks saves/unlocks/deep links/mobile layout, writes screenshots to `.smoke/` |
 
@@ -101,15 +104,17 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
+assets/portraits/        11 original SVG boss portraits (ragnaros.svg, lichking.svg, …)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
   ai.js                  pure AI planner, champion-use policy, simulateBattle()
   save.js                localStorage save, sanitising, victory rewards
+  portraits.js           portrait URLs + preload/cache for DOM medallions and canvas tokens
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    36 tests (data integrity, chart, turns, moves, LOS, skills, AI, previews)
+tests/engine.test.mjs    37 tests (data integrity, chart, turns, moves, LOS, skills, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -131,6 +136,7 @@ audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
   Erase saved progress* resets it.
 - **Fan project disclaimer:** this is a free, non-commercial fan-made tribute. World of
   Warcraft and its characters are trademarks of Blizzard Entertainment. No Blizzard art,
-  audio or other assets are used; all visuals are drawn procedurally in the browser. The
-  game is inspired by the mechanics of Pokémon Conquest (a Nintendo / Tecmo Koei game)
-  without reusing any of its code or assets.
+  audio or other assets are used: every visual is original — the boss portraits are
+  hand-authored SVG illustrations in `assets/portraits/`, and the board, tiles and
+  effects are drawn procedurally on a canvas. The game is inspired by the mechanics of
+  Pokémon Conquest (a Nintendo / Tecmo Koei game) without reusing any of its code or assets.

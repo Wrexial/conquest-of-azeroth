@@ -2,6 +2,7 @@
 // reports pointer input back to the app. No game rules live here.
 
 import { TYPES, MAP_W, MAP_H, initialOf } from './data.js';
+import { portraitImage } from './portraits.js';
 
 export const TILE = 64;
 const W = MAP_W;
@@ -414,46 +415,61 @@ export class BattleView {
       // spent units fade back
       ctx.globalAlpha = u.acted ? 0.55 : u.moved ? 0.85 : 1;
 
-      // body
+      // body backing (element-colour rim visible around the portrait)
       const g = ctx.createLinearGradient(cx - 18, cy - 22, cx + 18, cy + 22);
-      g.addColorStop(0, shade(tc, 0.22));
-      g.addColorStop(1, shade(tc, -0.5));
+      g.addColorStop(0, shade(tc, 0.28));
+      g.addColorStop(1, shade(tc, -0.55));
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(cx, cy, 22, 0, TAU);
+      ctx.arc(cx, cy, 22.6, 0, TAU);
       ctx.fill();
+
+      // portrait, clipped to the medallion face
+      const img = portraitImage(u.bossId);
+      const R_PORTRAIT = 18.8;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, R_PORTRAIT, 0, TAU);
+      ctx.clip();
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.drawImage(img, cx - R_PORTRAIT, cy - R_PORTRAIT, R_PORTRAIT * 2, R_PORTRAIT * 2);
+      } else {
+        // Fallback while the SVG is loading (or if it failed): dark disc + initial.
+        ctx.fillStyle = shade(tc, -0.62);
+        ctx.fillRect(cx - R_PORTRAIT, cy - R_PORTRAIT, R_PORTRAIT * 2, R_PORTRAIT * 2);
+        ctx.fillStyle = '#f6eedc';
+        ctx.font = "700 22px Georgia, 'Times New Roman', serif";
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(initialOf(u.name), cx, cy + 1.5);
+      }
+      ctx.restore();
+
+      // dark bezel around the portrait
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#0d0a08';
+      ctx.beginPath();
+      ctx.arc(cx, cy, R_PORTRAIT + 0.4, 0, TAU);
+      ctx.stroke();
+
       // team ring
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 3.4;
       ctx.strokeStyle = isEnemy ? '#e2584a' : '#5aa9e6';
       ctx.beginPath();
-      ctx.arc(cx, cy, 22, 0, TAU);
+      ctx.arc(cx, cy, 21.2, 0, TAU);
       ctx.stroke();
-      // inner disc
-      ctx.fillStyle = 'rgba(12,9,7,.58)';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 16.5, 0, TAU);
-      ctx.fill();
-      // initial
-      ctx.fillStyle = '#f6eedc';
-      ctx.font = "700 23px Georgia, 'Times New Roman', serif";
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.shadowColor = 'rgba(0,0,0,.85)';
-      ctx.shadowBlur = 5;
-      ctx.fillText(initialOf(u.name), cx, cy + 1.5);
-      ctx.shadowBlur = 0;
 
       // type badge
       const bx = cx + 15.5, by = cy - 15.5;
       ctx.fillStyle = '#120e0b';
       ctx.beginPath();
-      ctx.arc(bx, by, 9, 0, TAU);
+      ctx.arc(bx, by, 9.6, 0, TAU);
       ctx.fill();
       ctx.fillStyle = tc;
       ctx.beginPath();
-      ctx.arc(bx, by, 7.2, 0, TAU);
+      ctx.arc(bx, by, 7.6, 0, TAU);
       ctx.fill();
-      drawTypeGlyph(ctx, u.type, bx, by, 4.4, '#1b1410');
+      drawTypeGlyph(ctx, u.type, bx, by, 4.6, '#1b1410');
 
       ctx.globalAlpha = 1;
 

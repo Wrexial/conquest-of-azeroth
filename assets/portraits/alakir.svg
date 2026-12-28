@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Al'Akir">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="30%" r="80%">
+      <stop offset="0" stop-color="#2f4368"/>
+      <stop offset="1" stop-color="#060a14"/>
+    </radialGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3edfb"/>
+      <stop offset="1" stop-color="#8ea3c2"/>
+    </linearGradient>
+    <linearGradient id="cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9f0fb"/>
+      <stop offset="1" stop-color="#8ea3c2"/>
+    </linearGradient>
+    <linearGradient id="beard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dbe6f6"/>
+      <stop offset="1" stop-color="#7b90b0"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+
+  <!-- lightning -->
+  <g fill="none" stroke="#ffe64a" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M11 4 L 19 20 L 11 23 L 21 42" stroke-width="2.2" opacity=".85"/>
+    <path d="M89 6 L 81 20 L 89 25 L 79 44" stroke-width="2.2" opacity=".85"/>
+    <path d="M26 6 L 30 14 L 25 16 L 31 26" stroke-width="1.4" opacity=".6"/>
+  </g>
+  <g fill="#ffe64a" opacity=".7">
+    <circle cx="22" cy="46" r="1.3"/>
+    <circle cx="78" cy="48" r="1.3"/>
+    <circle cx="15" cy="14" r="1"/>
+    <circle cx="86" cy="36" r="1"/>
+  </g>
+  <!-- wind swirls -->
+  <g fill="none" stroke="#a9c0e2" stroke-width="2" stroke-linecap="round" opacity=".35">
+    <path d="M2 66 C 10 58 20 58 26 64"/>
+    <path d="M98 70 C 90 62 80 62 74 68"/>
+    <path d="M6 84 C 14 78 22 80 26 86"/>
+  </g>
+
+  <g stroke="#1a2740" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- cyclone body -->
+    <path d="M16 110 C 12 94 28 88 22 74 C 34 80 42 74 41 66 L 59 66 C 58 74 66 80 78 74 C 72 88 88 94 84 110 Z" fill="#879dbd"/>
+    <path d="M30 92 C 38 86 48 88 52 94 M 70 92 C 62 86 54 88 50 94" fill="none" stroke="#4c6286" stroke-width="1.4"/>
+    <!-- shoulders -->
+    <path d="M4 110 C 10 92 26 84 38 80 L 62 80 C 74 84 90 92 96 110 Z" fill="#9db2d0"/>
+    <!-- face -->
+    <path d="M35 37 C 36 30 64 30 65 37 L 63 56 C 58 62 42 62 37 56 Z" fill="url(#skin)"/>
+    <!-- brows -->
+    <path d="M37 40 C 42 38 46 39 49 42 M 63 40 C 58 38 54 39 51 42" fill="none" stroke="#4a5c7c" stroke-width="2"/>
+    <!-- nose -->
+    <path d="M50 47 L 49 53 L 52 53" fill="none" stroke="#5d7292" stroke-width="1.4"/>
+  </g>
+  <!-- eyes -->
+  <circle cx="43" cy="46" r="6" fill="#ffe64a" opacity=".35"/>
+  <circle cx="57" cy="46" r="6" fill="#ffe64a" opacity=".35"/>
+  <path d="M38 44 L 47 46.5 L 40 50 Z" fill="#fff07a"/>
+  <path d="M62 44 L 53 46.5 L 60 50 Z" fill="#fff07a"/>
+
+  <!-- moustache -->
+  <g stroke="#1a2740" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M48 55 C 42 57 33 55 26 47 C 28 59 41 63 48 59 Z" fill="url(#cloud)"/>
+    <path d="M52 55 C 58 57 67 55 74 47 C 72 59 59 63 52 59 Z" fill="url(#cloud)"/>
+  </g>
+  <!-- beard -->
+  <g stroke="#1a2740" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M38 60 C 38 70 60 70 60 60 C 62 72 56 78 50 78 C 44 78 38 72 38 60 Z" fill="url(#beard)"/>
+    <path d="M41 74 C 42 82 44 88 50 94 C 56 88 58 82 59 74 C 56 80 44 80 41 74 Z" fill="url(#beard)"/>
+  </g>
+  <!-- cloud turban -->
+  <g stroke="#1a2740" stroke-width="1.6" stroke-linejoin="round">
+    <circle cx="50" cy="20" r="15" fill="url(#cloud)"/>
+    <circle cx="35" cy="28" r="10" fill="url(#cloud)"/>
+    <circle cx="65" cy="28" r="10" fill="url(#cloud)"/>
+    <path d="M40 18 C 46 12 56 12 62 18" fill="none" stroke="#7e93b3" stroke-width="1.4"/>
+    <path d="M33 30 C 38 25 44 25 47 29 M 67 30 C 62 25 56 25 53 29" fill="none" stroke="#7e93b3" stroke-width="1.3"/>
+  </g>
+  <!-- tiara jewel -->
+  <path d="M50 22 l 4 5 l -4 6 l -4 -6 Z" fill="#ffe64a" stroke="#8a6a12" stroke-width="1"/>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

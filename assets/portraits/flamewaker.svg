@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Flamewaker">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="80%">
+      <stop offset="0" stop-color="#6d2210"/>
+      <stop offset="1" stop-color="#110504"/>
+    </radialGradient>
+    <radialGradient id="face" cx="50%" cy="55%" r="55%">
+      <stop offset="0" stop-color="#fff3b8"/>
+      <stop offset=".5" stop-color="#ff9a2e"/>
+      <stop offset="1" stop-color="#c2330a"/>
+    </radialGradient>
+    <linearGradient id="robe" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a2616"/>
+      <stop offset="1" stop-color="#3a120c"/>
+    </linearGradient>
+    <linearGradient id="hood" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8f2f1c"/>
+      <stop offset="1" stop-color="#4a150d"/>
+    </linearGradient>
+    <path id="flame" d="M0 0 C -9 -8 -13 -19 -6 -27 C -6 -22 -2 -21 0 -24 C 2 -30 0 -34 -2 -38 C 10 -30 12 -12 0 0 Z"/>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <ellipse cx="50" cy="94" rx="50" ry="26" fill="#ff7a1e" opacity=".22"/>
+
+  <!-- sparks -->
+  <g fill="#ffcf5a" opacity=".75">
+    <circle cx="16" cy="20" r="1.3"/>
+    <circle cx="84" cy="16" r="1.5"/>
+    <circle cx="26" cy="10" r="1"/>
+    <circle cx="76" cy="34" r="1"/>
+  </g>
+
+  <g stroke="#1c0805" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- robe -->
+    <path d="M2 110 C 8 88 26 80 40 76 L 60 76 C 74 80 92 88 98 110 Z" fill="url(#robe)"/>
+    <!-- gold trim -->
+    <path d="M34 82 C 40 92 46 96 50 96 C 54 96 60 92 66 82" fill="none" stroke="#e0a94a" stroke-width="1.8"/>
+    <!-- hood -->
+    <path d="M50 4 C 64 16 74 32 74 46 L 72 68 L 28 68 L 26 46 C 26 32 36 16 50 4 Z" fill="url(#hood)"/>
+    <!-- hood folds -->
+    <path d="M50 10 C 56 22 60 34 60 46 M 40 30 C 36 40 36 52 38 60" fill="none" stroke="#4a140c" stroke-width="1.4"/>
+    <!-- hood opening -->
+    <path d="M50 20 C 60 30 64 40 64 48 L 64 68 L 36 68 L 36 48 C 36 40 40 30 50 20 Z" fill="#170605"/>
+    <!-- face glow -->
+    <ellipse cx="50" cy="52" rx="10" ry="12.5" fill="url(#face)" stroke="none"/>
+  </g>
+  <!-- eyes -->
+  <circle cx="45" cy="49" r="5" fill="#ffe07a" opacity=".4"/>
+  <circle cx="55" cy="49" r="5" fill="#ffe07a" opacity=".4"/>
+  <path d="M42 46 L 48 49 L 43 52 Z" fill="#fff6c4"/>
+  <path d="M58 46 L 52 49 L 57 52 Z" fill="#fff6c4"/>
+  <!-- mouth slit -->
+  <path d="M46 58 C 48 60 52 60 54 58" fill="none" stroke="#7a2408" stroke-width="1.6" stroke-linecap="round"/>
+
+  <!-- flames rising from the hood -->
+  <g stroke="#3a1206" stroke-width="1.2" stroke-linejoin="round">
+    <use href="#flame" transform="translate(50 30) scale(0.62)" fill="#ffb03a"/>
+    <use href="#flame" transform="translate(36 34) rotate(-22) scale(0.55)" fill="#ff8a2a"/>
+    <use href="#flame" transform="translate(64 34) rotate(22) scale(0.55)" fill="#ff8a2a"/>
+    <use href="#flame" transform="translate(52 32) scale(0.34)" fill="#ffe07a" stroke="none"/>
+  </g>
+
+  <!-- burning hands -->
+  <g stroke="#1c0805" stroke-width="1.4" stroke-linejoin="round">
+    <use href="#flame" transform="translate(22 100) rotate(-10) scale(0.62)" fill="#ff9a2e"/>
+    <use href="#flame" transform="translate(78 100) rotate(10) scale(0.62)" fill="#ff9a2e"/>
+    <circle cx="21" cy="99" r="6.5" fill="#ffcf5a"/>
+    <circle cx="79" cy="99" r="6.5" fill="#ffcf5a"/>
+  </g>
+  <circle cx="21" cy="99" r="10" fill="#ffb03a" opacity=".25"/>
+  <circle cx="79" cy="99" r="10" fill="#ffb03a" opacity=".25"/>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

@@ -4,11 +4,12 @@
 
 import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
-  SQUAD_CAP, initialOf, objectiveText, effectivenessLabel,
+  SQUAD_CAP, objectiveText, effectivenessLabel,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
 import { BattleView } from './battleView.js';
+import { portraitUrl, preloadPortraits } from './portraits.js';
 import * as Save from './save.js';
 
 // ---------------------------------------------------------------------------
@@ -17,9 +18,10 @@ import * as Save from './save.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const typeChip = (t) => `<span class="chip" style="--tc:${TYPES[t].color}"><i></i>${TYPES[t].name}</span>`;
+// Circular unit token: the boss's portrait inside a ring tinted by its element.
 const medallion = (bossId, cls = '') => {
   const b = BOSSES[bossId];
-  return `<span class="medallion ${cls}" style="--tc:${TYPES[b.type].color}">${esc(initialOf(b.name))}</span>`;
+  return `<span class="medallion ${cls}" style="--tc:${TYPES[b.type].color}"><img src="${portraitUrl(bossId)}" alt="" draggable="false" decoding="async"></span>`;
 };
 
 // ---------------------------------------------------------------------------
@@ -1097,6 +1099,7 @@ function showBattle() {
 // ---------------------------------------------------------------------------
 export function initApp() {
   app.save = Save.loadSave();
+  preloadPortraits();
   window.addEventListener('hashchange', router);
 
   const modal = $('#modal');

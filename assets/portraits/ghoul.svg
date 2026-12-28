@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Ghoul">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#3b3a30"/>
+      <stop offset="1" stop-color="#0a0a08"/>
+    </radialGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b2c0a6"/>
+      <stop offset=".55" stop-color="#87957f"/>
+      <stop offset="1" stop-color="#556350"/>
+    </linearGradient>
+    <linearGradient id="rag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#51494a"/>
+      <stop offset="1" stop-color="#231f20"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <!-- sickly miasma -->
+  <ellipse cx="50" cy="98" rx="50" ry="24" fill="#9ccf7a" opacity=".1"/>
+
+  <g stroke="#10130d" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hunched shoulders with torn cloth -->
+    <path d="M0 110 C 8 86 28 78 40 76 L 60 76 C 72 78 92 86 100 110 Z" fill="#4d5648"/>
+    <path d="M4 110 C 8 94 18 86 30 82 L 34 96 L 26 110 Z" fill="url(#rag)"/>
+    <path d="M96 110 C 92 94 82 86 70 82 L 66 96 L 74 110 Z" fill="url(#rag)"/>
+    <!-- neck -->
+    <path d="M40 68 L 60 68 L 64 82 L 36 82 Z" fill="#58654f"/>
+    <!-- head -->
+    <path d="M29 35 C 29 19 71 19 71 35 L 73 55 C 69 65 59 70 50 70 C 41 70 31 65 27 55 Z" fill="url(#skin)"/>
+    <!-- sparse hair -->
+    <path d="M42 22 L 40 15 M 50 20 L 50 13 M 58 22 L 60 15" fill="none" stroke="#1c211a" stroke-width="1.6"/>
+    <!-- brow ridges -->
+    <path d="M31 40 L 47 44 L 47 48 L 30 44 Z" fill="#1f261d"/>
+    <path d="M69 40 L 53 44 L 53 48 L 70 44 Z" fill="#1f261d"/>
+    <!-- eye sockets -->
+    <ellipse cx="40" cy="48" rx="6.5" ry="5.2" fill="#0f130d"/>
+    <ellipse cx="60" cy="48" rx="6.5" ry="5.2" fill="#0f130d"/>
+    <!-- nose -->
+    <path d="M47 53 L 53 53 L 50 58 Z" fill="#161b14"/>
+    <!-- open maw -->
+    <path d="M32 61 C 38 59 62 59 68 61 L 66 74 C 60 80 40 80 34 74 Z" fill="#170b09"/>
+  </g>
+  <!-- glowing eyes -->
+  <circle cx="40" cy="48" r="6.5" fill="#ffe36a" opacity=".3"/>
+  <circle cx="60" cy="48" r="6.5" fill="#ffe36a" opacity=".3"/>
+  <circle cx="40.5" cy="48" r="2.3" fill="#ffe36a"/>
+  <circle cx="59.5" cy="48" r="2.3" fill="#ffe36a"/>
+  <g stroke="#10130d" stroke-width="1.2" stroke-linejoin="round">
+    <!-- upper teeth -->
+    <path d="M35 61 L 37 68 L 40 61 Z" fill="#e3d8b6"/>
+    <path d="M42 61 L 44 67 L 47 61 Z" fill="#e3d8b6"/>
+    <path d="M49 61 L 51 67 L 53 61 Z" fill="#e3d8b6"/>
+    <path d="M55 61 L 57 67 L 58.5 61 Z" fill="#e3d8b6"/>
+    <path d="M60 61 L 62 68 L 65 61 Z" fill="#e3d8b6"/>
+    <!-- lower teeth -->
+    <path d="M40 76 L 43 70 L 46 76 Z" fill="#d5c9a6"/>
+    <path d="M48 77 L 50 71 L 52 77 Z" fill="#d5c9a6"/>
+    <path d="M54 76 L 57 70 L 60 76 Z" fill="#d5c9a6"/>
+  </g>
+  <!-- torn cheek scar -->
+  <path d="M64 54 L 68 60 M 66 52 L 70 58" fill="none" stroke="#2a3226" stroke-width="1.3" stroke-linecap="round"/>
+  <!-- claws at the bottom -->
+  <g fill="#aab89e" stroke="#10130d" stroke-width="1.3" stroke-linejoin="round">
+    <path d="M10 104 L 14 94 L 17 104 Z"/>
+    <path d="M17 106 L 21 96 L 24 106 Z"/>
+    <path d="M90 104 L 86 94 L 83 104 Z"/>
+    <path d="M83 106 L 79 96 L 76 106 Z"/>
+  </g>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

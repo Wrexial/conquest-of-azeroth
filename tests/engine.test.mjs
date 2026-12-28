@@ -877,3 +877,25 @@ test('objective text mentions the boss for assassinate stages', () => {
   assert.match(objectiveText(stage.objective, 'Deathwing'), /Deathwing/);
   assert.match(objectiveText({ type: 'rout' }, null), /every enemy/i);
 });
+
+// ---------------------------------------------------------------------------
+// Portraits
+// ---------------------------------------------------------------------------
+test('portraits: every boss has an SVG portrait file with valid markup', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'portraits');
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.svg'));
+  for (const id of Object.keys(BOSSES)) {
+    const file = path.join(dir, `${id}.svg`);
+    assert.ok(fs.existsSync(file), `missing portrait for ${id}`);
+    const svg = fs.readFileSync(file, 'utf8');
+    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 100 100"/, `${id}: root element`);
+    assert.match(svg, /<\/svg>\s*$/, `${id}: closed root`);
+    assert.ok(svg.includes(`aria-label="${BOSSES[id].name.replace(/&/g, '&amp;')}"`), `${id}: aria-label matches the boss name`);
+    assert.ok(svg.length > 800, `${id}: portrait looks empty`);
+  }
+  // No orphan portraits for bosses that no longer exist.
+  for (const f of files) assert.ok(BOSSES[f.replace('.svg', '')], `orphan portrait ${f}`);
+});
