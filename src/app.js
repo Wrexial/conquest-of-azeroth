@@ -5,7 +5,7 @@
 import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
   SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
-  DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX,
+  DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -68,6 +68,7 @@ function openHelp() {
       <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
+      <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round.</li>
     </ol>
     <h3>The element cycle</h3>
@@ -213,7 +214,7 @@ function linkBar(link) {
 function mapRosterCard(bossId) {
   const b = BOSSES[bossId];
   const link = Save.linkOf(app.save, bossId);
-  const st = R.playerStats(bossId, link);
+  const st = R.playerStats(bossId, link, app.save.buildings);
   const relicId = Save.equippedRelic(app.save, bossId);
   const relic = relicId ? RELIC_BY_ID[relicId] : null;
   const ascended = link >= LINK_MAX;
@@ -289,7 +290,7 @@ function showMap() {
           : `<span class="complete-pill">All ${STAGES.length} acts cleared</span>`}
         <button class="btn" type="button" data-help>How to play</button>
       </div>
-      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound${complete ? ' · the realms are yours' : ''}</p>
+      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span>${complete ? ' · the realms are yours' : ''}</p>
       <div class="difficulty-row">
         <span class="muted small">Difficulty</span>
         <div class="seg" role="group" aria-label="Difficulty">${diffButtons}</div>
@@ -299,6 +300,25 @@ function showMap() {
 
     <h2 class="section-title">The campaign</h2>
     <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>
+
+    <h2 class="section-title">Realm upgrades <span class="muted">— spend Renown earned in battle</span></h2>
+    <div class="building-grid">${BUILDINGS.map((b) => {
+      const lvl = save.buildings ? (save.buildings[b.id] || 0) : 0;
+      const cost = Save.buildingCost(save, b.id);
+      const affordable = cost !== null && (save.renown || 0) >= cost;
+      const pips = Array.from({ length: b.maxLevel }, (_, i) => `<span class="pip ${i < lvl ? 'on' : ''}"></span>`).join('');
+      const now = lvl > 0 ? `+${lvl * b.per} ${b.stat}` : 'No bonus yet';
+      return `<article class="building-card ${lvl > 0 ? 'built' : ''}">
+        <div class="b-head"><h3>${esc(b.name)}</h3><div class="b-pips" aria-label="Level ${lvl} of ${b.maxLevel}">${pips}</div></div>
+        <p class="muted small">${esc(b.desc)}</p>
+        <div class="b-foot">
+          <span class="b-now">${now}</span>
+          ${cost === null
+            ? '<span class="badge done">Max level</span>'
+            : `<button class="btn small" type="button" data-upgrade="${b.id}"${affordable ? '' : ' disabled'} title="Costs ${cost} Renown">Upgrade · ${cost} Renown</button>`}
+        </div>
+      </article>`;
+    }).join('')}</div>
 
     <h2 class="section-title">Your warband <span class="muted">— Link rises each time a boss wins a battle</span></h2>
     <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
@@ -316,6 +336,11 @@ function showMap() {
         app.save.difficulty = id;
         Save.persistSave(app.save);
         showMap();
+      });
+    });
+    screen.querySelectorAll('[data-upgrade]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) showMap();
       });
     });
   }
@@ -349,7 +374,7 @@ function enemyList(stage, scale = stage.scale) {
 function pickerCard(bossId) {
   const b = BOSSES[bossId];
   const link = Save.linkOf(app.save, bossId);
-  const st = R.playerStats(bossId, link);
+  const st = R.playerStats(bossId, link, app.save.buildings);
   const idx = app.squad.findIndex((p) => p.bossId === bossId);
   const selected = idx >= 0;
   const full = app.squad.length >= SQUAD_CAP && !selected;
@@ -558,6 +583,7 @@ function startBattle(stageId) {
   app.battle = R.createBattle({
     stageId, squad, linkMap: app.save.roster,
     difficulty: app.save.difficulty,
+    upgrades: app.save.buildings,
   });
   app.ui = null;
   navigate(`#/battle/${stageId}`);
@@ -1133,7 +1159,7 @@ function finishBattle() {
   ui.mode = 'idle';
   const result = st.result || 'draw';
   let summary = null;
-  if (result === 'win') summary = Save.applyVictory(app.save, st.stageId, app.squad);
+  if (result === 'win') summary = Save.applyVictory(app.save, st.stageId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   if (app.view) app.view.stop();
   const el = app.battleEls.banner;
   if (el) el.classList.remove('show');
@@ -1171,6 +1197,7 @@ function renderResult(result, summary, st) {
           </div>
         </div>` : ''}
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${summary ? `<p class="renown-note">+${summary.renownGain || 0} Renown <span class="muted small">— spend it on Realm upgrades</span></p>` : ''}
         ${complete ? '<p class="complete-note">All ${STAGES.length} realms are yours. Replay any act with a stronger warband — every boss can reach Link 100%.</p>' : ''}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>

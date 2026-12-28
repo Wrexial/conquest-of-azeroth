@@ -245,6 +245,10 @@ async function main() {
     const diffNorm = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').difficulty`);
     if (diffNorm !== 'normal') throw new Error(`difficulty did not return to normal: ${diffNorm}`);
     log('   difficulty toggle: normal -> heroic -> normal (persisted)');
+    const bld = await cdp.eval(`({ cards: document.querySelectorAll('.building-card').length, buttons: document.querySelectorAll('[data-upgrade]').length, disabled: [...document.querySelectorAll('[data-upgrade]')].filter(b => b.disabled).length, renown: document.querySelector('.renown-tag')?.innerText || '' })`);
+    if (bld.cards !== 3 || bld.buttons !== 3 || bld.disabled !== 3 || !/Renown 0/.test(bld.renown)) {
+      throw new Error(`realm upgrades panel wrong on fresh map: ${JSON.stringify(bld)}`);
+    }
     await shot('01-map');
 
     // Help modal from the map
@@ -481,6 +485,17 @@ async function main() {
       if (!saved || !saved.cleared.includes('molten-core') || !('ragnaros' in saved.roster)) {
         throw new Error(`Victory was not persisted correctly: ${JSON.stringify(saved)}`);
       }
+      if (saved.renown !== 4 || saved.buildings?.forge !== 0) {
+        throw new Error(`Renown should be 4 after a first clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
+      }
+      // Spend Renown on the Forge and confirm it persists.
+      await cdp.eval(`document.querySelector('[data-upgrade="forge"]').click()`);
+      await sleep(220);
+      const upgraded = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
+      if (upgraded.renown !== 1 || upgraded.buildings?.forge !== 1) {
+        throw new Error(`Forge upgrade failed: ${JSON.stringify({ renown: upgraded.renown, buildings: upgraded.buildings })}`);
+      }
+      log('   realm upgrade: Forge Lv 1 bought for 3 Renown (Renown 4 -> 1)');
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);

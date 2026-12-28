@@ -4,11 +4,14 @@ import assert from 'node:assert/strict';
 import {
   BOSSES, CHAMPIONS, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, STARTER_BOSSES,
   TYPES, TYPE_ORDER, MAP_W, MAP_H, typeMult, objectiveText, DIFFICULTIES,
-  RELICS, RELIC_BY_ID,
+  RELICS, RELIC_BY_ID, BUILDINGS, RENOWN_REWARDS,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
-import { freshSave, sanitise, unlockedRelics, equippedRelic, exportSaveText, importSaveText } from '../src/save.js';
+import {
+  freshSave, sanitise, unlockedRelics, equippedRelic, exportSaveText, importSaveText,
+  LINK_PER_WIN, buildingLevel, buildingCost, canUpgradeBuilding, upgradeBuilding, applyVictory,
+} from '../src/save.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -2141,4 +2144,95 @@ test('save export/import: round-trips a sanitised save and rejects malformed tex
   for (const bad of ['', '   ', 'not json', '[]', '"text"', 'null', '42']) {
     assert.equal(importSaveText(bad), null, `should reject ${JSON.stringify(bad)}`);
   }
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.11: realm upgrades (Renown, Forge, Bastion, Shrine)
+// ---------------------------------------------------------------------------
+test('realm upgrades: data is valid, saves sanitise, and upgrades charge Renown and cap at max level', () => {
+  assert.equal(BUILDINGS.length, 3);
+  const ids = new Set();
+  for (const b of BUILDINGS) {
+    assert.ok(!ids.has(b.id)); ids.add(b.id);
+    assert.ok(b.name && b.desc && b.stat && b.per > 0);
+    assert.equal(b.costs.length, b.maxLevel, `${b.id}: one cost per level`);
+    for (let i = 1; i < b.costs.length; i++) assert.ok(b.costs[i] > b.costs[i - 1], `${b.id}: costs rise`);
+  }
+  const fresh = freshSave();
+  assert.equal(fresh.renown, 0);
+  assert.deepEqual(fresh.buildings, { forge: 0, bastion: 0, shrine: 0 });
+  assert.equal(buildingLevel(fresh, 'forge'), 0);
+  assert.equal(buildingCost(fresh, 'forge'), 3);
+  assert.equal(canUpgradeBuilding(fresh, 'forge'), false);
+  assert.equal(upgradeBuilding(fresh, 'forge'), false, 'cannot buy without Renown');
+
+  fresh.renown = 5;
+  assert.equal(canUpgradeBuilding(fresh, 'forge'), true);
+  assert.equal(upgradeBuilding(fresh, 'forge'), true);
+  assert.equal(buildingLevel(fresh, 'forge'), 1);
+  assert.equal(fresh.renown, 2);
+  assert.equal(canUpgradeBuilding(fresh, 'forge'), false);
+
+  fresh.renown = 100;
+  assert.equal(upgradeBuilding(fresh, 'forge'), true);
+  assert.equal(upgradeBuilding(fresh, 'forge'), true);
+  assert.equal(buildingLevel(fresh, 'forge'), 3);
+  assert.equal(buildingCost(fresh, 'forge'), null);
+  assert.equal(upgradeBuilding(fresh, 'forge'), false, 'cannot exceed max level');
+  assert.equal(fresh.renown, 100 - 7 - 12);
+
+  const clean = sanitise({ renown: -5, buildings: { forge: 99, bastion: 1.9, shrine: 'x' } });
+  assert.equal(clean.renown, 0);
+  assert.deepEqual(clean.buildings, { forge: 3, bastion: 1, shrine: 0 });
+  const clean2 = sanitise({ renown: 7.8, buildings: { forge: -2 } });
+  assert.equal(clean2.renown, 7);
+  assert.equal(clean2.buildings.forge, 0);
+});
+
+test('applyVictory: awards Renown for first clears, replays and Heroic, and Shrine boosts Link gains', () => {
+  const save = freshSave();
+  save.buildings.shrine = 2; // +4 Link per win on top of +12
+  const squad = [
+    { bossId: 'patchwerk', championId: null },
+    { bossId: 'sindragosa', championId: null },
+  ];
+  const res1 = applyVictory(save, 'molten-core', squad, { difficulty: 'normal' });
+  assert.equal(res1.firstClear, true);
+  assert.equal(res1.renownGain, RENOWN_REWARDS.firstClear);
+  assert.ok(save.cleared.includes('molten-core'));
+  assert.ok('ragnaros' in save.roster);
+  assert.equal(save.roster.patchwerk, LINK_PER_WIN + 4);
+  assert.equal(res1.linkGains.find(g => g.bossId === 'patchwerk').after, LINK_PER_WIN + 4);
+  assert.equal(save.renown, RENOWN_REWARDS.firstClear);
+
+  const before = save.renown;
+  const res2 = applyVictory(save, 'molten-core', squad, { difficulty: 'heroic' });
+  assert.equal(res2.firstClear, false);
+  assert.equal(res2.renownGain, RENOWN_REWARDS.replay + RENOWN_REWARDS.heroicBonus);
+  assert.equal(save.renown, before + res2.renownGain);
+  assert.equal(save.roster.patchwerk, (LINK_PER_WIN + 4) * 2);
+});
+
+test('realm upgrades: Forge/Bastion boost player stats and battle units, never enemies', () => {
+  const base = R.playerStats('patchwerk', 0);
+  const up = R.playerStats('patchwerk', 0, { forge: 2, bastion: 3, shrine: 1 });
+  assert.equal(up.atk, base.atk + 2);
+  assert.equal(up.hp, base.hp + 12);
+  assert.equal(up.def, base.def);
+
+  const s = R.createBattle({
+    stageId: 'molten-core',
+    squad: [{ bossId: 'patchwerk', championId: null, relicId: 'titanic' }],
+    linkMap: {},
+    upgrades: { forge: 2, bastion: 1, shrine: 0 },
+  });
+  const p = R.getUnit(s, 'p0');
+  assert.equal(p.atk, base.atk + 2);
+  assert.equal(p.maxHp, base.hp + 4 + 14, 'Bastion +4 and Titanic +14 stack');
+
+  const enemy = R.getUnit(s, 'e0');
+  const normalEnemy = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]).units.find(u => u.uid === 'e0');
+  assert.equal(enemy.maxHp, normalEnemy.maxHp, 'enemies are not buffed by player facilities');
+  assert.equal(enemy.atk, normalEnemy.atk);
 });

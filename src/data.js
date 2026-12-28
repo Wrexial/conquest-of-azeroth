@@ -184,6 +184,28 @@ export const ASCENSION = {
 };
 
 // ---------------------------------------------------------------------------
+// Realm upgrades (Kingdom management, M3). Victories earn Renown, which is
+// spent on permanent facilities that boost every boss you field.
+// ---------------------------------------------------------------------------
+export const RENOWN_REWARDS = { firstClear: 4, replay: 2, heroicBonus: 2 };
+export const MAX_BUILDING_LEVEL = 3;
+export const BUILDINGS = [
+  {
+    id: 'forge', name: 'Forge', stat: 'ATK', per: 1, maxLevel: MAX_BUILDING_LEVEL, costs: [3, 7, 12],
+    desc: 'Temper your warband: +1 ATK per level to every boss you field.',
+  },
+  {
+    id: 'bastion', name: 'Bastion', stat: 'HP', per: 4, maxLevel: MAX_BUILDING_LEVEL, costs: [3, 7, 12],
+    desc: 'Fortify your keep: +4 max HP per level to every boss you field.',
+  },
+  {
+    id: 'shrine', name: 'Shrine', stat: 'Link / win', per: 2, maxLevel: MAX_BUILDING_LEVEL, costs: [4, 8, 14],
+    desc: 'Honour the fallen: +2 Link per victory per level (on top of the base +12).',
+  },
+];
+export const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
+
+// ---------------------------------------------------------------------------
 // Champions. Each one carries a single one-use battle skill that affects the
 // whole warband. A champion can only ride one boss per battle.
 // ---------------------------------------------------------------------------

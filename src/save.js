@@ -1,7 +1,10 @@
 // Persistence via localStorage. Everything is defensive: a corrupt or partial
 // save falls back to a fresh profile instead of crashing the game.
 
-import { STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY, RELICS, RELIC_BY_ID } from './data.js';
+import {
+  STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY, RELICS, RELIC_BY_ID,
+  BUILDING_BY_ID, BUILDINGS, RENOWN_REWARDS, LINK_MAX,
+} from './data.js';
 
 const KEY = 'conquest-of-azeroth.save.v1';
 export const LINK_PER_WIN = 12;
@@ -10,7 +13,16 @@ export const NEW_BOSS_LINK = 10;
 export function freshSave() {
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
-  return { roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY, equipment: {}, version: 1 };
+  return {
+    roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY,
+    equipment: {}, renown: 0, buildings: freshBuildings(), version: 1,
+  };
+}
+
+function freshBuildings() {
+  const out = {};
+  for (const b of BUILDINGS) out[b.id] = 0;
+  return out;
 }
 
 export function sanitise(data) {
@@ -41,10 +53,21 @@ export function sanitise(data) {
       used.add(relicId);
     }
   }
+  const buildings = freshBuildings();
+  if (data.buildings && typeof data.buildings === 'object') {
+    for (const b of BUILDINGS) {
+      const raw = Number(data.buildings[b.id]);
+      buildings[b.id] = Number.isFinite(raw) ? Math.max(0, Math.min(b.maxLevel, Math.floor(raw))) : 0;
+    }
+  }
+  const rawRenown = Number(data.renown);
+  const renown = Number.isFinite(rawRenown) ? Math.max(0, Math.floor(rawRenown)) : 0;
   return {
     roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast,
     difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
     equipment,
+    renown,
+    buildings,
     version: 1,
   };
 }
@@ -94,6 +117,36 @@ export function equippedRelic(save, bossId) {
   return id && RELIC_BY_ID[id] ? id : null;
 }
 
+// ---------------------------------------------------------------------------
+// Realm upgrades
+// ---------------------------------------------------------------------------
+export function buildingLevel(save, id) {
+  return (save.buildings && save.buildings[id]) || 0;
+}
+
+export function buildingCost(save, id) {
+  const def = BUILDING_BY_ID[id];
+  if (!def) return null;
+  const level = buildingLevel(save, id);
+  if (level >= def.maxLevel) return null;
+  return def.costs[level];
+}
+
+export function canUpgradeBuilding(save, id) {
+  const cost = buildingCost(save, id);
+  return cost !== null && (save.renown || 0) >= cost;
+}
+
+export function upgradeBuilding(save, id) {
+  if (!canUpgradeBuilding(save, id)) return false;
+  const cost = buildingCost(save, id);
+  if (!save.buildings) save.buildings = freshBuildings();
+  save.renown = (save.renown || 0) - cost;
+  save.buildings[id] = (save.buildings[id] || 0) + 1;
+  persistSave(save);
+  return true;
+}
+
 export function isStageUnlocked(save, stageId) {
   const idx = STAGES.findIndex(s => s.id === stageId);
   if (idx <= 0) return idx === 0;
@@ -112,10 +165,13 @@ export function isCampaignComplete(save) {
 // Mutation
 // ---------------------------------------------------------------------------
 // Applies victory rewards: clears the stage, raises the Link of every boss in
-// the squad, and recruits the stage reward boss if it is new.
-export function applyVictory(save, stageId, squad) {
+// the squad (plus the Shrine bonus), recruits the stage reward boss if it is
+// new, and awards Renown (more for a first clear and on Heroic).
+export function applyVictory(save, stageId, squad, opts = {}) {
   const stage = STAGES.find(s => s.id === stageId);
   if (!stage) return null;
+  const firstClear = !save.cleared.includes(stageId);
+  const linkGain = LINK_PER_WIN + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per;
   const linkGains = [];
   const seen = new Set();
   for (const pick of squad) {
@@ -123,7 +179,7 @@ export function applyVictory(save, stageId, squad) {
     seen.add(pick.bossId);
     if (!(pick.bossId in save.roster)) continue;
     const before = save.roster[pick.bossId];
-    const after = Math.min(100, before + LINK_PER_WIN);
+    const after = Math.min(LINK_MAX, before + linkGain);
     save.roster[pick.bossId] = after;
     linkGains.push({ bossId: pick.bossId, before, after });
   }
@@ -132,9 +188,12 @@ export function applyVictory(save, stageId, squad) {
     save.roster[stage.reward] = NEW_BOSS_LINK;
     newBoss = stage.reward;
   }
+  const renownGain = (firstClear ? RENOWN_REWARDS.firstClear : RENOWN_REWARDS.replay)
+    + (opts.difficulty === 'heroic' ? RENOWN_REWARDS.heroicBonus : 0);
+  save.renown = (save.renown || 0) + renownGain;
   if (!save.cleared.includes(stageId)) save.cleared.push(stageId);
   persistSave(save);
-  return { linkGains, newBoss, stageId };
+  return { linkGains, newBoss, stageId, renownGain, firstClear };
 }
 
 export function markHelpSeen(save) {

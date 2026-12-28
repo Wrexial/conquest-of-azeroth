@@ -50,6 +50,9 @@ learn the cycle and the eight realms fall in order.
   Throne of the Four Winds, Ulduar, Sunwell Plateau, Dragon Soul.
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
+- **Realm upgrades** — victories earn **Renown** (first clears, replays, +bonus on Heroic);
+  spend it on the war map for a **Forge** (+1 ATK/level to every boss), **Bastion**
+  (+4 max HP/level) and **Shrine** (+2 Link per win/level), each up to level 3.
 - **Ascension** — a boss at **Link 100** awakens: +10% HP/ATK, +15% Boss Skill power,
   −1 Boss Skill cooldown, a gold medallion and a halo on the battlefield (stacks with relics).
 - **Relics** — each act's first clear unlocks a relic (Warsong Banner, Titanic Plating,
@@ -80,7 +83,7 @@ learn the cycle and the eight realms fall in order.
    rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on
    it blocks it. If your warband falls, the act is lost (nothing is lost but time; your
    squad selection is kept).
-4. **Grow** — each win raises the Link of everyone who fought and unlocks the next act.
+4. **Grow** — each win raises the Link of everyone who fought, awards Renown to spend on Realm upgrades, and unlocks the next act.
 
 **Statuses:** Slowed (−2 Move on its next turn), Burning (damage at the end of each of its
 own turns; Fire is immune), Silenced (no Boss or Champion Skills), Vulnerable (+25% damage
@@ -131,7 +134,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 77 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 80 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the difficulty toggle, the keyboard cursor, the Threat overlay and enemy intent), then seeds a full roster and checks the Ulduar act, relic equip + battle effect, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -164,7 +167,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    77 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, relics, ascension, save import/export, AI, previews, portraits)
+tests/engine.test.mjs    80 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, relics, ascension, realm upgrades, save import/export, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -175,7 +178,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.10. The full design document — pillars, systems spec,
+The current build is v0.11. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
