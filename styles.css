@@ -2176,3 +2176,72 @@ a.pf-pill:hover { border-color: var(--gold); color: var(--gold-2); }
   .glance-item { border-right: 0; flex-basis: 45%; }
   .map-glance .btn { margin-left: 0; }
 }
+
+/* --- tabbed war map ---------------------------------------------------------------- */
+.map-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 4px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 11px;
+  border: 1px solid var(--line-2);
+  background: rgba(0, 0, 0, 0.28);
+}
+.map-tab {
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dim);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.map-tab:hover { color: #f6ecd8; background: rgba(255, 255, 255, 0.04); }
+.map-tab.active {
+  color: #1a1208;
+  background: linear-gradient(180deg, #f0d68a, #c9973c);
+}
+.tab-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.tab-toolbar .section-title { margin: 0; }
+.difficulty-row.compact { margin-top: 0; }
+.map-body { padding-top: 4px; }
+
+/* compact shared map header */
+.map-hero { padding-bottom: 12px; }
+.map-hero-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 24px;
+}
+.map-hero-title .kicker { margin: 0 0 2px; }
+.map-screen .map-hero h1 {
+  margin: 0;
+  font-size: clamp(30px, 4vw, 44px);
+  line-height: 1.05;
+}
+.map-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.map-hero .progress-line { margin: 10px 0 0; }
+.map-hero .map-tabs { margin-top: 10px; }
+@media (max-width: 720px) {
+  .map-hero-main { align-items: flex-start; flex-direction: column; }
+}

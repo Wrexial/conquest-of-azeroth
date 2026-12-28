@@ -151,7 +151,7 @@ function openMarket() {
     <div class="help-footer"><span class="muted small">Battles also grant XP to every boss and champion that fought. Gold and Produce are saved with this slot.</span></div>
   </div>`;
   modal.classList.add('open');
-  const rerender = () => { showMap(); openMarket(); };
+  const rerender = () => { showMap(app.mapSection || 'campaign', true); openMarket(); };
   const farmBtn = $('[data-buy-farm]', modal);
   if (farmBtn) farmBtn.addEventListener('click', () => { if (Save.buyFarmPlot(app.save)) rerender(); });
   const produceBtn = $('[data-buy-produce]', modal);
@@ -488,7 +488,8 @@ function router() {
     navigate(`#/squad/${arg}`);
     return;
   }
-  app.teardown = showMap();
+  const mapRoutes = { map: 'campaign', warband: 'warband', challenges: 'challenges', realm: 'realm' };
+  app.teardown = showMap(mapRoutes[route] || 'campaign');
 }
 
 // ---------------------------------------------------------------------------
@@ -689,53 +690,10 @@ function realmFacilitiesHtml(save) {
     }).join('')}</div>`;
 }
 
-function openChallenges() {
-  const modal = $('#modal');
-  if (!modal) return;
-  const save = app.save;
-  modal.innerHTML = `
-  <div class="modal-card challenges-modal-card" role="dialog" aria-modal="true" aria-label="Challenges">
-    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
-    <h2>Challenges</h2>
-    <p class="muted small">Optional modes and daily trials — separate from the campaign acts.</p>
-    <div class="challenge-stack">
-      ${dailyBannerHtml(save)}
-      <h3 class="modal-subhead">Side trials</h3>
-      ${trialsGridHtml(save)}
-      ${gauntletBannerHtml(save)}
-      ${bossrushBannerHtml(save)}
-    </div>
-  </div>`;
-  modal.classList.add('open');
-  const dailyBtn = modal.querySelector('[data-daily]');
-  if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(dailyChallenge(todayKey())));
-}
-
-function openRealm() {
-  const modal = $('#modal');
-  if (!modal) return;
-  const save = app.save;
-  modal.innerHTML = `
-  <div class="modal-card realm-modal-card" role="dialog" aria-modal="true" aria-label="Realm Management">
-    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
-    <h2>Realm Management</h2>
-    <p class="muted small"><span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span></p>
-    <h3 class="modal-subhead">Realm upgrades <span class="muted small">— spend Renown earned in battle</span></h3>
-    ${buildingGridHtml(save)}
-    <h3 class="modal-subhead">Kingdom facilities <span class="muted small">— each cleared act commissions one facility</span></h3>
-    ${realmFacilitiesHtml(save)}
-  </div>`;
-  modal.classList.add('open');
-  const rerender = () => { showMap(true); openRealm(); };
-  modal.querySelectorAll('[data-upgrade]').forEach((btn) => {
-    btn.addEventListener('click', () => { if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) rerender(); });
-  });
-  modal.querySelectorAll('[data-realm-facility]').forEach((sel) => {
-    sel.addEventListener('change', () => { if (Save.setRealmFacility(app.save, sel.dataset.realmFacility, sel.value)) rerender(); });
-  });
-}
-
-function showMap(preserveScroll = false) {
+function showMap(section = app.mapSection || 'campaign', preserveScroll = false) {
+  const validSections = ['campaign', 'warband', 'challenges', 'realm'];
+  if (!validSections.includes(section)) section = 'campaign';
+  app.mapSection = section;
   const save = app.save;
   const clearedCount = save.cleared.length;
   const nextStage = STAGES.find((s) => Save.isActUnlocked(save, s.id) && !Save.isStageCleared(save, s.id));
@@ -770,51 +728,82 @@ function showMap(preserveScroll = false) {
   const medalEarned = medals.filter((m) => m.earned).length;
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
+  const tabs = [
+    ['campaign', '#/map', 'Campaign'],
+    ['warband', '#/warband', `Warband (${rosterIds.length})`],
+    ['challenges', '#/challenges', 'Challenges'],
+    ['realm', '#/realm', 'Realm'],
+  ].map(([id, href, label]) => `<a class="map-tab ${section === id ? 'active' : ''}" href="${href}"${section === id ? ' aria-current="page"' : ''}>${label}</a>`).join('');
 
-  $('#screen').innerHTML = `
-  <section class="screen map-screen">
-    <div class="hero">
-      <p class="kicker">A tactical boss-battler</p>
-      <h1>Conquest of Azeroth</h1>
-      <p class="lede">Bind the raid bosses of Azeroth to your banner. Clear each realm's skirmishes and masters, grow your warband, and unite all ${STAGES.length} acts.</p>
-      <div class="hero-actions">
-        ${nextStage
-          ? `<a class="btn primary big" href="${nextHref}">${esc(nextLabel)} →</a>`
-          : (Save.canBeginNewGamePlus(save)
-            ? `<button class="btn primary big" type="button" data-ngplus>Begin New Game+ ${ngPlus + 1} →</button><span class="complete-pill">All ${STAGES.length} acts cleared</span>`
-            : `<span class="complete-pill">All ${STAGES.length} acts cleared · NG+${ngPlus} max</span>`)}
-        <button class="btn" type="button" data-challenges>Challenges</button>
-        <button class="btn" type="button" data-realm>Realm</button>
-        <button class="btn" type="button" data-market>Market &amp; Training</button>
-        <button class="btn" type="button" data-codex>Boss codex</button>
-        <button class="btn" type="button" data-chronicle>Chronicle</button>
-        <button class="btn" type="button" data-medals>Medals ${medalEarned}/${medals.length}</button>
-        <button class="btn ghost" type="button" data-help>How to play</button>
-      </div>
-      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared${ngPlus > 0 ? ` · <span class="ng-tag">NG+${ngPlus}</span>` : ''} · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete && ngPlus === 0 ? ' · the realms are yours' : ''}</p>
-      <div class="difficulty-row">
+  let body = '';
+  if (section === 'campaign') {
+    body = `
+    <div class="tab-toolbar">
+      <h2 class="section-title">The campaign</h2>
+      <div class="difficulty-row compact">
         <span class="muted small">Difficulty</span>
         <div class="seg" role="group" aria-label="Difficulty">${diffButtons}</div>
         <span class="muted small">${esc(diff.desc)}</span>
       </div>
     </div>
-
-    <h2 class="section-title">The campaign</h2>
     <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>
-
     <section class="map-glance" aria-label="Challenges at a glance">
       <div class="glance-item"><span class="kicker">Daily Trial</span><b>${esc(dailyStage.name)}</b><span class="muted small">${dailyCleared ? 'Cleared today' : 'Fresh challenge'}</span></div>
       <div class="glance-item"><span class="kicker">Side trials</span><b>${trialsClearedCount} / ${TRIALS.length} cleared</b><span class="muted small">Escape · Protect</span></div>
       <div class="glance-item"><span class="kicker">Endless Gauntlet</span><b>Best ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'}</b><span class="muted small">${gauntletUnlocked ? 'Open' : 'Locked'}</span></div>
       <div class="glance-item"><span class="kicker">Boss Rush</span><b>Best ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses</b><span class="muted small">${bossrushCleared ? 'Cleared' : bossrushUnlocked ? 'Open' : 'Locked'}</span></div>
-      <button class="btn small primary" type="button" data-challenges>Open challenges →</button>
-    </section>
-
-    <h2 class="section-title">Your warband <span class="muted">— Link rises each time a boss wins a battle</span></h2>
+      <a class="btn small primary" href="#/challenges">Open challenges →</a>
+    </section>`;
+  } else if (section === 'warband') {
+    body = `
+    <h2 class="section-title">Your warband <span class="muted">— ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bound · Link rises each time a boss wins a battle</span></h2>
     <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
     ${rosterIds.length < BOSSES_COUNT_TOTAL()
-      ? `<p class="hint muted small">Defeat an act's master to bind them. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
-      : ''}
+      ? `<p class="hint muted small">Defeat an act's master, hire minions in Market &amp; Training, or defeat RECRUIT targets in battle to bind more. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
+      : '<p class="hint muted small">Every recruitable boss is bound to your banner.</p>'}`;
+  } else if (section === 'challenges') {
+    body = `
+    <h2 class="section-title">Challenges <span class="muted">— optional modes, separate from the campaign acts</span></h2>
+    ${dailyBannerHtml(save)}
+    <h3 class="modal-subhead">Side trials <span class="muted small">— special objectives, unlocked by campaign acts</span></h3>
+    ${trialsGridHtml(save)}
+    ${gauntletBannerHtml(save)}
+    ${bossrushBannerHtml(save)}`;
+  } else if (section === 'realm') {
+    body = `
+    <h2 class="section-title">Realm Management <span class="muted">— spend Renown and commission facilities</span></h2>
+    <p class="muted small">Available: <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span></p>
+    <h3 class="modal-subhead">Realm upgrades <span class="muted small">— permanent bonuses from Renown</span></h3>
+    ${buildingGridHtml(save)}
+    <h3 class="modal-subhead">Kingdom facilities <span class="muted small">— each cleared act commissions one facility</span></h3>
+    ${realmFacilitiesHtml(save)}`;
+  }
+
+  $('#screen').innerHTML = `
+  <section class="screen map-screen map-${section}">
+    <div class="hero map-hero">
+      <div class="map-hero-main">
+        <div class="map-hero-title">
+          <p class="kicker">A tactical boss-battler</p>
+          <h1>Conquest of Azeroth</h1>
+        </div>
+        <div class="map-hero-actions">
+          ${nextStage
+            ? `<a class="btn primary" href="${nextHref}">${esc(nextLabel)} →</a>`
+            : (Save.canBeginNewGamePlus(save)
+              ? `<button class="btn primary" type="button" data-ngplus>Begin New Game+ ${ngPlus + 1} →</button><span class="complete-pill">All ${STAGES.length} acts cleared</span>`
+              : `<span class="complete-pill">All ${STAGES.length} acts cleared · NG+${ngPlus} max</span>`)}
+          <button class="btn small" type="button" data-market>Market &amp; Training</button>
+          <button class="btn small" type="button" data-codex>Boss codex</button>
+          <button class="btn small" type="button" data-medals>Medals ${medalEarned}/${medals.length}</button>
+          <button class="btn small" type="button" data-chronicle>Chronicle</button>
+          <button class="btn small ghost" type="button" data-help>How to play</button>
+        </div>
+      </div>
+      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared${ngPlus > 0 ? ` · <span class="ng-tag">NG+${ngPlus}</span>` : ''} · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete && ngPlus === 0 ? ' · the realms are yours' : ''}</p>
+      <nav class="map-tabs" aria-label="War map sections">${tabs}</nav>
+    </div>
+    <div class="map-body">${body}</div>
   </section>`;
   if (!preserveScroll) window.scrollTo(0, 0);
   const screen = $('.map-screen');
@@ -825,8 +814,16 @@ function showMap(preserveScroll = false) {
         if (!(id in DIFFICULTIES) || app.save.difficulty === id) return;
         app.save.difficulty = id;
         Save.persistSave(app.save);
-        showMap();
+        showMap('campaign', true);
       });
+    });
+    screen.querySelectorAll('[data-upgrade]').forEach((btn) => {
+      btn.addEventListener('click', () => { if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) showMap('realm', true); });
+    });
+    const dailyBtn = screen.querySelector('[data-daily]');
+    if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
+    screen.querySelectorAll('[data-realm-facility]').forEach((sel) => {
+      sel.addEventListener('change', () => { if (Save.setRealmFacility(app.save, sel.dataset.realmFacility, sel.value)) showMap('realm', true); });
     });
     const ngBtn = screen.querySelector('[data-ngplus]');
     if (ngBtn) ngBtn.addEventListener('click', () => {
@@ -836,7 +833,7 @@ function showMap(preserveScroll = false) {
         app.squad = [];
         app.squadStageId = null;
         app.battle = null;
-        showMap();
+        showMap('campaign');
       }
     });
   }
@@ -2437,8 +2434,6 @@ export function initApp() {
     else if (e.target.closest('[data-market]')) openMarket();
     else if (e.target.closest('[data-chronicle]')) openChronicle();
     else if (e.target.closest('[data-medals]')) openMedals();
-    else if (e.target.closest('[data-challenges]')) openChallenges();
-    else if (e.target.closest('[data-realm]')) openRealm();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();

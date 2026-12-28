@@ -79,11 +79,13 @@ learn the cycle and the eight realms fall in order.
 - **Chronicle & story prologues** — every act opens with a short character vignette
   (visible on the warband picker) and the war-map **Chronicle** archives all 8 chapters,
   revealing cleared outcomes as you progress.
-- **Clean war map** — the map stays focused on the **campaign acts** and your warband.
-  Challenges (Daily Trial, side trials, Endless Gauntlet, Boss Rush) live in a compact
-  **glance strip + Challenges hub modal**, while **Realm upgrades + Kingdom facilities**
-  live in a **Realm hub modal**; the header keeps difficulty, resources and menu buttons
-  (Challenges, Realm, Market & Training, Boss Codex, Chronicle, Medals, How to play).
+- **Tabbed war map** — the war map is split into four focused screens reachable from a
+  slim tab bar: **Campaign** (the 10 acts + difficulty + compact challenges glance),
+  **Warband** (all bound bosses), **Challenges** (Daily Trial, side trials, Endless
+  Gauntlet, Boss Rush) and **Realm** (Renown upgrades + Kingdom facilities). A compact
+  shared header holds the Continue button, resources and tool buttons (Market & Training,
+  Boss Codex, Medals, Chronicle, How to play); each tab is deep-linkable
+  (`#/map`, `#/warband`, `#/challenges`, `#/realm`).
 - **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
   completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
   Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
@@ -264,7 +266,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.37. The full design document — pillars, systems spec,
+The current build is v0.38. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
