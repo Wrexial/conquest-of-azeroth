@@ -270,6 +270,11 @@ async function main() {
     const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.map-challenges .trial-card').length, locked: document.querySelectorAll('.map-challenges .trial-card.locked').length })`);
     if (trialsInfo.cards !== 3 || trialsInfo.locked !== 3) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
     log('   side trials: 3 cards shown, all locked on a fresh save');
+    const wbInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .worldboss-banner'), text: document.querySelector('.map-challenges .worldboss-banner')?.innerText || '', link: !!document.querySelector('.map-challenges .worldboss-banner a') })`);
+    if (!wbInfo.banner || !/world boss/i.test(wbInfo.text) || !/Fel Reaver/i.test(wbInfo.text) || !/Emerald Nightmare/i.test(wbInfo.text) || wbInfo.link) {
+      throw new Error(`world boss banner wrong on fresh map: ${JSON.stringify(wbInfo)}`);
+    }
+    log('   world boss: solo Fel Reaver duel banner shown, locked until Emerald Nightmare');
     const gauntletInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .gauntlet-banner'), text: document.querySelector('.map-challenges .gauntlet-banner')?.innerText || '' })`);
     if (!gauntletInfo.banner || !/endless gauntlet/i.test(gauntletInfo.text) || !/Black Temple/i.test(gauntletInfo.text)) {
       throw new Error(`gauntlet banner wrong on fresh map: ${JSON.stringify(gauntletInfo)}`);
@@ -321,12 +326,12 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.codex-page')`), 3000, 'codex page');
     await sleep(250);
     const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-page h1')?.textContent || '', active: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-    if (codex.cards !== 48 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== 'codex') {
+    if (codex.cards !== 49 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== 'codex') {
       throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
     }
-    await checkPortraits('codex', 48);
+    await checkPortraits('codex', 49);
     await shot('02b-codex');
-    log('   codex: 48 entries, 3 bound on a fresh save');
+    log('   codex: 49 entries, 3 bound on a fresh save');
 
     // Chronicle page from the navbar.
     log('2c. Chronicle');
@@ -774,7 +779,7 @@ async function main() {
       log('8. Late-game acts (seeded full roster)');
       const seeded = {
         roster: { patchwerk: 100, sindragosa: 48, alakir: 48, ragnaros: 46, lichking: 58, illidan: 58, cthun: 34, thunderaan: 34, yogg: 34, kiljaeden: 22, deathwing: 10 },
-        cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell'],
+        cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell', 'emerald-nightmare'],
         prefights: ['molten-core-1', 'molten-core-2', 'icecrown-1', 'icecrown-2', 'black-temple-1', 'black-temple-2', 'ahnqiraj-1', 'ahnqiraj-2', 'four-winds-1', 'four-winds-2', 'ulduar-1', 'ulduar-2', 'sunwell-1', 'sunwell-2'],
         helpSeen: true, fast: true,
         items: { potion: 1, guard: 0, booster: 0 },
@@ -803,6 +808,13 @@ async function main() {
         throw new Error(`gauntlet picker wrong: ${JSON.stringify(gauntletPicker)}`);
       }
       log('   endless gauntlet: picker unlocked with auto-picked warband');
+      await cdp.eval(`location.hash = '#/squad/fel-reaver'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Fel Reaver'`), 5000, 'world boss picker');
+      const wbPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enemies: document.querySelectorAll('.enemy-list li').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enabled: !document.querySelector('#begin-btn')?.disabled, obj: document.querySelector('.objective-line')?.innerText || '' })`);
+      if (!/World Boss/i.test(wbPicker.kicker) || wbPicker.enemies !== 1 || wbPicker.picked !== 4 || !wbPicker.enabled || !/Fel Reaver/i.test(wbPicker.obj)) {
+        throw new Error(`world boss picker wrong: ${JSON.stringify(wbPicker)}`);
+      }
+      log('   world boss: Fel Reaver picker unlocked, solo enemy, 4-boss warband ready');
       await cdp.eval(`location.hash = '#/squad/ulduar'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'Ulduar picker');
       await sleep(400);

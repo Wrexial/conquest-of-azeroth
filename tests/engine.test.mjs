@@ -14,7 +14,7 @@ import {
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
   CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, THEMES, MEDALS, MEDAL_BY_ID,
-  NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, affixesForNgPlus,
+  NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, affixesForNgPlus, HP_MULT,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
 } from '../src/data.js';
@@ -30,6 +30,7 @@ import {
   itemStock, availableItemCount, equippedItem, buyItem, setEquippedItem, consumeItemForBattle,
   canRecruitMinion, recruitMinion, minionRecruitInfo,
   isGauntletUnlocked, applyGauntletResult, isBossRushUnlocked, applyBossRushResult,
+  isWorldBossUnlocked, applyWorldBossVictory,
   energyOf, setEnergy, spendEnergy, restBoss,
   realmFacilityTotals, canSetRealmFacility, setRealmFacility,
   isActUnlocked, isStageUnlocked, isStageCleared, isPrefightCleared, isPrefightUnlocked, prefightsClearedForAct,
@@ -40,6 +41,7 @@ import {
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
 import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_TOTAL, bossrushEncounter, bossrushEncounters } from '../src/bossrush.js';
+import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_REWARDS, WORLDBOSS_UNLOCK_STAGE } from '../src/worldboss.js';
 import { playSfx, setSoundEnabled, soundEnabled } from '../src/audio.js';
 
 // ---------------------------------------------------------------------------
@@ -201,17 +203,17 @@ test('type chart: every type beats exactly one and loses to exactly one', () => 
     // Symmetry: if a beats b, then b lists a as its predator.
     assert.equal(TYPES[t.beats].losesTo, a, `${a} > ${t.beats} symmetry`);
     assert.equal(TYPES[t.losesTo].beats, a, `${a} < ${t.losesTo} symmetry`);
-    assert.equal(typeMult(a, t.beats), 1.5);
-    assert.equal(typeMult(a, t.losesTo), 0.67);
+    assert.equal(typeMult(a, t.beats), 1.35);
+    assert.equal(typeMult(a, t.losesTo), 0.75);
     assert.equal(typeMult(a, a), 1);
   }
   // Every type is the predator of exactly one other type.
   for (const a of TYPE_ORDER) {
     assert.equal(TYPE_ORDER.filter(x => TYPES[x].beats === a).length, 1, `${a} has one prey`);
   }
-  assert.equal(typeMult('fire', 'frost'), 1.5);   // Fire melts Frost
-  assert.equal(typeMult('shadow', 'fire'), 1.5);  // Shadow smothers Fire
-  assert.equal(typeMult('fire', 'shadow'), 0.67);
+  assert.equal(typeMult('fire', 'frost'), 1.35);   // Fire melts Frost
+  assert.equal(typeMult('shadow', 'fire'), 1.35);  // Shadow smothers Fire
+  assert.equal(typeMult('fire', 'shadow'), 0.75);
   assert.equal(typeMult('iron', 'shadow'), 1);    // neutral
 });
 
@@ -230,7 +232,7 @@ test('createBattle: units, stats and link scaling', () => {
   assert.equal(patch.bossId, 'patchwerk');
   assert.equal(patch.championId, 'brenna');
   assert.equal(patch.def, BOSSES.patchwerk.def, 'def is not scaled');
-  assert.equal(patch.maxHp, Math.round(Math.round(BOSSES.patchwerk.hp * 1.2) * EVOLUTION.hpAtkMult), 'link 50 = +20% hp then evolved +8%');
+  assert.equal(patch.maxHp, Math.round(Math.round(BOSSES.patchwerk.hp * HP_MULT.boss * 1.2) * EVOLUTION.hpAtkMult), 'link 50 = +20% hp then evolved +8%');
   assert.equal(patch.hp, patch.maxHp);
   assert.equal(patch.atk, Math.round(Math.round(BOSSES.patchwerk.atk * 1.2) * EVOLUTION.hpAtkMult));
   assert.equal(patch.evolved, true, 'Link 50 triggers evolution');
@@ -239,7 +241,7 @@ test('createBattle: units, stats and link scaling', () => {
   // Enemies use stage scale on hp/atk but keep base def.
   const ragnaros = enemies.find(u => u.bossId === 'ragnaros');
   assert.equal(ragnaros.isBoss, true);
-  assert.equal(ragnaros.maxHp, Math.round(BOSSES.ragnaros.hp * s.stage.scale));
+  assert.equal(ragnaros.maxHp, Math.round(BOSSES.ragnaros.hp * HP_MULT.boss * s.stage.scale));
 
   // Player spawn positions follow the stage.
   players.forEach((p, i) => {
@@ -392,15 +394,15 @@ test('calcDamage applies the type chart and armour mitigation', () => {
   const frostTarget = make('frost', 0, 0);   // Fire > Frost
   const fireTarget = make('fire', 0, 0);     // neutral
   const shadowTarget = make('shadow', 0, 0); // Fire < Shadow
-  assert.equal(R.calcDamage(attacker, frostTarget, 1).amount, 30);
+  assert.equal(R.calcDamage(attacker, frostTarget, 1).amount, 27);
   assert.equal(R.calcDamage(attacker, fireTarget, 1).amount, 20);
-  assert.equal(R.calcDamage(attacker, shadowTarget, 1).amount, 13);
-  assert.equal(R.calcDamage(attacker, frostTarget, 1).mult, 1.5);
+  assert.equal(R.calcDamage(attacker, shadowTarget, 1).amount, 15);
+  assert.equal(R.calcDamage(attacker, frostTarget, 1).mult, 1.35);
 
   // def 20 -> 20/60 = 33% reduction
   const armoured = make('frost', 0, 20);
   const dmg = R.calcDamage(attacker, armoured, 1);
-  assert.equal(dmg.amount, Math.round(30 * (1 - 20 / 60)));
+  assert.equal(dmg.amount, Math.round(27 * (1 - 20 / 60)));
   // Minimum damage is 1.
   const tank = make('frost', 0, 100000);
   assert.equal(R.calcDamage({ type: 'fire', atk: 1, statuses: [] }, tank, 0.01).amount, 1);
@@ -828,7 +830,7 @@ test('AI: a ranged unit prefers the target it is super effective against', () =>
   const attack = steps.find(st => st.type === 'attack' || st.type === 'skill');
   assert.ok(attack, 'AI should attack');
   if (attack.type === 'attack') {
-    assert.equal(attack.targetUid, 'p1', 'Sindragosa takes 1.5x from Fire');
+    assert.equal(attack.targetUid, 'p1', 'Sindragosa takes 1.35x from Fire');
   } else {
     assert.deepEqual([attack.x, attack.y], [sindy.x, sindy.y], 'Scorch aimed at Sindragosa');
   }
@@ -1853,8 +1855,8 @@ test('difficulty: Heroic raises enemy HP/ATK by 15% through the battle scale, in
   const stage = STAGE_BY_ID['molten-core'];
   const nRag = normal.units.find(u => u.bossId === 'ragnaros');
   const hRag = heroic.units.find(u => u.bossId === 'ragnaros');
-  assert.equal(nRag.maxHp, Math.round(BOSSES.ragnaros.hp * stage.scale));
-  assert.equal(hRag.maxHp, Math.round(BOSSES.ragnaros.hp * stage.scale * 1.15));
+  assert.equal(nRag.maxHp, Math.round(BOSSES.ragnaros.hp * HP_MULT.boss * stage.scale));
+  assert.equal(hRag.maxHp, Math.round(BOSSES.ragnaros.hp * HP_MULT.boss * stage.scale * 1.15));
   assert.equal(hRag.atk, Math.round(BOSSES.ragnaros.atk * stage.scale * 1.15));
   // Player units are untouched.
   assert.equal(
@@ -1869,8 +1871,8 @@ test('difficulty: Heroic raises enemy HP/ATK by 15% through the battle scale, in
   const fw = STAGE_BY_ID['four-winds'];
   const waveGhoulH = wH.units.find(u => u.bossId === 'ghoul' && u.x === 9 && u.y === 8);
   assert.ok(waveGhoulH, 'wave ghoul spawned in the occupied corner (or nearby)');
-  assert.equal(waveGhoulH.maxHp, Math.round(BOSSES.ghoul.hp * fw.scale * 1.15));
-  const waveGhoulN = wN.units.find(u => u.bossId === 'ghoul' && u.maxHp === Math.round(BOSSES.ghoul.hp * fw.scale));
+  assert.equal(waveGhoulH.maxHp, Math.round(BOSSES.ghoul.hp * HP_MULT.creature * fw.scale * 1.15));
+  const waveGhoulN = wN.units.find(u => u.bossId === 'ghoul' && u.maxHp === Math.round(BOSSES.ghoul.hp * HP_MULT.creature * fw.scale));
   assert.ok(waveGhoulN, 'normal wave ghoul uses the base scale');
 });
 
@@ -2117,7 +2119,7 @@ test('relics: equipped relics modify stats, cooldown, range/move and Vampiric Fa
 // v0.9: ascension at Link 100
 // ---------------------------------------------------------------------------
 test('ascension: Link 100 grants +10% HP/ATK, +15% Boss Skill power and −1 cooldown (stacks with relics)', () => {
-  const expectedHp = Math.round(Math.round(BOSSES.patchwerk.hp * 1.4) * 1.1);
+  const expectedHp = Math.round(Math.round(BOSSES.patchwerk.hp * HP_MULT.boss * 1.4) * 1.1);
   const expectedAtk = Math.round(Math.round(BOSSES.patchwerk.atk * 1.4) * 1.1);
   assert.equal(R.playerStats('patchwerk', 100).hp, expectedHp);
   assert.equal(R.playerStats('patchwerk', 100).atk, expectedAtk);
@@ -2772,11 +2774,11 @@ test('new game+: enemy scaling stacks with stage scale and Heroic, never affects
   const gRag = ng1.units.find(u => u.uid === 'e0');
   const hRag = hng.units.find(u => u.uid === 'e0');
   assert.equal(ng1.ngPlus, 1);
-  assert.equal(gRag.maxHp, Math.round(BOSSES.ragnaros.hp * stage.scale * (1 + NEW_GAME_PLUS.scalePerLevel)));
+  assert.equal(gRag.maxHp, Math.round(BOSSES.ragnaros.hp * HP_MULT.boss * stage.scale * (1 + NEW_GAME_PLUS.scalePerLevel)));
   assert.equal(gRag.atk, Math.round(BOSSES.ragnaros.atk * stage.scale * (1 + NEW_GAME_PLUS.scalePerLevel)));
   assert.equal(
     hRag.maxHp,
-    Math.round(BOSSES.ragnaros.hp * stage.scale * 1.15 * (1 + 2 * NEW_GAME_PLUS.scalePerLevel)),
+    Math.round(BOSSES.ragnaros.hp * HP_MULT.boss * stage.scale * 1.15 * (1 + 2 * NEW_GAME_PLUS.scalePerLevel)),
     'Heroic and NG+ multiply together',
   );
   assert.equal(ng1.units.find(u => u.uid === 'p0').maxHp, normal.units.find(u => u.uid === 'p0').maxHp);
@@ -2815,14 +2817,14 @@ test('perfect link: matching champion gives +2 extra Link per win (campaign and 
 
 test('evolution: Link 50–99 grants +8% HP/ATK, Ascension at 100 replaces it with +10%', () => {
   const base = BOSSES.patchwerk;
-  assert.equal(R.playerStats('patchwerk', 49).hp, Math.round(base.hp * (1 + 0.49 * 0.4)));
+  assert.equal(R.playerStats('patchwerk', 49).hp, Math.round(base.hp * HP_MULT.boss * (1 + 0.49 * 0.4)));
   const lv50 = R.playerStats('patchwerk', 50);
-  assert.equal(lv50.hp, Math.round(Math.round(base.hp * 1.2) * EVOLUTION.hpAtkMult));
+  assert.equal(lv50.hp, Math.round(Math.round(base.hp * HP_MULT.boss * 1.2) * EVOLUTION.hpAtkMult));
   assert.equal(lv50.atk, Math.round(Math.round(base.atk * 1.2) * EVOLUTION.hpAtkMult));
   const lv99 = R.playerStats('patchwerk', 99);
-  assert.equal(lv99.hp, Math.round(Math.round(base.hp * (1 + 0.99 * 0.4)) * EVOLUTION.hpAtkMult));
+  assert.equal(lv99.hp, Math.round(Math.round(base.hp * HP_MULT.boss * (1 + 0.99 * 0.4)) * EVOLUTION.hpAtkMult));
   const lv100 = R.playerStats('patchwerk', 100);
-  assert.equal(lv100.hp, Math.round(Math.round(base.hp * 1.4) * 1.1), 'ascension replaces evolution at 100');
+  assert.equal(lv100.hp, Math.round(Math.round(base.hp * HP_MULT.boss * 1.4) * 1.1), 'ascension replaces evolution at 100');
 
   const s50 = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null }], linkMap: { patchwerk: 50 } });
   const s100 = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null }], linkMap: { patchwerk: 100 } });
@@ -3805,12 +3807,12 @@ test('Vexis: Fel Brand applies Vulnerable to nearby enemies; evolved skill reach
 });
 
 test('7-element cycle: Iron breaks Holy, Holy banishes Fel, Fel devours Shadow', () => {
-  assert.equal(typeMult('iron', 'holy'), 1.5);
-  assert.equal(typeMult('holy', 'iron'), 0.67);
-  assert.equal(typeMult('holy', 'fel'), 1.5);
-  assert.equal(typeMult('fel', 'holy'), 0.67);
-  assert.equal(typeMult('fel', 'shadow'), 1.5);
-  assert.equal(typeMult('storm', 'iron'), 1.5);
+  assert.equal(typeMult('iron', 'holy'), 1.35);
+  assert.equal(typeMult('holy', 'iron'), 0.75);
+  assert.equal(typeMult('holy', 'fel'), 1.35);
+  assert.equal(typeMult('fel', 'holy'), 0.75);
+  assert.equal(typeMult('fel', 'shadow'), 1.35);
+  assert.equal(typeMult('storm', 'iron'), 1.35);
   assert.equal(BOSSES.halion.type, 'fire', 'Halion is the third Fire act boss');
   const counts = {};
   for (const t of TYPE_ORDER) counts[t] = 0;
@@ -3865,6 +3867,57 @@ test('capture trial: The Shattered Runes uses the capture objective and runes', 
   R._debugSetActive(s, 'p0');
   R.endTurn(s);
   assert.equal(s.progress, 1, 'holding a rune at round end adds charge');
+});
+
+test('world boss: solo Fel Reaver duel, unlock gate, rewards and sanitising', () => {
+  const wb = BOSSES.felreaver;
+  assert.ok(wb && wb.worldBoss && wb.enemyOnly);
+  assert.equal(wb.type, 'iron');
+  assert.equal(WORLDBOSS_STAGE.enemies.length, 1, 'solo encounter has no escort');
+  assert.equal(WORLDBOSS_STAGE.objective.type, 'assassinate');
+  const save = freshSave();
+  assert.equal(isWorldBossUnlocked(save), false);
+  save.cleared = [WORLDBOSS_UNLOCK_STAGE];
+  assert.equal(isWorldBossUnlocked(save), true);
+  for (const id of ['tirion', 'odyn', 'whitemane', 'blackhand']) save.roster[id] = 50;
+
+  const squad = [
+    { bossId: 'tirion', championId: 'aurelia' },
+    { bossId: 'odyn', championId: 'oren' },
+    { bossId: 'whitemane', championId: 'kaelen' },
+    { bossId: 'blackhand', championId: 'brenna' },
+  ];
+  const linkMap = { tirion: 50, odyn: 50, whitemane: 50, blackhand: 50 };
+  const s = R.createBattle({ stageId: WORLDBOSS_ID, squad, linkMap });
+  const foes = s.units.filter(u => u.team === 'enemy');
+  assert.equal(foes.length, 1, 'exactly one enemy');
+  assert.equal(s.worldBoss, true);
+  assert.equal(s.objective.type, 'assassinate');
+  assert.equal(foes[0].maxHp, Math.round(BOSSES.felreaver.hp * HP_MULT.boss * WORLDBOSS_STAGE.scale));
+  // The solo duel is winnable with a Link-50 endgame warband.
+  simulateBattle(s);
+  assert.equal(s.result, 'win', `world boss should be winnable (round ${s.round})`);
+
+  const beforeGold = save.gold;
+  const beforeXp = xpOf(save, 'tirion');
+  const first = applyWorldBossVictory(save, squad, { difficulty: 'normal', rounds: 9 });
+  assert.equal(first.worldboss, true);
+  assert.equal(first.firstClear, true);
+  assert.equal(save.worldBossCleared, true);
+  assert.equal(save.worldBossBestRounds, 9);
+  assert.equal(first.goldGain, WORLDBOSS_REWARDS.goldFirst);
+  assert.equal(save.gold, beforeGold + WORLDBOSS_REWARDS.goldFirst);
+  assert.equal(save.renown, WORLDBOSS_REWARDS.renownFirst);
+  assert.ok(xpOf(save, 'tirion') > beforeXp);
+  assert.ok(first.linkGains.find(g => g.bossId === 'tirion').perfect, 'Aurelia + Tirion Perfect Link');
+  const replay = applyWorldBossVictory(save, squad, { difficulty: 'heroic', rounds: 12 });
+  assert.equal(replay.firstClear, false);
+  assert.equal(replay.goldGain, WORLDBOSS_REWARDS.goldReplay + WORLDBOSS_REWARDS.goldHeroic);
+  assert.equal(save.worldBossBestRounds, 9, 'slower replay keeps the fastest clear');
+  const clean = sanitise({ worldBossCleared: true, worldBossBestRounds: 7 });
+  assert.equal(clean.worldBossCleared, true);
+  assert.equal(clean.worldBossBestRounds, 7);
+  assert.equal(sanitise({ worldBossBestRounds: -4 }).worldBossBestRounds, null);
 });
 
 test('boss rush: stage/encounters valid, bosses spawn in sequence, clearing all wins and wiping loses', () => {

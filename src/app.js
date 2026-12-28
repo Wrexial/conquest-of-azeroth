@@ -11,7 +11,7 @@ import {
   EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, PREFIGHT_BY_ID, prefightsForAct,
-  NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID,
+  NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, HP_MULT,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -21,6 +21,7 @@ import * as Save from './save.js';
 import { dailyChallenge, todayKey } from './daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, GAUNTLET_UNLOCK_STAGE, gauntletWave } from './gauntlet.js';
 import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
+import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_UNLOCK_STAGE } from './worldboss.js';
 import { playSfx, setSoundEnabled } from './audio.js';
 
 // ---------------------------------------------------------------------------
@@ -184,7 +185,7 @@ function helpBodyHtml() {
   const save = app.save;
   const rows = TYPE_ORDER.map((t) => {
     const tt = TYPES[t];
-    return `<tr><td>${typeChip(t)}</td><td>beats ${typeChip(tt.beats)} <span class="eff-up">+50%</span></td><td>weak to ${typeChip(tt.losesTo)} <span class="eff-down">−33%</span></td></tr>`;
+    return `<tr><td>${typeChip(t)}</td><td>beats ${typeChip(tt.beats)} <span class="eff-up">+35%</span></td><td>weak to ${typeChip(tt.losesTo)} <span class="eff-down">−25%</span></td></tr>`;
   }).join('');
   const activeSlot = Save.activeSlot();
   const slotButtons = Array.from({ length: Save.SAVE_SLOTS }, (_, i) => {
@@ -195,7 +196,7 @@ function helpBodyHtml() {
   return `
     <ol class="help-steps">
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
-      <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
+      <li><b>Read the matchups.</b> Every element beats one other (+35% damage) and is weak to one (−25%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
       <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle. Most acts are won by routing every enemy; the finale is won by slaying Deathwing — but the Destroyer rises once more as the <b>Worldbreaker</b> when first defeated, with renewed strength and two summoned Flamewakers. Finish both phases to win. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add three more objectives: <b>escape</b> (get every surviving boss onto a gate tile), <b>protect</b> (keep the marked AI ally alive for the required rounds) and <b>bind runes</b> (hold rune tiles until enough charge is stored). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
@@ -206,6 +207,7 @@ function helpBodyHtml() {
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
       <li><b>Boss Rush.</b> After clearing The Dragon Soul, enter the Boss Rush: every act master returns one after another in a single battle with no healing between bosses. Each defeated boss pays Gold and XP; clearing all ${BOSSRUSH_TOTAL} awards +5 Renown.</li>
+      <li><b>World Boss.</b> After clearing The Emerald Nightmare, the <b>Fel Reaver</b> — a single towering colossus with no escort — stalks the Challenges page. It has enormous HP and a fiery aura that burns everything nearby; bring Storm counters and a warband built for a long solo duel. First kill pays +6 Renown, a replay pays a smaller reward, and your fastest clear is recorded.</li>
       <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest on the Warband page costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource. NG+ also unlocks enemy affixes: <b>NG+1 Swift</b> (+1 Move), <b>NG+2 Warded</b> (+3 DEF), <b>NG+3 Vampiric</b> (15% attack lifesteal) and <b>NG+5 Frenzied</b> (+10% ATK).</li>
     </ol>
@@ -451,7 +453,7 @@ function showCodex() {
     const evolved = owned && link >= EVOLUTION.link && link < LINK_MAX;
     const lvl = owned ? Save.levelOf(save, b.id) : 1;
     const st = owned ? R.playerStats(b.id, link, save.buildings, lvl) : {
-      hp: b.hp, atk: b.atk, def: b.def, spd: b.spd, move: b.move, range: b.range,
+      hp: Math.round(b.hp * HP_MULT.boss), atk: b.atk, def: b.def, spd: b.spd, move: b.move, range: b.range,
     };
     const rewardStage = STAGES.find((s) => s.reward === b.id);
     let status;
@@ -461,6 +463,8 @@ function showCodex() {
       status = '<span class="codex-status">Starter</span>';
     } else if (rewardStage) {
       status = `<span class="codex-status locked">Claim in ${esc(rewardStage.name)}</span>`;
+    } else if (b.worldBoss) {
+      status = '<span class="codex-status locked">World boss — solo duel</span>';
     } else if (b.enemyOnly) {
       status = '<span class="codex-status locked">Enemy commander</span>';
     } else {
@@ -539,12 +543,13 @@ function router() {
   const { route, arg } = parseHash();
   markNav(route);
 
-  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID)) {
+  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID)) {
     let unlocked;
     if (STAGE_BY_ID[arg]) unlocked = Save.isStageUnlocked(app.save, arg);
     else if (PREFIGHT_BY_ID[arg]) unlocked = Save.isPrefightUnlocked(app.save, arg);
     else if (TRIAL_BY_ID[arg]) unlocked = Save.isTrialUnlocked(app.save, arg);
     else if (arg === BOSSRUSH_ID) unlocked = Save.isBossRushUnlocked(app.save);
+    else if (arg === WORLDBOSS_ID) unlocked = Save.isWorldBossUnlocked(app.save);
     else unlocked = Save.isGauntletUnlocked(app.save);
     if (!unlocked) { navigate('#/map'); return; }
     app.teardown = showSquad(arg);
@@ -732,6 +737,25 @@ function bossrushBannerHtml(save) {
     </section>`;
 }
 
+function worldBossBannerHtml(save) {
+  const unlocked = Save.isWorldBossUnlocked(save);
+  const cleared = !!save.worldBossCleared;
+  const best = save.worldBossBestRounds;
+  const boss = BOSSES[WORLDBOSS_STAGE.enemies[0].boss];
+  return `<section class="daily-banner worldboss-banner">
+      <div class="daily-info">
+        <p class="kicker">World Boss · Solo Duel</p>
+        <h3>${esc(WORLDBOSS_STAGE.name)} <span class="muted small">· ${esc(boss.epithet)} · ${esc(TYPES[boss.type].name)}${cleared ? ` · Cleared${best ? ` · Best ${best} round${best === 1 ? '' : 's'}` : ''}` : ''}</span></h3>
+        <p class="muted small">One massive foe with no escort. ${esc(boss.skill.name)} hits everything around it — bring your strongest warband and your best counters.</p>
+      </div>
+      <div class="daily-action">
+        ${unlocked
+          ? `<a class="btn primary" href="#/squad/${WORLDBOSS_ID}">${cleared ? 'Fight it again' : 'Challenge the world boss'} →</a>`
+          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[WORLDBOSS_UNLOCK_STAGE].name)} to unlock</span>`}
+      </div>
+    </section>`;
+}
+
 function buildingGridHtml(save) {
   return `<div class="building-grid">${BUILDINGS.map((b) => {
     const lvl = save.buildings ? (save.buildings[b.id] || 0) : 0;
@@ -819,6 +843,7 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
       <div class="glance-item"><span class="kicker">Daily Trial</span><b>${esc(dailyStage.name)}</b><span class="muted small">${dailyCleared ? 'Cleared today' : 'Fresh challenge'}</span></div>
       <div class="glance-item"><span class="kicker">Side trials</span><b>${trialsClearedCount} / ${TRIALS.length} cleared</b><span class="muted small">Escape · Protect · Bind runes</span></div>
       <div class="glance-item"><span class="kicker">Endless Gauntlet</span><b>Best ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'}</b><span class="muted small">${gauntletUnlocked ? 'Open' : 'Locked'}</span></div>
+      <div class="glance-item"><span class="kicker">World Boss</span><b>${save.worldBossCleared ? 'Fel Reaver down' : 'Fel Reaver'}</b><span class="muted small">${Save.isWorldBossUnlocked(save) ? (save.worldBossBestRounds ? `Best ${save.worldBossBestRounds} rounds` : 'Open duel') : 'Locked'}</span></div>
       <div class="glance-item"><span class="kicker">Boss Rush</span><b>Best ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses</b><span class="muted small">${bossrushCleared ? 'Cleared' : bossrushUnlocked ? 'Open' : 'Locked'}</span></div>
       <a class="btn small primary" href="#/challenges">Open challenges →</a>
     </section>`;
@@ -846,6 +871,7 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     ${dailyBannerHtml(save)}
     <h3 class="modal-subhead">Side trials <span class="muted small">— special objectives, unlocked by campaign acts</span></h3>
     ${trialsGridHtml(save)}
+    ${worldBossBannerHtml(save)}
     ${gauntletBannerHtml(save)}
     ${bossrushBannerHtml(save)}`;
   } else if (section === 'realm') {
@@ -865,7 +891,7 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     challenges: {
       kicker: 'Conquest of Azeroth',
       title: 'Challenges',
-      lede: 'Optional modes, separate from the campaign acts — daily trials, side trials, the Endless Gauntlet and Boss Rush.',
+      lede: 'Optional modes, separate from the campaign acts — daily trials, side trials, the World Boss solo duel, the Endless Gauntlet and Boss Rush.',
     },
     realm: {
       kicker: 'Conquest of Azeroth',
@@ -946,7 +972,7 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
 }
 
 const BOSSES_COUNT_TOTAL = () => STARTER_BOSSES.length + STAGES.length + 4; // 3 starters + 8 act rewards + 4 recruitable minions
-const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || PREFIGHT_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null) || (id === BOSSRUSH_ID ? BOSSRUSH_STAGE : null);
+const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || PREFIGHT_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null) || (id === BOSSRUSH_ID ? BOSSRUSH_STAGE : null) || (id === WORLDBOSS_ID ? WORLDBOSS_STAGE : null);
 const levelMapFor = () => {
   const out = {};
   for (const id of Save.rosterIds(app.save)) out[id] = Save.levelOf(app.save, id);
@@ -1143,10 +1169,11 @@ function showSquad(stageId) {
   const ngPlus = app.save.ngPlus || 0;
   const ngAffixList = NG_PLUS_AFFIXES.filter((a) => ngPlus >= a.minLevel);
   const scale = stage.scale * diff.mult * Save.ngPlusMult(app.save) * (stage.gauntlet ? gauntletWave(1).scale : 1);
-  const modeLabel = stage.bossrush ? 'Boss Rush'
-    : stage.gauntlet ? 'Endless Gauntlet'
-      : stage.prefight ? `Act ${STAGE_BY_ID[stage.actId].index} · Skirmish ${stage.order}`
-        : stage.index ? `Act ${stage.index}` : 'Side Trial';
+  const modeLabel = stage.worldboss ? 'World Boss'
+    : stage.bossrush ? 'Boss Rush'
+      : stage.gauntlet ? 'Endless Gauntlet'
+        : stage.prefight ? `Act ${STAGE_BY_ID[stage.actId].index} · Skirmish ${stage.order}`
+          : stage.index ? `Act ${stage.index}` : 'Side Trial';
 
   // Only advertise element advantages the player can actually field right now.
   const enemyTypes = [...new Set(stage.enemies.map((e) => BOSSES[e.boss].type))];
@@ -1157,11 +1184,11 @@ function showSquad(stageId) {
   const vulnerable = [...new Set(enemyTypes.map((t) => TYPES[t].beats))].filter((t) => rosterTypes.has(t));
   const exploitHtml = `
     <p class="weak-line"><b>Exploit</b> ${haveCounters.length
-      ? `${haveCounters.map(typeChip).join(' ')} <span class="muted small">— these deal +50% to this host</span>`
+      ? `${haveCounters.map(typeChip).join(' ')} <span class="muted small">— these deal +35% to this host</span>`
       : '<span class="muted small">no hard counter in your roster yet</span>'}${missingCounters.length
       ? `<span class="muted small"> · their weakness is ${missingCounters.map((t) => TYPES[t].name).join(' / ')} (not yet bound)</span>` : ''}</p>
     ${vulnerable.length
-      ? `<p class="weak-line care-line"><b>Careful</b> <span class="small">this host deals +50% damage to your ${vulnerable.map(typeChip).join(' ')} bosses</span></p>`
+      ? `<p class="weak-line care-line"><b>Careful</b> <span class="small">this host deals +35% damage to your ${vulnerable.map(typeChip).join(' ')} bosses</span></p>`
       : ''}`;
 
   $('#screen').innerHTML = `
@@ -1280,6 +1307,7 @@ function startBattle(stageId) {
   }
   if (stageId === GAUNTLET_ID) app.battle.isGauntlet = true;
   if (stageId === BOSSRUSH_ID) app.battle.isBossRush = true;
+  if (stageId === WORLDBOSS_ID) app.battle.isWorldBoss = true;
   app.ui = null;
   navigate(`#/battle/${stageId}`);
 }
@@ -1529,7 +1557,7 @@ function matchupHtml(st, u) {
     vs = `<div class="matchup-vs"><b>Vs ${esc(active.name)}:</b> ${esc(active.name)} deals <span class="${cls(out)}">${fmt(out)}</span> to ${esc(u.name)} · ${esc(u.name)} deals <span class="${cls(inc)}">${fmt(inc)}</span> back.</div>`;
   }
   return `<div class="matchup-box">
-    <div class="matchup-row"><span>Strong vs ${typeChip(tt.beats)} <em class="eff-up">+50%</em></span><span>Weak to ${typeChip(tt.losesTo)} <em class="eff-down">−33%</em></span></div>
+    <div class="matchup-row"><span>Strong vs ${typeChip(tt.beats)} <em class="eff-up">+35%</em></span><span>Weak to ${typeChip(tt.losesTo)} <em class="eff-down">−25%</em></span></div>
     ${vs}
   </div>`;
 }
@@ -2057,6 +2085,8 @@ function finishBattle() {
       squad: app.squad,
       difficulty: st.difficulty || app.save.difficulty,
     });
+  } else if (st.isWorldBoss) {
+    if (result === 'win') summary = Save.applyWorldBossVictory(app.save, app.squad, { difficulty: st.difficulty || app.save.difficulty, rounds: st.round });
   } else if (st.isPrefight) {
     if (result === 'win') summary = Save.applyPrefightVictory(app.save, st.prefightId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   } else if (st.isTrial) {
@@ -2132,6 +2162,25 @@ function renderResultInner(result, summary, st) {
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
           <a class="btn" href="#/squad/${BOSSRUSH_ID}">Run Boss Rush again</a>
+        </div>
+      </div>`;
+    return;
+  }
+  if (result === 'win' && st.isWorldBoss) {
+    const s = summary || {};
+    const gains = (s.linkGains ? s.linkGains : []).map((g) => linkGainHtml(g, s)).join('');
+    el.innerHTML = `
+      <div class="result-inner win">
+        <p class="kicker">World Boss · ${esc(stage.name)} defeated</p>
+        <h2>Victory</h2>
+        <p class="result-line">The lone colossus crashes into the dust${s.firstClear ? ' — the Hellfire wastes are quiet at last.' : '.'}</p>
+        ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${s.bestRounds ? `<p class="muted small">Fastest solo clear: ${s.bestRounds} round${s.bestRounds === 1 ? '' : 's'}.</p>` : ''}
+        ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first world boss kill' : '— replay reward'}</span></p>` : ''}
+        ${championGainHtml(s)}
+        <div class="result-actions">
+          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn" href="#/squad/${WORLDBOSS_ID}">Fight the Fel Reaver again</a>
         </div>
       </div>`;
     return;
@@ -2237,6 +2286,19 @@ function renderResultInner(result, summary, st) {
           <div class="result-actions">
             <a class="btn primary" href="#/map">Return to the war map</a>
             <a class="btn" href="#/squad/${BOSSRUSH_ID}">Try Boss Rush again</a>
+          </div>
+        </div>`;
+      return;
+    }
+    if (st.isWorldBoss) {
+      el.innerHTML = `
+        <div class="result-inner lose">
+          <p class="kicker">World Boss · ${esc(stage.name)}</p>
+          <h2>${stalemate ? 'The duel stalls' : 'The colossus endures'}</h2>
+          <p class="result-line">The lone Fel Reaver still stalks the wastes. Bring more Link, better counters and a plan for its Fel Inferno.</p>
+          <div class="result-actions">
+            <a class="btn primary" href="#/squad/${WORLDBOSS_ID}">Reform the warband</a>
+            <a class="btn" href="#/map">Return to the war map</a>
           </div>
         </div>`;
       return;
@@ -2350,6 +2412,7 @@ function renderResult(result, summary, st) {
     isPrefight: !!st.isPrefight,
     isBossRush: !!st.isBossRush,
     isGauntlet: !!st.isGauntlet,
+    isWorldBoss: !!st.isWorldBoss,
   };
   renderResultInner(result, summary, st);
   const el = app.battleEls && app.battleEls.result;

@@ -39,8 +39,10 @@ export const THEMES = {
   hellfire:   { floor: [46, 26, 30], rough: [58, 33, 36], wallTop: '#8a3a44', wallMid: '#58252d', wallLow: '#34141a', accent: '160,255,120', ambient: 'fel' },
 };
 
-export const SUPER_EFFECTIVE = 1.5;
-export const NOT_EFFECTIVE = 0.67;
+export const SUPER_EFFECTIVE = 1.35;
+export const NOT_EFFECTIVE = 0.75;
+// Baseline health pools: all creatures gain +15% HP, act/world bosses +40%.
+export const HP_MULT = { creature: 1.15, boss: 1.4 };
 
 export function typeMult(attackType, defenseType) {
   const a = TYPES[attackType];
@@ -286,6 +288,14 @@ export const BOSSES = {
     blurb: 'The Burning Legion\'s dread commander. His chaos tears worlds apart.',
     skill: { name: 'Chaos Nova', cd: 4, shape: 'self', radius: 3, power: 1.45, vulnerable: { pct: 25, turns: 2 },
       desc: 'Detonates a 3-tile aura for 145% ATK; enemies hit become Vulnerable (+25% damage taken) for 2 turns.' },
+  },
+  // --- World Boss (solo encounter) -------------------------------------------
+  felreaver: {
+    id: 'felreaver', name: 'Fel Reaver', epithet: 'The Hellfire Colossus', type: 'iron', enemyOnly: true, worldBoss: true,
+    hp: 150, atk: 24, def: 18, spd: 6, move: 2, range: 2,
+    blurb: 'A towering fel-iron war machine that wanders Hellfire Peninsula. One colossus, no escort.',
+    skill: { name: 'Fel Inferno', cd: 3, shape: 'self', radius: 2, power: 1.45, burn: { dmg: 8, turns: 2 },
+      desc: 'Vents fel fire in a 2-tile aura for 145% ATK and sets enemies Burning (8 × 2 turns). Fire bosses cannot burn.' },
   },
   // --- pre-fight commanders (enemy-only lieutenants) ------------------------
   garr: {

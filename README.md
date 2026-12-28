@@ -15,13 +15,13 @@ learn the cycle and the eight realms fall in order.
 
 - **Turn-based squad tactics on a 10×9 grid** — units act in Speed order; each may move
   once and act once per turn (attack, Boss Skill on cooldown, or a champion's one-use skill).
-- **A readable six-element cycle** — Fire → Frost → Storm → Iron → Fel → Shadow → Fire.
-  Hit the element you beat for +50%; the one that beats you deals −33%.
-- **11 bosses you can field** (Patchwerk, Sindragosa, Al'Akir, Ragnaros, The Lich King,
-  Illidan, C'Thun, Thunderaan, Yogg-Saron, Kil'jaeden, Deathwing) plus four minion types,
-  each with its own stats and signature skill — plus-shape blasts, piercing beams and
-  lines, **cone** sweeps, self-centred auras, **knockback**, **pull**, and **drain**
-  (Illidan's Shear heals for 25% of damage dealt).
+- **A readable seven-element cycle** — Fire → Frost → Storm → Iron → Holy → Fel → Shadow
+  → Fire. Hit the element you beat for **+35%**; the one that beats you deals **−25%**.
+- **28 bosses you can field** (3 starters, all 21 act masters and 4 recruitable minions),
+  plus 21 enemy-only commanders including the solo **Fel Reaver** world boss — each with
+  its own stats and signature skill: plus-shape blasts, piercing beams and lines, **cone**
+  sweeps, self-centred auras, **knockback**, **pull**, and **drain** (Illidan's Shear
+  heals for 25% of damage dealt).
 - **Deep status play** — Slowed, **Burning** (damage over time; Fire bosses are immune),
   **Silenced** (no skills), **Vulnerable** (+25% damage taken), Shields, Rally and Windstep,
   all shown with remaining turns on the unit cards.
@@ -51,6 +51,14 @@ learn the cycle and the eight realms fall in order.
 - **Side Trials** — three unlockable fixed missions (**The Frozen Escape**, **Hold the
   Skywall**, **The Shattered Runes**) with their own objectives, Renown + Link rewards and
   cleared marks.
+- **World Boss — solo duel** — after **The Emerald Nightmare**, the **Fel Reaver** stalks
+  the Challenges page: one towering colossus, no escort, enormous HP and a burning 2-tile
+  **Fel Inferno** aura. First kill pays **+6 Renown / 60 Gold / 40 XP** and records your
+  fastest clear (8–12 round endgame duel); replays pay a smaller reward. Storm counters
+  and a long-fight warband are essential.
+- **Longer, less RPS-heavy fights** — all creatures have **+15% HP**, bosses **+40% HP**,
+  and type swings were softened to **+35% / −25%**, so battles last 5–9 rounds and skill
+  cooldowns, positioning, shields and statuses matter more than bringing one hard counter.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
@@ -104,8 +112,8 @@ learn the cycle and the eight realms fall in order.
 - **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
   completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
   Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
-- **Boss Codex** — open it from the top navbar to browse all 48 units (28 recruitable + 20
-  enemy pre-fight commanders): stats (with Link,
+- **Boss Codex** — open it from the top navbar to browse all 49 units (28 recruitable + 21
+  enemy-only commanders including the Fel Reaver world boss): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
 - **Champion ranks** — champions earn battle XP and grow from Rank 1–5 (0/20/50/90/140);
@@ -239,7 +247,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 125 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 126 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays all three Act 1 battles (two new pre-fights + Ragnaros) with real mouse clicks (including Undo, Speed, keyboard cursor, Threat overlay, enemy intent and Sound), then seeds a full roster and checks Ulduar, relics, items, trials/gauntlet pickers, Yogg's cone targeting, and finally exercises `__conquestReset()`. Verifies saves, unlocks, deep links, mobile layout and every portrait; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -262,7 +270,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        48 original SVG portraits (bosses, pre-fight commanders, minions)
+assets/portraits/        49 original SVG portraits (bosses, pre-fight commanders, minions)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -272,7 +280,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    125 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    126 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -283,10 +291,11 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.45. The full design document — pillars, systems spec,
+The current build is v0.46. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
-audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
+audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic
+guard/parry/block/dodge** system is noted there as a deferred idea (not implemented).
 
 ## Notes
 

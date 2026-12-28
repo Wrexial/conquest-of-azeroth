@@ -2,7 +2,7 @@
 // tested headlessly (see tests/engine.test.mjs).
 
 import {
-  BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
+  BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES, HP_MULT,
   typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDING_BY_ID,
   TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL, NEW_GAME_PLUS,
   EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, FULL_RESTORE_HEAL, REVIVE_HP_PCT,
@@ -12,6 +12,7 @@ import {
 } from './data.js';
 import { GAUNTLET_STAGE, GAUNTLET_ID, gauntletWave } from './gauntlet.js';
 import { BOSSRUSH_STAGE, BOSSRUSH_ID, BOSSRUSH_TOTAL, bossrushEncounter } from './bossrush.js';
+import { WORLDBOSS_STAGE, WORLDBOSS_ID } from './worldboss.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MAX_ROUNDS = 80;
@@ -114,7 +115,7 @@ function tickStatuses(u) {
 export function playerStats(bossId, link = 0, upgrades = null, level = 1) {
   const b = BOSSES[bossId];
   const mul = 1 + (link / 100) * 0.4;
-  let hp = Math.round(b.hp * mul);
+  let hp = Math.round(b.hp * HP_MULT.boss * mul);
   let atk = Math.round(b.atk * mul);
   if (link >= LINK_MAX) {
     hp = Math.round(hp * ASCENSION.hpAtkMult);
@@ -146,7 +147,8 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
   const stats = team === 'player'
     ? playerStats(bossId, link, upgrades, lv)
     : {
-      hp: Math.round(b.hp * scale), atk: Math.round(b.atk * scale),
+      hp: Math.round(b.hp * (isBoss ? HP_MULT.boss : HP_MULT.creature) * scale),
+      atk: Math.round(b.atk * scale),
       def: b.def, spd: b.spd, move: b.move, range: b.range,
     };
   // Perfect Link: a champion paired with a boss of their own element.
@@ -218,7 +220,8 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
 export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0, championRanks = null }) {
   const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || PREFIGHT_BY_ID[stageId]
     || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null)
-    || (stageId === BOSSRUSH_ID ? BOSSRUSH_STAGE : null);
+    || (stageId === BOSSRUSH_ID ? BOSSRUSH_STAGE : null)
+    || (stageId === WORLDBOSS_ID ? WORLDBOSS_STAGE : null);
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
   const diff = difficultyDef(difficulty);
@@ -281,6 +284,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     bossrushIndex: 0,
     bossrushTotal: stage.objective.type === 'bossrush' ? BOSSRUSH_TOTAL : 0,
     bossrushPending: false,
+    worldBoss: !!stage.worldboss,
   };
   // Calling Horn: each held horn summons a loyal Ghoul (AI-controlled ally).
   const hornCount = squad.slice(0, Math.min(squad.length, stage.playerSpawns.length)).filter(p => p.itemId === 'horn').length;

@@ -16,6 +16,7 @@ import {
 import { DAILY_RENOWN } from './daily.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
 import { BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
+import { WORLDBOSS_UNLOCK_STAGE, WORLDBOSS_REWARDS } from './worldboss.js';
 
 const KEY = 'conquest-of-azeroth.save.v1';
 export const SAVE_SLOTS = 3;
@@ -59,6 +60,8 @@ export function freshSave() {
     gauntletBest: 0,
     bossRushBest: 0,
     bossRushCleared: false,
+    worldBossCleared: false,
+    worldBossBestRounds: null,
     ngPlus: 0,
     daily: freshDaily(), trials: [], version: 1,
   };
@@ -140,6 +143,12 @@ export function sanitise(data) {
   const gauntletBest = Math.min(999, toNonNegInt(data.gauntletBest));
   const bossRushBest = Math.min(BOSSRUSH_TOTAL, toNonNegInt(data.bossRushBest));
   const bossRushCleared = !!data.bossRushCleared;
+  const worldBossCleared = !!data.worldBossCleared;
+  const worldBossBestRounds = (() => {
+    if (data.worldBossBestRounds === null || data.worldBossBestRounds === undefined || data.worldBossBestRounds === '') return null;
+    const n = Number(data.worldBossBestRounds);
+    return Number.isFinite(n) && n > 0 ? Math.floor(n) : null;
+  })();
   const items = freshItems();
   if (data.items && typeof data.items === 'object') {
     for (const it of ITEMS) {
@@ -213,6 +222,8 @@ export function sanitise(data) {
     gauntletBest,
     bossRushBest,
     bossRushCleared,
+    worldBossCleared,
+    worldBossBestRounds,
     ngPlus,
     daily,
     medals: Array.isArray(data.medals) ? [...new Set(data.medals.filter(id => MEDAL_BY_ID[id]))] : [],
@@ -442,6 +453,48 @@ export function isGauntletUnlocked(save) {
 
 export function isBossRushUnlocked(save) {
   return save.cleared.includes(BOSSRUSH_UNLOCK_STAGE);
+}
+
+export function isWorldBossUnlocked(save) {
+  return save.cleared.includes(WORLDBOSS_UNLOCK_STAGE);
+}
+
+// World Boss victory: Link for the squad (Perfect Link and shrine/realm bonuses
+// included), first-clear Renown/Gold/XP, and a best-rounds record.
+export function applyWorldBossVictory(save, squad, opts = {}) {
+  const firstClear = !save.worldBossCleared;
+  const heroic = opts.difficulty === 'heroic';
+  const realm = realmFacilityTotals(save);
+  const linkGain = LINK_PER_WIN + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per + realm.link;
+  const linkGains = [];
+  const seen = new Set();
+  for (const pick of squad) {
+    if (!pick || seen.has(pick.bossId)) continue;
+    seen.add(pick.bossId);
+    if (!(pick.bossId in save.roster)) continue;
+    const champ = pick.championId ? CHAMPION_BY_ID[pick.championId] : null;
+    const perfect = !!(champ && champ.type === BOSSES[pick.bossId].type);
+    const gain = linkGain + (perfect ? PERFECT_LINK.linkBonus : 0);
+    const before = save.roster[pick.bossId];
+    const after = Math.min(LINK_MAX, before + gain);
+    save.roster[pick.bossId] = after;
+    linkGains.push({ bossId: pick.bossId, before, after, perfect });
+  }
+  const renownGain = (firstClear ? WORLDBOSS_REWARDS.renownFirst : WORLDBOSS_REWARDS.renownReplay)
+    + (heroic ? WORLDBOSS_REWARDS.renownHeroic : 0);
+  save.renown = (save.renown || 0) + renownGain;
+  const goldGain = (firstClear ? WORLDBOSS_REWARDS.goldFirst : WORLDBOSS_REWARDS.goldReplay)
+    + (heroic ? WORLDBOSS_REWARDS.goldHeroic : 0) + realm.gold;
+  const xpGain = WORLDBOSS_REWARDS.xp + (heroic ? WORLDBOSS_REWARDS.xpHeroic : 0) + realm.xp;
+  const spoils = awardSpoils(save, squad, { goldGain, xpGain });
+  const rested = recoverBenchedEnergy(save, squad);
+  save.worldBossCleared = true;
+  const rounds = Number.isFinite(opts.rounds) && opts.rounds > 0 ? Math.floor(opts.rounds) : null;
+  if (rounds && (!save.worldBossBestRounds || rounds < save.worldBossBestRounds)) {
+    save.worldBossBestRounds = rounds;
+  }
+  persistSave(save);
+  return { worldboss: true, firstClear, renownGain, linkGains, rested, bestRounds: save.worldBossBestRounds, ...spoils };
 }
 
 // Boss Rush payout: per-boss Gold/XP/Produce, +5 Renown on the first full clear
