@@ -138,6 +138,7 @@ test('data: bosses and champions are internally consistent', () => {
     assert.ok(TYPES[b.type], `${b.id}: type ${b.type}`);
     assert.ok(b.hp > 0 && b.atk > 0 && b.def >= 0 && b.spd > 0 && b.move >= 1 && b.range >= 1);
     assert.ok(b.skill && b.skill.name && b.skill.desc && b.skill.cd >= 1);
+    assert.ok(b.blurb && b.epithet, `${b.id}: needs epithet and blurb for the codex`);
     assert.ok(['single', 'burst', 'self', 'line', 'cone'].includes(b.skill.shape));
     if (b.skill.shape === 'cone') assert.ok(b.skill.length >= 2, `${b.id}: cone needs a length`);
     if (b.skill.shape === 'burst') assert.ok(b.skill.radius >= 1 && b.skill.range >= 1, `${b.id}: burst needs range and radius`);

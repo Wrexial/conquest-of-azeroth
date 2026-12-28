@@ -5,7 +5,7 @@
 import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
   SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
-  DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS,
+  DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS, STARTER_BOSSES,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -166,6 +166,61 @@ function openHelp() {
 }
 
 // ---------------------------------------------------------------------------
+// Modal: boss codex
+// ---------------------------------------------------------------------------
+function openCodex() {
+  const modal = $('#modal');
+  if (!modal) return;
+  const save = app.save;
+  const ownedCount = Save.rosterIds(save).length;
+  const total = BOSSES_COUNT_TOTAL();
+  const cards = Object.values(BOSSES).map((b) => {
+    const owned = b.id in save.roster;
+    const link = Save.linkOf(save, b.id);
+    const ascended = owned && link >= LINK_MAX;
+    const st = owned ? R.playerStats(b.id, link, save.buildings) : {
+      hp: b.hp, atk: b.atk, def: b.def, spd: b.spd, move: b.move, range: b.range,
+    };
+    const rewardStage = STAGES.find((s) => s.reward === b.id);
+    let status;
+    if (owned) {
+      status = `<span class="codex-status bound">${ascended ? '★ Ascended · Link 100%' : `Bound · Link ${link}%`}</span>`;
+    } else if (STARTER_BOSSES.includes(b.id)) {
+      status = '<span class="codex-status">Starter</span>';
+    } else if (rewardStage) {
+      status = `<span class="codex-status locked">Claim in ${esc(rewardStage.name)}</span>`;
+    } else {
+      status = '<span class="codex-status locked">Enemy minion</span>';
+    }
+    const relicId = owned ? Save.equippedRelic(save, b.id) : null;
+    const relic = relicId ? RELIC_BY_ID[relicId] : null;
+    return `<article class="codex-card ${owned ? 'owned' : ''}" style="--tc:${TYPES[b.type].color}">
+      <div class="codex-head">
+        ${medallion(b.id, 'md', ascended)}
+        <div class="codex-title">
+          <div class="codex-name">${esc(b.name)}</div>
+          <div class="muted small">${esc(b.epithet)}</div>
+          <div class="row-gap">${typeChip(b.type)}${status}</div>
+        </div>
+      </div>
+      <div class="codex-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${b.spd} · MV ${b.move} · RNG ${b.range}</div>
+      <div class="codex-skill"><b>${esc(b.skill.name)}</b> <span class="muted small">(CD ${b.skill.cd})</span><br>${esc(b.skill.desc)}</div>
+      <p class="codex-blurb">${esc(b.blurb)}</p>
+      ${relic ? `<div class="codex-relic">Relic: <b>${esc(relic.name)}</b></div>` : ''}
+      ${rewardStage ? `<div class="codex-reward">Act ${rewardStage.index} reward · ${esc(rewardStage.region)}</div>` : ''}
+    </article>`;
+  }).join('');
+  modal.innerHTML = `
+  <div class="modal-card codex-modal-card" role="dialog" aria-modal="true" aria-label="Boss Codex">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
+    <h2>Boss Codex</h2>
+    <p class="muted small">${ownedCount} of ${total} bosses bound · ${Save.unlockedRelics(save).length} relics unlocked · ${Object.keys(BOSSES).length} entries · stats include Link, Ascension and realm upgrades for bound bosses.</p>
+    <div class="codex-grid">${cards}</div>
+  </div>`;
+  modal.classList.add('open');
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 function parseHash() {
@@ -289,6 +344,7 @@ function showMap() {
           ? `<a class="btn primary big" href="#/squad/${nextStage.id}">${clearedCount === 0 ? 'Begin the campaign' : 'Continue the campaign'} →</a>`
           : `<span class="complete-pill">All ${STAGES.length} acts cleared</span>`}
         <button class="btn" type="button" data-help>How to play</button>
+        <button class="btn" type="button" data-codex>Boss codex</button>
       </div>
       <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span>${complete ? ' · the realms are yours' : ''}</p>
       <div class="difficulty-row">
@@ -1480,6 +1536,7 @@ export function initApp() {
   }
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-help]')) openHelp();
+    else if (e.target.closest('[data-codex]')) openCodex();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();

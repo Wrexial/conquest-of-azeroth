@@ -1475,3 +1475,45 @@ code {
   font-weight: 700;
   color: #f4d98e;
 }
+
+/* --- boss codex --------------------------------------------------------------- */
+.codex-modal-card { max-width: 1020px; }
+.codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.codex-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1c1611, #13100c);
+  opacity: 0.88;
+}
+.codex-card.owned { opacity: 1; border-color: color-mix(in srgb, var(--tc) 42%, var(--line)); }
+.codex-head { display: flex; align-items: center; gap: 10px; }
+.codex-title { min-width: 0; }
+.codex-name { font-family: var(--serif); font-size: 17px; font-weight: 700; color: #f6ecd8; }
+.codex-status {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+}
+.codex-status.bound { color: #d9f0c8; background: rgba(111, 207, 111, 0.12); border-color: rgba(111, 207, 111, 0.35); }
+.codex-status.locked { color: #e6c7a8; background: rgba(226, 160, 100, 0.1); border-color: rgba(226, 160, 100, 0.28); }
+.codex-stats { font-size: 11px; color: var(--dim); font-variant-numeric: tabular-nums; }
+.codex-skill { font-size: 12px; line-height: 1.45; color: #e6d8bd; }
+.codex-blurb { margin: 0; font-size: 12px; line-height: 1.45; color: var(--dim); font-style: italic; }
+.codex-relic { font-size: 11px; color: #f4d98e; }
+.codex-reward { font-size: 10.5px; color: var(--dim); letter-spacing: 0.03em; border-top: 1px solid var(--line); padding-top: 5px; }

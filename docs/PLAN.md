@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **8 Acts** in v0.11 (room for 8–10 more in later milestones) |
+| 17 kingdoms | **8 Acts** in v0.12 (room for 8–10 more in later milestones) |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -208,7 +208,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.11 — shipped)
+## 5. Scope (v0.12 — shipped)
 
 **In**
 - 8 acts with hand-built maps, distinct enemy compositions, escalating power and four
@@ -254,7 +254,7 @@ reproducible and testable.
 - Recruiting generic enemies mid-battle, overworld travel, story/dialogue (M3).
 - Remaining M2 depth: protect-an-ally/escape objectives, more skill shapes (summons),
   a two-boss finale.
-- Audio, animated sprites and per-region tile art (v0.11 uses original SVG boss portraits + procedural canvas terrain).
+- Audio, animated sprites and per-region tile art (v0.12 uses original SVG boss portraits + procedural canvas terrain).
 
 **Explicit non-goals**
 - Multiplayer, accounts, server-side saves, analytics, monetisation.
@@ -333,6 +333,12 @@ netlify.toml            publish = "." + security/cache headers
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
 
+**Shipped in v0.12**
+- **Boss Codex** modal from the war map: all 15 unit entries with portrait, epithet,
+  element, bound/starter/claim/minion status, computed stats for owned bosses (Link,
+  Ascension, realm upgrades), skill + cooldown, lore blurb, equipped relic and act/region
+  reward line. Tested in the headless smoke run (15 cards, 3 owned on a fresh save).
+
 **Shipped in v0.11**
 - **Renown & realm upgrades** (M3): victories award Renown (`firstClear 4 / replay 2 /
   Heroic +2`), sanitised in the save; three facilities (Forge +1 ATK/lvl, Bastion +4 HP/lvl,
@@ -404,7 +410,7 @@ netlify.toml            publish = "." + security/cache headers
 - ~~**Relics**~~ — shipped in v0.8 (8 relics unlocked per act, equipped per boss).
 - ~~**Ascension**~~ — shipped in v0.9 (automatic at Link 100 with gold medallion + skill upgrade).
 - **Mid-battle recruiting**: optional side objective to recruit a lesser boss.
-- **Story beats**: short dialogue vignettes before/after each act, boss codex.
+- **Story beats**: short dialogue vignettes before/after each act; ~~boss codex~~ shipped in v0.12.
 - **Meta modes**: daily seeded challenge (fixed squad, fixed map, highest survival),
   endless gauntlet, New Game+ with enemy affixes.
 - **Multiple save slots** remain open; ~~save export/import~~ shipped in v0.10.
@@ -431,7 +437,7 @@ netlify.toml            publish = "." + security/cache headers
   first — so it underestimates human performance but reliably flags unwinnable acts
   and stalemates. Act 1 is set to 85% enemy power after the AI player lost 10 of 16 test
   lineups at 100%; at 85% it wins 15 of 16.
-- **v0.11 balance**: the sequential campaign run (Link and recruits accumulating the way
+- **v0.12 balance**: the sequential campaign run (Link and recruits accumulating the way
   they do for a player) wins **8/8 acts** for the AI-controlled player, ending with a
   roster where the most-used bosses are at Link 46–60. The fresh-roster probe (no Link
   levels) wins acts 1–7 and loses the finale, which is intended: Act 8 is tuned to assume
@@ -447,7 +453,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 8/8 winnable.
-- **Known limitations of v0.11**: no sound; enemy champions are limited to two late-act
+- **Known limitations of v0.12**: no sound; enemy champions are limited to two late-act
   units (they still obey Silence); the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic has no extra
   reward beyond challenge; line-of-sight sampling can be blocked by walls that only clip a corner of

@@ -266,6 +266,21 @@ async function main() {
     await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
     await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'help modal close');
 
+    // Boss Codex modal from the map.
+    log('2b. Boss codex');
+    await cdp.eval(`document.querySelector('[data-codex]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.codex-modal-card')`), 3000, 'codex modal');
+    await sleep(250);
+    const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-modal-card h2')?.textContent || '' })`);
+    if (codex.cards !== 15 || codex.owned !== 3 || codex.title !== 'Boss Codex') {
+      throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
+    }
+    await checkPortraits('codex', 15);
+    await shot('02b-codex');
+    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'codex close');
+    log('   codex: 15 entries, 3 bound on a fresh save');
+
     // -----------------------------------------------------------------------
     log('3. Warband picker');
     await cdp.eval(`document.querySelector('.stage-card .btn.primary').click()`);

@@ -50,6 +50,9 @@ learn the cycle and the eight realms fall in order.
   Throne of the Four Winds, Ulduar, Sunwell Plateau, Dragon Soul.
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
+- **Boss Codex** — open it from the war map to browse all 15 units: stats (with Link,
+  Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
+  where each recruitable boss is claimed.
 - **Realm upgrades** — victories earn **Renown** (first clears, replays, +bonus on Heroic);
   spend it on the war map for a **Forge** (+1 ATK/level to every boss), **Bastion**
   (+4 max HP/level) and **Shrine** (+2 Link per win/level), each up to level 3.
@@ -178,7 +181,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.11. The full design document — pillars, systems spec,
+The current build is v0.12. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
