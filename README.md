@@ -27,11 +27,16 @@ learn the cycle and the eight realms fall in order.
 - **Hand-drawn portraits for every unit** — 15 original SVG illustrations (one per boss
   and minion), drawn as element-tinted circular tokens on the war map, in the warband
   picker, on the battle board and in the turn order.
-- **Quality of life** — **↩ Undo** takes back a move before you act, and a **Speed** toggle
-  makes enemy turns and animations 2.5× faster (remembered between sessions).
+- **Quality of life** — **↩ Undo** takes back a move before you act, a **Speed** toggle
+  makes enemy turns and animations 2.5× faster (remembered between sessions), and full
+  **keyboard play** (arrows move a gold cursor, Enter confirms, A/S/C/U/E for actions).
 - **4 champions** with one-use warband skills (Rally, Bulwark, Windstep, Mend), one per boss.
+  Late acts field **enemy champions** too — silence or kill them before their buffs land.
 - **Terrain that matters** — walls block line of sight, lava burns (Fire units heal on it),
-  rubble slows you down.
+  rubble slows you down, and deep **water** blocks movement and knockback while beams
+  and ranged attacks still fly across it.
+- **Four objective types** — rout the enemy, assassinate the boss, **survive** a set number
+  of rounds, or **charge binding runes** by holding them at the end of each round.
 - **8 acts** with hand-built maps, escalating power and a "slay Deathwing" finale — the
   campaign teaches every element: Molten Core, Icecrown Citadel, Black Temple, Ahn'Qiraj,
   Throne of the Four Winds, Ulduar, Sunwell Plateau, Dragon Soul.
@@ -56,8 +61,11 @@ learn the cycle and the eight realms fall in order.
    - **Champion Skill** — one use per battle, affects your whole warband.
    - **↩ Undo** — takes back this turn's move any time before the unit acts.
    - **End Turn** — you can also act first and move after.
-3. **Win** by routing every enemy — or on the final act, by slaying Deathwing. If your
-   warband falls, the act is lost (nothing is lost but time; your squad selection is kept).
+3. **Win** by routing every enemy — or on the final act, by slaying Deathwing. Some acts
+   instead ask you to **survive** a set number of rounds or **charge binding runes**: each
+   rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on
+   it blocks it. If your warband falls, the act is lost (nothing is lost but time; your
+   squad selection is kept).
 4. **Grow** — each win raises the Link of everyone who fought and unlocks the next act.
 
 **Statuses:** Slowed (−2 Move on its next turn), Burning (damage at the end of each of its
@@ -65,11 +73,13 @@ own turns; Fire is immune), Silenced (no Boss or Champion Skills), Vulnerable (+
 taken), Shield (absorbs damage until broken), Rally (+30% ATK, 2 turns), Windstep (+2 Move,
 1 turn). Hover a skill target to preview damage *and* the statuses it will apply.
 
-**Controls:** mouse/touch to select and target; `Esc` or right-click cancels targeting;
-hover (or tap) any unit to inspect it. The sidebar shows the active unit, the unit you're
-inspecting, this round's turn order and the battle log. The **Speed** button (top right of a
-battle) toggles 2.5× faster enemy turns. A full rules refresher lives behind the **How to
-play** button.
+**Controls:** mouse/touch to select and target, or play entirely from the keyboard —
+arrow keys move the gold cursor (hover/inspect and preview follow it), `Enter`/`Space`
+confirms, `A` attack, `S` Boss Skill, `C` champion skill, `U` undo move, `E` end turn.
+`Esc` or right-click cancels targeting; hover (or tap) any unit to inspect it. The sidebar
+shows the active unit, the unit you're inspecting, this round's turn order and the battle
+log. The **Speed** button (top right of a battle) toggles 2.5× faster enemy turns. A full
+rules refresher lives behind the **How to play** button.
 
 ## Screenshots
 
@@ -105,9 +115,9 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 51 headless tests over the data, rules engine, AI and portrait set (`node --test`, no dependencies) |
+| `npm test` | 58 headless tests over the data, rules engine, AI and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
-| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo and the Speed toggle), then seeds a full roster and checks the Ulduar act and Yogg's cone targeting. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
+| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle and the keyboard cursor), then seeds a full roster and checks the Ulduar act, Yogg's cone targeting and the capture-objective picker. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
 The smoke test needs Chrome or Edge installed (override the path with `CHROME_PATH`).
 
@@ -138,7 +148,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    51 tests (data integrity, chart, turns, moves, LOS, skills, statuses, AI, previews, portraits)
+tests/engine.test.mjs    58 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, enemy champions, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -149,7 +159,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The MVP (v0.1) is what you see here. The full design document — pillars, systems spec,
+The current build is v0.4. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

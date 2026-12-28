@@ -238,10 +238,49 @@ export class BattleView {
     ctx.clearRect(0, 0, W * TILE, H * TILE);
 
     this.drawTerrain(state, now);
+    this.drawObjectives(state, now);
     this.drawHighlights(state, ui, now);
     this.drawUnits(state, ui, now);
     this.drawFloaties(now);
     this.drawCursor(ui);
+  }
+
+  // Rune tiles for capture objectives: glowing sigils that light up in the
+  // controlling team's colour (blue = player, red = enemy, dim = neutral).
+  drawObjectives(state, now) {
+    if (!state.runes || state.runes.length === 0) return;
+    const ctx = this.ctx;
+    const pulse = 0.5 + 0.5 * Math.sin(now / 380);
+    for (const rune of state.runes) {
+      const occ = state.units.filter(u => u.alive && u.x === rune.x && u.y === rune.y);
+      const p = occ.some(u => u.team === 'player');
+      const e = occ.some(u => u.team === 'enemy');
+      const holder = p && !e ? 'player' : e && !p ? 'enemy' : p && e ? 'contested' : 'neutral';
+      const col = holder === 'player' ? '120,196,255' : holder === 'enemy' ? '255,110,96' : holder === 'contested' ? '240,200,110' : '180,140,240';
+      const cx = (rune.x + 0.5) * TILE, cy = (rune.y + 0.5) * TILE;
+      ctx.save();
+      ctx.fillStyle = `rgba(${col},${0.12 + 0.08 * pulse})`;
+      roundRect(ctx, rune.x * TILE + 3, rune.y * TILE + 3, TILE - 6, TILE - 6, 5);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${col},${0.65 + 0.3 * pulse})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 19 + pulse * 1.5, 0, TAU);
+      ctx.stroke();
+      // diamond sigil
+      ctx.fillStyle = `rgba(${col},${0.35 + 0.25 * pulse})`;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 12);
+      ctx.lineTo(cx + 12, cy);
+      ctx.lineTo(cx, cy + 12);
+      ctx.lineTo(cx - 12, cy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.55)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -308,6 +347,29 @@ export class BattleView {
           ctx.strokeStyle = `rgba(255,214,120,${0.35 + 0.3 * pulse})`;
           ctx.lineWidth = 1.5;
           ctx.strokeRect(px + 0.75, py + 0.75, TILE - 1.5, TILE - 1.5);
+          continue;
+        }
+
+        if (t === 'water') {
+          const pulse = 0.5 + 0.5 * Math.sin(now / 620 + x * 1.3 + y * 1.9);
+          const g = ctx.createLinearGradient(px, py, px + TILE, py + TILE);
+          g.addColorStop(0, '#16344d');
+          g.addColorStop(0.5, '#1d4a68');
+          g.addColorStop(1, '#102a3f');
+          ctx.fillStyle = g;
+          ctx.fillRect(px, py, TILE, TILE);
+          ctx.strokeStyle = `rgba(150,215,255,${0.22 + 0.18 * pulse})`;
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 3; i++) {
+            const wy = py + 16 + i * 15 + Math.sin(now / 520 + i + x) * 2;
+            ctx.beginPath();
+            ctx.moveTo(px + 8, wy);
+            ctx.bezierCurveTo(px + 20, wy - 5, px + 40, wy + 5, px + TILE - 8, wy);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(0,0,0,.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
           continue;
         }
 
@@ -599,6 +661,15 @@ export class BattleView {
     }
     // pointer cursor when hovering something clickable
     const hl = ui.hl;
+    if (ui.cursor) {
+      const cpx = ui.cursor.x * TILE, cpy = ui.cursor.y * TILE;
+      ctx.strokeStyle = 'rgba(240,205,110,.9)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      roundRect(ctx, cpx + 4, cpy + 4, TILE - 8, TILE - 8, 5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     let cursor = 'default';
     if (hov && hl) {
       const k = `${hov.x},${hov.y}`;

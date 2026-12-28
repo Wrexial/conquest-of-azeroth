@@ -195,7 +195,15 @@ export const CHAMPION_BY_ID = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
 // Campaign. Each stage is a 10x9 field.
 // Terrain: '.' floor | '#' wall (blocks movement & line of sight) |
 //          '~' lava  (costs 2 to enter; 5 damage at end of turn, Fire heals 3) |
-//          '%' rubble (costs 2 to enter)
+//          '%' rubble (costs 2 to enter) |
+//          'w' water (impassable to units and knockback, but ranged attacks,
+//              beams and blasts fly straight over it)
+// Objectives:
+//   rout       — defeat every enemy.
+//   assassinate — defeat the stage boss.
+//   survive    — keep at least one unit alive until `rounds` full rounds have passed.
+//   capture    — control rune tiles at the end of rounds; each rune held by a
+//                player unit (with no enemy on it) adds 1 progress; reach `need`.
 // ---------------------------------------------------------------------------
 export const MAP_W = 10;
 export const MAP_H = 9;
@@ -280,19 +288,20 @@ export const STAGES = [
   },
   {
     id: 'ahnqiraj', index: 4, name: "Ahn'Qiraj", region: 'The Ruins of the Old Empire',
-    intro: "C'Thun's eye opens over the sands. His cultists whisper from the rubble — and they fear only fel.",
-    objective: { type: 'rout' },
+    intro: "C'Thun's eye opens over the sands. His cultists whisper from the rubble — and they fear only fel. Charge the binding runes to seal the Old God away.",
+    objective: { type: 'capture', need: 8 },
     scale: 1.1,
     reward: 'cthun',
     rewardLine: "The Old God's gaze turns to your cause. Eye Beam answers to you now.",
+    runes: [[3, 2], [3, 6], [5, 4]],
     terrain: [
       '.%%....%%.',
       '..........',
-      '..~....~..',
+      '..~.ww.~..',
       '..........',
       '...%..%...',
       '..........',
-      '..~....~..',
+      '..~.ww.~..',
       '..........',
       '.%%....%%.',
     ],
@@ -307,8 +316,8 @@ export const STAGES = [
   },
   {
     id: 'four-winds', index: 5, name: 'Throne of the Four Winds', region: 'Skywall',
-    intro: 'Thunderaan and his Stormcallers ride the gale above the clouds. Frost stills the storm — and iron grounds it.',
-    objective: { type: 'rout' },
+    intro: 'Thunderaan and his Stormcallers ride the gale above the clouds. Frost stills the storm — and iron grounds it. Hold the platform until the gale breaks.',
+    objective: { type: 'survive', rounds: 6 },
     scale: 1.1,
     reward: 'thunderaan',
     rewardLine: 'Thunderaan yields the storm to you. Thunderstorm answers your call.',
@@ -380,7 +389,7 @@ export const STAGES = [
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
     enemies: [
       { boss: 'kiljaeden', x: 8, y: 4, isBoss: true },
-      { boss: 'cultist', x: 6, y: 2 },
+      { boss: 'cultist', x: 6, y: 2, championId: 'oren' },
       { boss: 'cultist', x: 6, y: 6 },
       { boss: 'flamewaker', x: 9, y: 1 },
       { boss: 'flamewaker', x: 9, y: 7 },
@@ -406,7 +415,7 @@ export const STAGES = [
     ],
     playerSpawns: [[0, 8], [1, 8], [2, 8], [0, 7]],
     enemies: [
-      { boss: 'deathwing', x: 8, y: 3, isBoss: true },
+      { boss: 'deathwing', x: 8, y: 3, isBoss: true, championId: 'kaelen' },
       { boss: 'flamewaker', x: 7, y: 2 },
       { boss: 'flamewaker', x: 8, y: 5 },
       { boss: 'stormcaller', x: 9, y: 4 },
@@ -419,7 +428,16 @@ export const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
 
 export function objectiveText(objective, bossName) {
   if (objective.type === 'assassinate') return `Slay ${bossName || 'the boss'} — the rest of his host does not matter.`;
+  if (objective.type === 'survive') return `Hold out for ${objective.rounds} rounds — or defeat every enemy.`;
+  if (objective.type === 'capture') return `Charge the binding runes: control runes at the end of rounds until ${objective.need} charge is reached.`;
   return 'Defeat every enemy on the field.';
+}
+
+export function objectiveShort(objective) {
+  if (objective.type === 'assassinate') return 'Slay the boss';
+  if (objective.type === 'survive') return `Survive ${objective.rounds} rounds`;
+  if (objective.type === 'capture') return `Bind runes (${objective.need})`;
+  return 'Rout the enemy';
 }
 
 // First letter used on unit medallions ("The Lich King" -> "L").

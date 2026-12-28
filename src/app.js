@@ -4,7 +4,7 @@
 
 import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
-  SQUAD_CAP, objectiveText, effectivenessLabel, STATUS_LABELS,
+  SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -64,7 +64,7 @@ function openHelp() {
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
-      <li><b>Win the fight.</b> Rout every enemy — except on the final act, where slaying Deathwing wins immediately. If your whole warband falls, the act is lost.</li>
+      <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK. Defeated bosses join your roster.</li>
     </ol>
     <h3>The element cycle</h3>
@@ -72,6 +72,7 @@ function openHelp() {
     <h3>Terrain</h3>
     <ul class="help-list">
       <li><b>Lava</b> — costs 2 movement to enter. Ends your turn at 5 damage… unless you are Fire, which heals 3 instead. Fire bosses love it here.</li>
+      <li><b>Water</b> — impassable to units and knockback, but ranged attacks, beams, blasts and cones fly straight across it.</li>
       <li><b>Rubble</b> — costs 2 movement to enter.</li>
       <li><b>Walls</b> — block movement and line of sight for ranged attacks, beams and blasts.</li>
     </ul>
@@ -90,9 +91,11 @@ function openHelp() {
       <li><b>Shield</b> — absorbs damage before HP. Lasts until broken.</li>
       <li><b>Rally / Windstep</b> — +30% ATK for two turns / +2 movement for one turn.</li>
     </ul>
+    <p class="muted small">Enemy elites can carry champions too — later acts field foes with Rally, Bulwark or Mend. Silence them (or kill them first) to stop it.</p>
     <h3>Controls</h3>
     <ul class="help-list">
       <li>Click a blue tile to move, click an enemy in range to attack, or use the action bar under the board.</li>
+      <li><b>Keyboard:</b> arrow keys move a gold cursor (and inspect/preview on that tile), <b>Enter</b> confirms, <b>A</b> attack, <b>S</b> Boss Skill, <b>C</b> champion skill, <b>U</b> undo move, <b>E</b> end turn.</li>
       <li><b>Esc</b> or right-click cancels targeting. Hover any unit to inspect it; the sidebar shows turn order and the battle log.</li>
       <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered.</li>
     </ul>
@@ -193,7 +196,7 @@ function stageCard(stage) {
   const status = cleared
     ? '<span class="badge done">Cleared</span>'
     : unlocked ? '<span class="badge open">Open</span>' : '<span class="badge locked">Locked</span>';
-  const obj = stage.objective.type === 'assassinate' ? 'Slay the boss' : 'Rout the enemy';
+  const obj = objectiveShort(stage.objective);
   return `
   <article class="stage-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}" style="--tc:${tc}">
     <div class="stage-top"><span class="stage-num">Act ${stage.index}</span>${status}</div>
@@ -262,13 +265,15 @@ function enemyList(stage) {
     const b = BOSSES[e.boss];
     const hp = Math.round(b.hp * stage.scale);
     const atk = Math.round(b.atk * stage.scale);
+    const champ = e.championId ? CHAMPION_BY_ID[e.championId] : null;
     return `
     <li style="--tc:${TYPES[b.type].color}">
       ${medallion(b.id, 'sm')}
       <div class="el-body">
-        <div class="el-name">${esc(b.name)}${e.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+        <div class="el-name">${esc(b.name)}${e.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}${champ ? ` <span class="champ-tag">${esc(champ.name)} · ${esc(champ.skill.name)}</span>` : ''}</div>
         <div class="muted small">${typeChip(b.type)} HP ${hp} · ATK ${atk} · DEF ${b.def} · SPD ${b.spd} · MV ${b.move} · RNG ${b.range}</div>
         <div class="muted small"><b>${esc(b.skill.name)}</b> — ${esc(b.skill.desc)}</div>
+        ${champ ? `<div class="muted small"><b>Champion: ${esc(champ.skill.name)}</b> — ${esc(champ.skill.desc)}</div>` : ''}
       </div>
     </li>`;
   }).join('');
@@ -465,7 +470,7 @@ function battleHtml(stage) {
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const objective = stage.objective.type === 'assassinate'
     ? `Slay ${esc(BOSSES[bossEntry.boss].name)}`
-    : 'Rout the enemy';
+    : objectiveShort(stage.objective);
   return `
   <section class="screen battle-screen">
     <div class="battle-top">
@@ -473,6 +478,7 @@ function battleHtml(stage) {
       <div class="battle-title">
         <h1>${esc(stage.name)}</h1>
         <span class="obj-tag">${objective}</span>
+        <span id="obj-progress" class="obj-progress"></span>
       </div>
       <div class="round-badge">Round <strong id="round-num">1</strong></div>
       <button id="speed-btn" class="btn ghost small speed-btn" type="button" title="Toggle faster enemy turns">Speed 1×</button>
@@ -766,6 +772,15 @@ function refresh() {
 
   const u = R.activeUnit(st);
   el.roundNum.textContent = String(st.round);
+  if (el.objProgress) {
+    let prog = '';
+    if (st.objective.type === 'survive') {
+      prog = st.result === 'win' ? 'Survived' : `Round ${Math.min(st.round, st.objective.rounds)} / ${st.objective.rounds}`;
+    } else if (st.objective.type === 'capture') {
+      prog = `Runes ${Math.min(st.progress || 0, st.objective.need)} / ${st.objective.need}`;
+    }
+    if (el.objProgress.textContent !== prog) el.objProgress.textContent = prog;
+  }
 
   el.activeCard.innerHTML = u ? unitCardHtml(u) : '';
   el.activeCard.classList.toggle('enemy', !!(u && u.team === 'enemy'));
@@ -837,6 +852,7 @@ function afterTurnStart() {
     later(() => runEnemyTurn(u.uid), 480);
   } else {
     ui.busy = false;
+    ui.cursor = { x: u.x, y: u.y };
     setBanner(`Your turn · ${u.name}`, 'player');
     refresh();
   }
@@ -1042,6 +1058,50 @@ function handleTileClick(tile) {
   }
 }
 
+// --- keyboard controls ---------------------------------------------------------
+function moveCursor(dx, dy) {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui) return;
+  const u = R.activeUnit(st);
+  const cur = ui.cursor || (u ? { x: u.x, y: u.y } : { x: 0, y: 0 });
+  ui.cursor = {
+    x: Math.max(0, Math.min(st.w - 1, cur.x + dx)),
+    y: Math.max(0, Math.min(st.h - 1, cur.y + dy)),
+  };
+  handleHover({ ...ui.cursor });
+}
+
+function handleBattleKey(e) {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui) return;
+  const modal = $('#modal');
+  if (modal && modal.classList.contains('open')) return;
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'A') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const u = R.activeUnit(st);
+  const arrows = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+  if (arrows[e.key]) {
+    if (!u || u.team !== 'player' || ui.busy || st.result) return;
+    e.preventDefault();
+    moveCursor(arrows[e.key][0], arrows[e.key][1]);
+    return;
+  }
+  if (ui.busy || st.result || ui.resultShown || !u || u.team !== 'player') return;
+  if (e.key === 'Enter' || e.key === ' ') {
+    if (tag === 'BUTTON') return; // let focused buttons activate natively
+    e.preventDefault();
+    handleTileClick(ui.cursor || { x: u.x, y: u.y });
+    return;
+  }
+  const k = e.key.toLowerCase();
+  if (k === 'a') { e.preventDefault(); toggleAttackMode(); }
+  else if (k === 's') { e.preventDefault(); toggleSkillMode(); }
+  else if (k === 'c') { e.preventDefault(); useChampionNow(); }
+  else if (k === 'u' || k === 'z') { e.preventDefault(); undoMoveNow(); }
+  else if (k === 'e') { e.preventDefault(); endTurnNow(); }
+}
+
 // --- battle button handlers ---------------------------------------------------------
 function toggleAttackMode() {
   const st = app.battle, ui = app.ui;
@@ -1120,12 +1180,14 @@ function showBattle() {
     fast: !!app.save.fast,
     timers: [],
     resultShown: false,
+    cursor: null,
   };
   app.ui = ui;
   $('#screen').innerHTML = battleHtml(st.stage);
 
   const el = {
     roundNum: $('#round-num'),
+    objProgress: $('#obj-progress'),
     banner: $('#banner'),
     result: $('#result'),
     preview: $('#preview'),
@@ -1158,6 +1220,7 @@ function showBattle() {
   el.btnUndo.addEventListener('click', undoMoveNow);
   el.btnEnd.addEventListener('click', endTurnNow);
   el.speedBtn.addEventListener('click', toggleSpeed);
+  window.addEventListener('keydown', handleBattleKey);
 
   window.scrollTo(0, 0);
   if (!app.save.helpSeen) {
@@ -1168,6 +1231,7 @@ function showBattle() {
   afterTurnStart();
 
   return () => {
+    window.removeEventListener('keydown', handleBattleKey);
     for (const id of ui.timers) window.clearTimeout(id);
     ui.timers = [];
     if (el.banner) window.clearTimeout(el.banner._hideTimer);

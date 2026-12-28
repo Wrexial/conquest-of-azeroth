@@ -43,9 +43,9 @@ test('data: every stage map is well formed and spawns are valid', () => {
     assert.equal(s.terrain.length, MAP_H, `${s.id}: row count`);
     s.terrain.forEach((row, y) => {
       assert.equal(row.length, MAP_W, `${s.id}: row ${y} width`);
-      for (const ch of row) assert.ok('. # ~ %'.includes(ch), `${s.id}: bad char ${ch}`);
+      for (const ch of row) assert.ok('. # ~ % w'.includes(ch), `${s.id}: bad char ${ch}`);
     });
-    const walkable = (x, y) => s.terrain[y][x] !== '#';
+    const walkable = (x, y) => s.terrain[y][x] !== '#' && s.terrain[y][x] !== 'w';
 
     const spawnKeys = new Set();
     assert.equal(s.playerSpawns.length, 4, `${s.id}: needs 4 player spawns`);
@@ -71,7 +71,24 @@ test('data: every stage map is well formed and spawns are valid', () => {
 
     assert.ok(BOSSES[s.reward], `${s.id}: reward exists`);
     assert.ok(!STARTER_BOSSES.includes(s.reward), `${s.id}: reward should not be a starter`);
-    assert.ok(s.objective.type === 'rout' || s.objective.type === 'assassinate');
+    assert.ok(['rout', 'assassinate', 'survive', 'capture'].includes(s.objective.type), `${s.id}: objective type`);
+    if (s.objective.type === 'survive') assert.ok(s.objective.rounds >= 1, `${s.id}: survive needs rounds`);
+    if (s.objective.type === 'capture') {
+      assert.ok(s.objective.need >= 1, `${s.id}: capture needs a target`);
+      assert.ok(Array.isArray(s.runes) && s.runes.length >= 2, `${s.id}: capture needs runes`);
+      const seenRunes = new Set();
+      for (const [rx, ry] of s.runes) {
+        assert.ok(rx >= 0 && rx < MAP_W && ry >= 0 && ry < MAP_H, `${s.id}: rune in bounds`);
+        assert.ok(walkable(rx, ry), `${s.id}: rune (${rx},${ry}) is blocked`);
+        const rk = `${rx},${ry}`;
+        assert.ok(!seenRunes.has(rk), `${s.id}: duplicate rune ${rk}`);
+        assert.ok(!spawnKeys.has(rk), `${s.id}: rune overlaps a spawn ${rk}`);
+        seenRunes.add(rk);
+      }
+    }
+    for (const e of s.enemies) {
+      if (e.championId) assert.ok(CHAMPION_BY_ID[e.championId], `${s.id}: enemy champion ${e.championId}`);
+    }
     assert.ok(s.scale > 0 && s.scale <= 2);
   }
   // Rewards cover every non-starter, non-minion boss.
@@ -904,6 +921,8 @@ test('objective text mentions the boss for assassinate stages', () => {
   const stage = STAGE_BY_ID['dragon-soul'];
   assert.match(objectiveText(stage.objective, 'Deathwing'), /Deathwing/);
   assert.match(objectiveText({ type: 'rout' }, null), /every enemy/i);
+  assert.match(objectiveText({ type: 'survive', rounds: 6 }, null), /6 rounds/i);
+  assert.match(objectiveText({ type: 'capture', need: 8 }, null), /runes/i);
 });
 
 // ---------------------------------------------------------------------------
@@ -1269,6 +1288,11 @@ test('new campaign coverage: 8 acts, every element appears as an enemy, and each
     if (minions.includes(id)) continue;
     assert.ok(owned.includes(id), `${id} is never obtainable`);
   }
+  // The campaign now mixes rout, assassinate, survive and capture objectives.
+  const objectiveTypes = new Set(STAGES.map(s => s.objective.type));
+  for (const t of ['rout', 'assassinate', 'survive', 'capture']) {
+    assert.ok(objectiveTypes.has(t), `campaign has no ${t} objective`);
+  }
 });
 
 test('invariant: every offered skill target hits at least one enemy on every act map', () => {
@@ -1320,4 +1344,184 @@ test('cone tile geometry on an open board: 1 tile ahead, then 3 wide; no duplica
   const eastWalled = R.coneTilesFrom(walled, 2, 5, 1, 0, 3).map(t => `${t.x},${t.y}`);
   assert.ok(!eastWalled.includes('4,4') && !eastWalled.includes('5,4'), 'wall stops that sub-ray');
   assert.ok(eastWalled.includes('4,6') && eastWalled.includes('4,5'), 'other sub-rays are unaffected');
+});
+
+// ---------------------------------------------------------------------------
+// v0.4 mechanics: objectives (survive / capture), water, enemy champions
+// ---------------------------------------------------------------------------
+function endRound(state) {
+  const round = state.round;
+  let guard = 0;
+  while (state.round === round && !state.result && guard++ < 200) R.endTurn(state);
+  assert.ok(guard < 200, 'round should end within the turn budget');
+}
+
+test('water: impassable to movement and knockback, but line of sight and ranged attacks cross it', () => {
+  const s = fresh('ahnqiraj', [{ bossId: 'cthun', championId: null }]);
+  noStatuses(s);
+  assert.equal(R.terrainAt(s, 4, 2), 'water');
+  assert.equal(R.blocksMovement(s, 4, 2), true);
+  assert.equal(R.blocksMovement(s, 3, 2), false);
+
+  // C'Thun at (3,2) shoots a Cultist at (6,2) straight across two water tiles.
+  const cthun = place(s, 'p0', 3, 2);
+  const cultist = place(s, 'e1', 6, 2);
+  assert.equal(R.hasLos(s, 3, 2, 6, 2), true, 'water does not block line of sight');
+  assert.ok(R.attackTargetsFrom(s, cthun, 3, 2).some(e => e.uid === cultist.uid), 'ranged attack crosses water');
+  // A melee unit still cannot step into water.
+  R.getUnit(s, 'e0').alive = false; R.getUnit(s, 'e1').alive = false;
+  R.getUnit(s, 'e2').alive = false; R.getUnit(s, 'e3').alive = false; R.getUnit(s, 'e4').alive = false;
+  const walker = R.getUnit(s, 'p0');
+  walker.x = 3; walker.y = 2; walker.moved = false;
+  const reach = R.reachableTiles(s, 'p0');
+  assert.ok(!reach.has('4,2'), 'water cannot be entered');
+  assert.ok(reach.has('3,1') || reach.has('2,2'), 'normal floor around it is reachable');
+
+  // Knockback stops at water: Thunderaan at (4,4) blasts a C'Thun at (4,3)
+  // northward into the water tile (4,2) — it stays put.
+  const s2 = fresh('ahnqiraj', [{ bossId: 'thunderaan', championId: null }]);
+  noStatuses(s2);
+  place(s2, 'p0', 4, 4);
+  const target = place(s2, 'e0', 4, 3);
+  place(s2, 'e1', 9, 8); place(s2, 'e2', 8, 8); place(s2, 'e3', 7, 8); place(s2, 'e4', 6, 8);
+  target.maxHp = 99; target.hp = 99;
+  R._debugSetActive(s2, 'p0');
+  R.useBossSkill(s2, 'p0', { x: 4, y: 4 });
+  assert.deepEqual([target.x, target.y], [4, 3], 'water blocks knockback');
+  assert.ok(target.hp < 99, 'the blast still dealt damage');
+});
+
+test('capture: controlling runes at round end charges them, contested runes do not, reaching the target wins', () => {
+  const s = fresh('ahnqiraj', [
+    { bossId: 'patchwerk', championId: null },
+    { bossId: 'ragnaros', championId: null },
+    { bossId: 'illidan', championId: null },
+  ]);
+  noStatuses(s);
+  assert.equal(s.objective.type, 'capture');
+  assert.equal(s.objective.need, 8);
+  assert.equal(s.progress, 0);
+  assert.equal(s.runes.length, 3);
+  assert.equal(R.runeHolder(s, s.runes[0]), 'neutral');
+
+  // Put the three player units on the three runes; enemies stay off them.
+  place(s, 'p0', 3, 2);
+  place(s, 'p1', 3, 6);
+  place(s, 'p2', 5, 4);
+  assert.equal(R.runeHolder(s, s.runes[0]), 'player');
+  assert.equal(R.controlledRunes(s, 'player').length, 3);
+
+  endRound(s);
+  assert.equal(s.round, 2);
+  assert.equal(s.progress, 3, 'three held runes add 3 progress');
+  assert.ok(s.log.some(l => l.text.includes('Runes bound')));
+
+  // An enemy standing on a rune denies it: contested or enemy-held gives no charge.
+  const e0 = R.getUnit(s, 'e0');
+  place(s, 'e0', 3, 2); // same tile as p0 -> contested
+  assert.equal(R.runeHolder(s, s.runes[0]), 'contested');
+  assert.equal(R.controlledRunes(s, 'player').length, 2);
+  // Move p0 off and leave the enemy alone on the rune.
+  place(s, 'p0', 0, 0);
+  assert.equal(R.runeHolder(s, s.runes[0]), 'enemy');
+
+  // Kill the enemy, put p0 back, and finish the charge.
+  e0.alive = false;
+  place(s, 'p0', 3, 2);
+  s.progress = 5;
+  endRound(s);
+  assert.equal(s.progress, 8);
+  assert.equal(s.result, 'win');
+  assert.equal(s.activeUid, null);
+});
+
+test('capture: a rune with no enemy side still scores for the enemy when enemy units hold it', () => {
+  const s = fresh('ahnqiraj', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  const e1 = R.getUnit(s, 'e1');
+  place(s, 'e1', 3, 2);
+  assert.equal(R.runeHolder(s, s.runes[0]), 'enemy');
+  assert.equal(R.controlledRunes(s, 'player').length, 0);
+  endRound(s);
+  assert.equal(s.progress, 0, 'the player gains nothing from an enemy-held rune');
+});
+
+test('survive: holding out for the required number of rounds wins, dying early loses', () => {
+  const s = fresh('four-winds', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  assert.equal(s.objective.type, 'survive');
+  assert.equal(s.objective.rounds, 6);
+  assert.equal(R.checkResult(s), null, 'not won at the start');
+
+  for (let i = 0; i < 5; i++) {
+    endRound(s);
+    assert.equal(s.result, null, `still fighting after round ${i + 1}`);
+  }
+  assert.equal(s.round, 6);
+  endRound(s); // completing round 6
+  assert.equal(s.round, 7);
+  assert.equal(s.result, 'win', 'survived all 6 rounds');
+  assert.equal(s.activeUid, null);
+
+  // All warband dead before the timer ends is a loss.
+  const s2 = fresh('four-winds', [{ bossId: 'patchwerk', championId: null }]);
+  for (const p of s2.units.filter(u => u.team === 'player')) { p.alive = false; p.hp = 0; }
+  assert.equal(R.checkResult(s2), 'lose');
+
+  // Routing everyone early still wins a survive act.
+  const s3 = fresh('four-winds', [{ bossId: 'patchwerk', championId: null }]);
+  for (const e of s3.units.filter(u => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+  assert.equal(R.checkResult(s3), 'win');
+});
+
+test('AI: on a capture act it advances toward the nearest rune when no attack is available', () => {
+  const s = fresh('ahnqiraj', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  const p = place(s, 'p0', 0, 8);
+  R._debugSetActive(s, 'p0');
+  const steps = planAiTurn(s, 'p0');
+  const move = steps.find(st => st.type === 'move');
+  assert.ok(move, 'AI should move toward a rune');
+  const dist = (x, y) => Math.min(...s.runes.map(r => Math.abs(r.x - x) + Math.abs(r.y - y)));
+  assert.ok(dist(move.x, move.y) < dist(p.x, p.y), 'move closes the distance to a rune');
+});
+
+test('enemy champions: late acts field enemy champions that really use their skills, and Silence stops them', () => {
+  const s = fresh('dragon-soul', SQUAD3);
+  const deathwing = s.units.find(u => u.bossId === 'deathwing');
+  assert.equal(deathwing.team, 'enemy');
+  assert.equal(deathwing.championId, 'kaelen');
+
+  const s2 = fresh('sunwell', [{ bossId: 'patchwerk', championId: null }]);
+  const healer = s2.units.find(u => u.championId === 'oren');
+  assert.ok(healer, 'Sunwell fields an Oren-led cultist');
+  const ally = s2.units.find(u => u.team === 'enemy' && u.uid !== healer.uid);
+  ally.hp = ally.maxHp - 15;
+  R._debugSetActive(s2, healer.uid);
+  const before = ally.hp;
+  const ev = R.useChampionSkill(s2, healer.uid);
+  assert.ok(ev.length > 0);
+  assert.equal(ally.hp, Math.min(ally.maxHp, before + 10), 'Mend heals enemy allies');
+  assert.equal(healer.championUsed, true);
+
+  const s3 = fresh('sunwell', [{ bossId: 'patchwerk', championId: null }]);
+  const healer3 = s3.units.find(u => u.championId === 'oren');
+  healer3.statuses = [{ kind: 'silence', turns: 1 }];
+  R._debugSetActive(s3, healer3.uid);
+  assert.deepEqual(R.useChampionSkill(s3, healer3.uid), [], 'Silenced enemies cannot use champion skills');
+});
+
+test('AI: an enemy champion uses its once-per-battle skill when the warband closes in', () => {
+  const s = fresh('dragon-soul', SQUAD3);
+  noStatuses(s);
+  place(s, 'p0', 7, 3);
+  place(s, 'p1', 7, 4);
+  place(s, 'p2', 8, 4);
+  R._debugSetActive(s, 'e0'); // Deathwing with Kaelen
+  const dw = R.getUnit(s, 'e0');
+  const steps = planAiTurn(s, 'e0');
+  assert.equal(steps[0].type, 'champion', 'AI opens with Rally');
+  for (const st of steps) R.executeStep(s, st, 'e0');
+  assert.equal(dw.championUsed, true);
+  assert.ok(R.hasStatus(R.getUnit(s, 'e1'), 'atkUp'), 'all enemy allies gain Rally');
 });

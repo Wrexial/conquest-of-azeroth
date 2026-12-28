@@ -4,7 +4,7 @@
 
 import { BOSSES } from './data.js';
 import {
-  DIRS, key, inBounds, terrainAt, reachableTiles, attackTargetsFrom,
+  DIRS, key, inBounds, terrainAt, blocksMovement, reachableTiles, attackTargetsFrom,
   skillTargetsFrom, skillHitsFrom, calcDamage, shieldOf, moveRange,
   enemiesOf, getUnit, objectiveBoss, executeStep, dist, alliesOf, hasStatus,
 } from './rules.js';
@@ -50,7 +50,7 @@ export function distanceField(state, goals) {
   const field = new Map();
   const queue = [];
   for (const g of goals) {
-    if (!inBounds(state, g.x, g.y) || terrainAt(state, g.x, g.y) === 'wall') continue;
+    if (!inBounds(state, g.x, g.y) || blocksMovement(state, g.x, g.y)) continue;
     const k = key(g.x, g.y);
     if (field.has(k)) continue;
     field.set(k, 0);
@@ -62,7 +62,7 @@ export function distanceField(state, goals) {
     for (const [dx, dy] of DIRS) {
       const nx = cur.x + dx, ny = cur.y + dy;
       if (!inBounds(state, nx, ny)) continue;
-      if (terrainAt(state, nx, ny) === 'wall') continue;
+      if (blocksMovement(state, nx, ny)) continue;
       const k = key(nx, ny);
       if (field.has(k)) continue;
       field.set(k, d + 1);
@@ -80,11 +80,25 @@ export function planAiTurn(state, uid) {
   const enemies = enemiesOf(state, u);
   if (enemies.length === 0) return [{ type: 'end' }];
 
+  // A champion skill costs the unit's action, so it replaces the attack phase.
+  if (!u.acted && suggestChampionUse(state, u)) return [{ type: 'champion' }, { type: 'end' }];
+
   const skill = BOSSES[u.bossId].skill;
   const skillReady = u.skillCd === 0 && !u.acted && !hasStatus(u, 'silence');
-  const objectiveMode = state.objective.type === 'assassinate';
+  const objective = state.objective || { type: 'rout' };
+  const objectiveMode = objective.type === 'assassinate';
   const boss = objectiveMode ? objectiveBoss(state) : null;
-  const goals = objectiveMode && boss ? [{ x: boss.x, y: boss.y }] : enemies.map(e => ({ x: e.x, y: e.y }));
+  let goals;
+  if (objective.type === 'capture' && (state.runes || []).length) {
+    // Spread across runes: prefer runes no living teammate is already standing on.
+    const free = state.runes.filter(r => !state.units.some(a =>
+      a.alive && a.team === u.team && a.uid !== u.uid && a.x === r.x && a.y === r.y));
+    goals = (free.length ? free : state.runes).map(r => ({ x: r.x, y: r.y }));
+  } else if (objectiveMode && boss) {
+    goals = [{ x: boss.x, y: boss.y }];
+  } else {
+    goals = enemies.map(e => ({ x: e.x, y: e.y }));
+  }
   const field = distanceField(state, goals);
 
   // Possible destinations: stay put, or any reachable tile.
@@ -176,7 +190,7 @@ export function simulateBattle(state) {
     if (!uid) break;
     const u = getUnit(state, uid);
     if (!u || !u.alive) break;
-    const champ = u.championId && u.team === 'player' ? suggestChampionUse(state, u) : null;
+    const champ = u.championId ? suggestChampionUse(state, u) : null;
     if (champ) { executeStep(state, { type: 'champion' }, uid); }
     runAiTurn(state, uid);
     guard += 1;

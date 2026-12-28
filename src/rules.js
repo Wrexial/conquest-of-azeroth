@@ -9,7 +9,7 @@ import {
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MAX_ROUNDS = 80;
 
-const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough' };
+const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough', 'w': 'water' };
 const TERRAIN_COST = { floor: 1, rough: 2, lava: 2 };
 
 export const key = (x, y) => `${x},${y}`;
@@ -26,6 +26,11 @@ export const enemiesOf = (state, unit) => state.units.filter(u => u.alive && u.t
 export const alliesOf = (state, unit) => state.units.filter(u => u.alive && u.team === unit.team);
 export const inBounds = (state, x, y) => x >= 0 && y >= 0 && x < state.w && y < state.h;
 export const terrainAt = (state, x, y) => (inBounds(state, x, y) ? state.terrain[y][x] : 'wall');
+// Water is impassable like a wall, but (unlike a wall) it does not block line of sight.
+export const blocksMovement = (state, x, y) => {
+  const t = terrainAt(state, x, y);
+  return t === 'wall' || t === 'water';
+};
 export const unitAt = (state, x, y) => state.units.find(u => u.alive && u.x === x && u.y === y) || null;
 export const objectiveBoss = (state) => state.units.find(u => u.team === 'enemy' && u.isBoss) || null;
 
@@ -125,7 +130,7 @@ export function createBattle({ stageId, squad, linkMap = {} }) {
   stage.enemies.forEach((e, i) => {
     units.push(makeUnit({
       uid: `e${i}`, bossId: e.boss, team: 'enemy', x: e.x, y: e.y,
-      scale: stage.scale, isBoss: !!e.isBoss,
+      scale: stage.scale, isBoss: !!e.isBoss, championId: e.championId || null,
     }));
   });
 
@@ -133,6 +138,8 @@ export function createBattle({ stageId, squad, linkMap = {} }) {
     stageId, stage, w: MAP_W, h: MAP_H, terrain, units,
     round: 1, order: [], turnIdx: 0, activeUid: null,
     objective: stage.objective, result: null, log: [],
+    runes: (stage.runes || []).map(([x, y]) => ({ x, y })),
+    progress: 0,
   };
   startRound(state);
   return state;
@@ -175,11 +182,43 @@ function advanceTurn(state) {
   }
   if (state.turnIdx >= state.order.length) {
     state.round += 1;
+    resolveRoundEnd(state);
+    if (state.result) { state.activeUid = null; return; }
     if (state.round > MAX_ROUNDS) { state.result = 'draw'; state.activeUid = null; return; }
     startRound(state);
   } else {
     beginTurn(state);
   }
+}
+
+// Which side (if any) controls a rune tile right now. An enemy on the tile
+// contests it, so both sides together count as contested (for the player).
+export function runeHolder(state, rune) {
+  const occ = state.units.filter(u => u.alive && u.x === rune.x && u.y === rune.y);
+  const p = occ.some(u => u.team === 'player');
+  const e = occ.some(u => u.team === 'enemy');
+  if (p && !e) return 'player';
+  if (e && !p) return 'enemy';
+  if (p && e) return 'contested';
+  return 'neutral';
+}
+
+export function controlledRunes(state, team = 'player') {
+  return (state.runes || []).filter(r => runeHolder(state, r) === team);
+}
+
+// Scoring that happens as a round closes, before the next round begins.
+function resolveRoundEnd(state) {
+  if (state.result) return;
+  const obj = state.objective;
+  if (obj.type === 'capture') {
+    const held = controlledRunes(state, 'player').length;
+    if (held > 0) {
+      state.progress = (state.progress || 0) + held;
+      log(state, `Runes bound: ${Math.min(state.progress, obj.need)}/${obj.need} (+${held}).`);
+    }
+  }
+  checkResult(state);
 }
 
 export function checkResult(state) {
@@ -191,6 +230,10 @@ export function checkResult(state) {
   else if (state.objective.type === 'assassinate') {
     const boss = objectiveBoss(state);
     if (!boss || !boss.alive) state.result = 'win';
+  } else if (state.objective.type === 'survive') {
+    if (state.round > state.objective.rounds) state.result = 'win';
+  } else if (state.objective.type === 'capture') {
+    if ((state.progress || 0) >= state.objective.need) state.result = 'win';
   }
   return state.result;
 }
@@ -215,8 +258,8 @@ export function reachableTiles(state, uid) {
     for (const [dx, dy] of DIRS) {
       const nx = cur.x + dx, ny = cur.y + dy;
       if (!inBounds(state, nx, ny)) continue;
+      if (blocksMovement(state, nx, ny)) continue;
       const t = terrainAt(state, nx, ny);
-      if (t === 'wall') continue;
       const occ = unitAt(state, nx, ny);
       if (occ && occ.team !== u.team) continue; // enemies block movement
       const nc = cur.cost + TERRAIN_COST[t];
@@ -503,7 +546,7 @@ function pushUnit(state, target, origin, steps, events) {
   for (let i = 0; i < steps; i++) {
     const nx = target.x + sx, ny = target.y + sy;
     if (!inBounds(state, nx, ny)) break;
-    if (terrainAt(state, nx, ny) === 'wall') break;
+    if (blocksMovement(state, nx, ny)) break;
     if (unitAt(state, nx, ny)) break;
     target.x = nx; target.y = ny; moved += 1;
   }

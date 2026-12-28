@@ -184,6 +184,11 @@ async function main() {
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
       await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
     };
+    const pressKey = async (key, code) => {
+      const vk = { ArrowRight: 39, ArrowLeft: 37, ArrowUp: 38, ArrowDown: 40, Enter: 13 }[key] || 0;
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code: code || key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code: code || key, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk });
+    };
 
     // Every medallion on the page must show a loaded portrait (no broken/blank tokens).
     const checkPortraits = async (label, minCount) => {
@@ -226,6 +231,10 @@ async function main() {
       throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
     }
     await checkPortraits('map', 11); // 8 stage cards + 3 roster cards
+    const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
+    if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t))) {
+      throw new Error(`map should show the new objectives: ${JSON.stringify(objLabels)}`);
+    }
     await shot('01-map');
 
     // Help modal from the map
@@ -289,6 +298,18 @@ async function main() {
           throw new Error(`speed toggle failed: ${JSON.stringify({ speedBefore, speed })}`);
         }
         log('   speed toggle: 1× -> 2.5× (persisted)');
+      }
+
+      if (battleNo === 1) {
+        // Keyboard cursor: the gold cursor starts on the active unit and moves with the arrow keys.
+        const curBefore = await cdp.eval(`(() => { const c = window.__conquest.app.ui.cursor; return c ? { x: c.x, y: c.y } : null; })()`);
+        await pressKey('ArrowRight');
+        await sleep(100);
+        const curAfter = await cdp.eval(`(() => { const c = window.__conquest.app.ui.cursor; return c ? { x: c.x, y: c.y } : null; })()`);
+        if (!curBefore || !curAfter || curAfter.x !== Math.min(9, curBefore.x + 1) || curAfter.y !== curBefore.y) {
+          throw new Error(`keyboard cursor did not move: ${JSON.stringify({ curBefore, curAfter })}`);
+        }
+        log('   keyboard cursor: ArrowRight moved the cursor');
       }
 
       let previewShot = false;
@@ -469,6 +490,14 @@ async function main() {
       const late = await cdp.eval(`({ title: document.querySelector('.stage-head h1').textContent, cards: document.querySelectorAll('.roster-card.pick').length, enemies: document.querySelectorAll('.enemy-list li').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, exploit: document.querySelector('.weak-line')?.innerText || '' })`);
       log('  ', JSON.stringify({ ...late, exploit: late.exploit.slice(0, 70) }));
       if (late.title !== 'Ulduar' || late.cards !== 11 || late.enemies !== 5) throw new Error(`Ulduar picker wrong: ${JSON.stringify(late)}`);
+      // Act 4's picker should explain the capture objective.
+      await cdp.eval(`location.hash = '#/squad/ahnqiraj'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === "Ahn'Qiraj"`), 5000, 'Ahn\'Qiraj picker');
+      const capObj = await cdp.eval(`document.querySelector('.objective-line')?.innerText || ''`);
+      if (!/runes/i.test(capObj)) throw new Error(`capture objective not explained on picker: ${capObj}`);
+      await cdp.eval(`location.hash = '#/squad/ulduar'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Ulduar'`), 5000, 'Ulduar picker again');
+      await sleep(200);
       // Trade the auto-picked starters for a late-game warband.
       await cdp.eval(`(() => {
         // The picker re-renders on every click, so re-query each time.
