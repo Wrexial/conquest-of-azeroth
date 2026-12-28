@@ -1990,3 +1990,12 @@ a.pf-pill:hover { border-color: var(--gold); color: var(--gold-2); }
 .champ-mark { text-align: center; color: var(--tc); font-size: 14px; }
 .champ-rank-list .xpbar { width: 100%; max-width: 220px; }
 .champion-up { color: #d9c9ff; }
+
+/* --- rooted status ----------------------------------------------------------------- */
+.stag.root { color: #b9f0a2; border-color: rgba(155, 224, 122, 0.42); background: rgba(155, 224, 122, 0.12); }
+
+/* --- boss rush ------------------------------------------------------------------- */
+.bossrush-banner {
+  border-color: rgba(170, 140, 255, 0.45);
+  background: linear-gradient(135deg, rgba(150, 110, 255, 0.14), rgba(20, 16, 12, 0.72));
+}

@@ -227,10 +227,10 @@ async function main() {
     await sleep(600);
     const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, roster: document.querySelectorAll('.roster-strip .roster-card').length })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.cards !== 8 || booted.locked !== 7 || booted.roster !== 3) {
+    if (!booted.booted || booted.cards !== 10 || booted.locked !== 9 || booted.roster !== 3) {
       throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
     }
-    await checkPortraits('map', 11); // 8 stage cards + 3 roster cards
+    await checkPortraits('map', 13); // 10 stage cards + 3 roster cards
     const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
     if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t))) {
       throw new Error(`map should show the new objectives: ${JSON.stringify(objLabels)}`);
@@ -262,6 +262,11 @@ async function main() {
       throw new Error(`gauntlet banner wrong on fresh map: ${JSON.stringify(gauntletInfo)}`);
     }
     log('   endless gauntlet: banner shown, locked until Black Temple');
+    const brInfo = await cdp.eval(`({ banner: !!document.querySelector('.bossrush-banner'), text: document.querySelector('.bossrush-banner')?.innerText || '' })`);
+    if (!brInfo.banner || !/boss rush/i.test(brInfo.text) || !/Dragon Soul/i.test(brInfo.text)) {
+      throw new Error(`boss rush banner wrong on fresh map: ${JSON.stringify(brInfo)}`);
+    }
+    log('   boss rush: banner shown, locked until Dragon Soul');
     await shot('01-map');
 
     // Help modal from the map
@@ -288,14 +293,14 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.codex-modal-card')`), 3000, 'codex modal');
     await sleep(250);
     const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-modal-card h2')?.textContent || '' })`);
-    if (codex.cards !== 31 || codex.owned !== 3 || codex.title !== 'Boss Codex') {
+    if (codex.cards !== 37 || codex.owned !== 3 || codex.title !== 'Boss Codex') {
       throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
     }
-    await checkPortraits('codex', 31);
+    await checkPortraits('codex', 37);
     await shot('02b-codex');
     await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
     await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'codex close');
-    log('   codex: 15 entries, 3 bound on a fresh save');
+    log('   codex: 37 entries, 3 bound on a fresh save');
 
     // Chronicle modal from the map.
     log('2c. Chronicle');
@@ -303,14 +308,14 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.chronicle-modal-card')`), 3000, 'chronicle modal');
     await sleep(250);
     const chron = await cdp.eval(`({ cards: document.querySelectorAll('.chapter-card').length, locked: document.querySelectorAll('.chapter-card.locked').length, lines: document.querySelectorAll('.chapter-card .story-line').length, title: document.querySelector('.chronicle-modal-card h2')?.textContent || '' })`);
-    if (chron.cards !== 8 || chron.locked !== 7 || chron.lines < 3 || !/Chronicle/.test(chron.title)) {
+    if (chron.cards !== 10 || chron.locked !== 9 || chron.lines < 3 || !/Chronicle/.test(chron.title)) {
       throw new Error(`chronicle looks wrong: ${JSON.stringify(chron)}`);
     }
     await checkPortraits('chronicle', 12);
     await shot('02c-chronicle');
     await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
     await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'chronicle close');
-    log('   chronicle: 8 chapters, chapter 1 open with story lines');
+    log('   chronicle: 10 chapters, chapter 1 open with story lines');
 
     // -----------------------------------------------------------------------
     log('3. Warband picker');
@@ -585,7 +590,7 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length, champions: document.querySelectorAll('.champ-rank-row').length, champRanks: [...document.querySelectorAll('.champ-rank-row .lvl-tag')].map(e => e.innerText) })`);
-      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1 || marketUi.champions !== 4) {
+      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1 || marketUi.champions !== 5) {
         throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
       }
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
@@ -797,7 +802,7 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 4000, 'map after reset');
     await sleep(250);
     const resetUi = await cdp.eval(`({ roster: document.querySelectorAll('.roster-strip .roster-card').length, cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length })`);
-    if (resetUi.roster !== 3 || resetUi.cards !== 8 || resetUi.locked !== 7) throw new Error(`map after reset looks wrong: ${JSON.stringify(resetUi)}`);
+    if (resetUi.roster !== 3 || resetUi.cards !== 10 || resetUi.locked !== 9) throw new Error(`map after reset looks wrong: ${JSON.stringify(resetUi)}`);
     log('   __conquestReset(): wiped active slot and returned to a fresh war map');
 
     log('\nErrors captured:', errors.length ? '\n  ' + errors.join('\n  ') : 'none');

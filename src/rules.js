@@ -10,6 +10,7 @@ import {
   CHAMPION_MAX_RANK, CHAMPION_RANK_BONUS,
 } from './data.js';
 import { GAUNTLET_STAGE, GAUNTLET_ID, gauntletWave } from './gauntlet.js';
+import { BOSSRUSH_STAGE, BOSSRUSH_ID, BOSSRUSH_TOTAL, bossrushEncounter } from './bossrush.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MAX_ROUNDS = 80;
@@ -71,6 +72,7 @@ export function effAtk(u) {
   return boost ? u.atk * (1 + boost.pct / 100) : u.atk;
 }
 export function moveRange(u) {
+  if (hasStatus(u, 'root')) return 0;
   let m = u.move;
   if (hasStatus(u, 'slow')) m -= 2;
   const haste = statusOf(u, 'haste');
@@ -78,7 +80,7 @@ export function moveRange(u) {
   return Math.max(1, m);
 }
 
-const REFRESHING = new Set(['slow', 'haste', 'silence', 'vulnerable', 'burn']);
+const REFRESHING = new Set(['slow', 'haste', 'silence', 'vulnerable', 'burn', 'root']);
 
 function addStatus(u, status) {
   if (REFRESHING.has(status.kind)) {
@@ -203,14 +205,17 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
 }
 
 export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0, championRanks = null }) {
-  const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || PREFIGHT_BY_ID[stageId] || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null);
+  const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || PREFIGHT_BY_ID[stageId]
+    || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null)
+    || (stageId === BOSSRUSH_ID ? BOSSRUSH_STAGE : null);
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
   const diff = difficultyDef(difficulty);
   const ng = Math.max(0, Math.min(NEW_GAME_PLUS.maxLevel, Math.floor(Number(ngPlus) || 0)));
   const baseScale = stage.scale * diff.mult * (1 + ng * NEW_GAME_PLUS.scalePerLevel);
   const firstWave = stage.objective.type === 'gauntlet' ? gauntletWave(1) : null;
-  const scale = baseScale * (firstWave ? firstWave.scale : 1);
+  const firstBossrush = stage.objective.type === 'bossrush' ? bossrushEncounter(0) : null;
+  const scale = baseScale * (firstWave ? firstWave.scale : firstBossrush ? firstBossrush.scale : 1);
   const obstacles = {};
   for (let y = 0; y < MAP_H; y++) {
     for (let x = 0; x < MAP_W; x++) {
@@ -261,6 +266,9 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     gauntletWave: stage.objective.type === 'gauntlet' ? 1 : 0,
     gauntletCleared: 0,
     gauntletPending: false,
+    bossrushIndex: 0,
+    bossrushTotal: stage.objective.type === 'bossrush' ? BOSSRUSH_TOTAL : 0,
+    bossrushPending: false,
   };
   // Calling Horn: each held horn summons a loyal Ghoul (AI-controlled ally).
   const hornCount = squad.slice(0, Math.min(squad.length, stage.playerSpawns.length)).filter(p => p.itemId === 'horn').length;
@@ -385,8 +393,33 @@ function spawnNextGauntletWave(state) {
   log(state, `Gauntlet wave ${nextWave} arrives — ${spawned.join(', ')}.`);
 }
 
+function spawnNextBossrushBoss(state) {
+  const idx = (state.bossrushIndex || 0) + 1;
+  const enc = bossrushEncounter(idx);
+  if (!enc) { state.result = 'win'; state.activeUid = null; return; }
+  state.bossrushIndex = idx;
+  state.bossrushPending = false;
+  const spots = [[8, 4], [9, 4], [8, 3], [9, 3], [8, 5], [9, 5]];
+  const list = [{ boss: enc.boss, isBoss: true }];
+  if (enc.minion) list.push({ boss: enc.minion, isBoss: false });
+  const names = [];
+  list.forEach((e, i) => {
+    const anchor = spots[i % spots.length];
+    const tile = freeTileNear(state, anchor[0], anchor[1]);
+    if (!tile) return;
+    const uid = `e${state.units.filter(u => u.team === 'enemy').length}`;
+    state.units.push(makeUnit({
+      uid, bossId: e.boss, team: 'enemy', x: tile.x, y: tile.y,
+      scale: (state.baseScale || state.scale) * enc.scale, isBoss: e.isBoss,
+    }));
+    names.push(BOSSES[e.boss] ? BOSSES[e.boss].name : e.boss);
+  });
+  log(state, `Boss Rush ${idx + 1}/${state.bossrushTotal}: ${names.join(' & ')} enter the arena!`);
+}
+
 function startRound(state) {
   if (state.objective.type === 'gauntlet' && state.gauntletPending) spawnNextGauntletWave(state);
+  if (state.objective.type === 'bossrush' && state.bossrushPending) spawnNextBossrushBoss(state);
   resolveRoundStart(state);
   spawnWavesForRound(state);
   state.order = state.units
@@ -468,6 +501,12 @@ export function checkResult(state) {
   }
   else if (state.objective.type === 'gauntlet') {
     if (enemies.length === 0) state.gauntletPending = true; // next wave spawns at round start
+  }
+  else if (state.objective.type === 'bossrush') {
+    if (enemies.length === 0) {
+      if ((state.bossrushIndex || 0) + 1 >= (state.bossrushTotal || 1)) state.result = 'win';
+      else state.bossrushPending = true; // next boss spawns at round start
+    }
   }
   else if (enemies.length === 0) state.result = 'win';
   else if (state.objective.type === 'assassinate') {
@@ -937,7 +976,7 @@ function damageUnit(state, attacker, target, power, events) {
     const healed = target.hp - before;
     if (target.itemId === 'fullheal') {
       const beforeCount = target.statuses.length;
-      target.statuses = target.statuses.filter(s => !['slow', 'burn', 'silence', 'vulnerable'].includes(s.kind));
+      target.statuses = target.statuses.filter(s => !['slow', 'burn', 'silence', 'vulnerable', 'root'].includes(s.kind));
       if (target.statuses.length !== beforeCount) {
         events.push({ type: 'cleanse', uid: target.uid, x: target.x, y: target.y });
       }
@@ -996,6 +1035,7 @@ function skillStatuses(skill) {
   if (skill.silence) out.push({ kind: 'silence', turns: skill.silence });
   if (skill.vulnerable) out.push({ kind: 'vulnerable', pct: skill.vulnerable.pct, turns: skill.vulnerable.turns });
   if (skill.burn) out.push({ kind: 'burn', dmg: skill.burn.dmg, turns: skill.burn.turns });
+  if (skill.root) out.push({ kind: 'root', turns: skill.root });
   return out;
 }
 
@@ -1119,6 +1159,19 @@ export function useChampionSkill(state, uid) {
   if (!eff) return [];
   const events = [];
 
+  if (eff.effect === 'voidpull') {
+    for (const enemy of enemiesOf(state, u)) {
+      if (dist(enemy, u) > eff.value) continue;
+      if (pullUnit(state, enemy, u, 1, events)) {
+        log(state, `${enemy.name} is dragged toward ${u.name}.`);
+      }
+    }
+    log(state, `${champ.name} invokes ${eff.name}.`);
+    u.acted = true;
+    u.championUsed = true;
+    return events;
+  }
+
   for (const ally of alliesOf(state, u)) {
     if (eff.effect === 'rally') {
       addStatus(ally, { kind: 'atkUp', pct: eff.value, turns: 2 });
@@ -1135,7 +1188,7 @@ export function useChampionSkill(state, uid) {
       if (ally.hp > before) events.push({ type: 'heal', uid: ally.uid, x: ally.x, y: ally.y, amount: ally.hp - before });
       if (eff.cleanse) {
         const beforeCount = ally.statuses.length;
-        ally.statuses = ally.statuses.filter(s => !['slow', 'burn', 'silence', 'vulnerable'].includes(s.kind));
+        ally.statuses = ally.statuses.filter(s => !['slow', 'burn', 'silence', 'vulnerable', 'root'].includes(s.kind));
         if (ally.statuses.length !== beforeCount) events.push({ type: 'cleanse', uid: ally.uid, x: ally.x, y: ally.y });
       }
     }
@@ -1240,6 +1293,9 @@ export function previewChampionSkill(state, uid) {
   const u = getUnit(state, uid);
   const eff = championSkillEffect(state, uid);
   if (!u || !eff) return [];
+  if (eff.effect === 'voidpull') {
+    return enemiesOf(state, u).filter((e) => dist(e, u) <= eff.value).map((e) => ({ uid: e.uid, name: e.name }));
+  }
   const allies = alliesOf(state, u);
   if (eff.effect === 'mend') {
     return allies.filter(a => a.hp < a.maxHp).map(a => ({

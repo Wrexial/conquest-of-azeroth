@@ -24,6 +24,8 @@ const PROGRESSION = {
   'ulduar': ['illidan', 'thunderaan', 'lichking', 'sindragosa'],
   'sunwell': ['patchwerk', 'illidan', 'cthun', 'yogg'],
   'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
+  'ruby-sanctum': ['deathwing', 'cthun', 'yogg', 'kiljaeden'],
+  'emerald-nightmare': ['halion', 'deathwing', 'cthun', 'yogg'],
 };
 
 const W = (s, n) => String(s).padEnd(n);

@@ -28,7 +28,7 @@ import {
   canBeginNewGamePlus, beginNewGamePlus, MAX_NG_PLUS, ngPlusMult,
   itemStock, availableItemCount, equippedItem, buyItem, setEquippedItem, consumeItemForBattle,
   canRecruitMinion, recruitMinion, minionRecruitInfo,
-  isGauntletUnlocked, applyGauntletResult,
+  isGauntletUnlocked, applyGauntletResult, isBossRushUnlocked, applyBossRushResult,
   energyOf, setEnergy, spendEnergy, restBoss,
   realmFacilityTotals, canSetRealmFacility, setRealmFacility,
   isActUnlocked, isStageUnlocked, isStageCleared, isPrefightCleared, isPrefightUnlocked, prefightsClearedForAct,
@@ -37,6 +37,7 @@ import {
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
+import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_TOTAL, bossrushEncounter, bossrushEncounters } from '../src/bossrush.js';
 import { playSfx, setSoundEnabled, soundEnabled } from '../src/audio.js';
 
 // ---------------------------------------------------------------------------
@@ -183,7 +184,7 @@ test('data: bosses and champions are internally consistent', () => {
     assert.ok(c.skill.name && c.skill.desc && c.skill.value > 0);
     assert.ok(TYPES[c.type], `${c.id}: champion affinity type valid`);
   }
-  assert.equal(CHAMPIONS.length, 4);
+  assert.equal(CHAMPIONS.length, 5);
   assert.ok(BOSSES.ragnaros.skill.shape === 'burst' && BOSSES.sindragosa.skill.slow);
 });
 
@@ -882,6 +883,8 @@ test('AI: plans are valid and every step executes for all stages', () => {
     ['illidan', 'thunderaan', 'lichking', 'sindragosa'],
     ['patchwerk', 'illidan', 'cthun', 'yogg'],
     ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
+    ['deathwing', 'cthun', 'yogg', 'kiljaeden'],
+    ['halion', 'deathwing', 'cthun', 'yogg'],
   ];
   const champs = ['brenna', 'kaelen', 'sable', 'oren'];
   STAGES.forEach((stage, i) => {
@@ -908,7 +911,7 @@ test('AI: plans are valid and every step executes for all stages', () => {
   });
 });
 
-test('AI vs AI sequential campaign: full 8-act run is winnable with Link accumulation', () => {
+test('AI vs AI sequential campaign: full 10-act run is winnable with Link accumulation', () => {
   // The lineup each act is designed around; unknown bosses are skipped and the
   // squad is topped up with the highest-Link bosses owned.
   const preferred = {
@@ -920,6 +923,8 @@ test('AI vs AI sequential campaign: full 8-act run is winnable with Link accumul
     'ulduar': ['illidan', 'thunderaan', 'lichking', 'sindragosa'],
     'sunwell': ['patchwerk', 'illidan', 'cthun', 'yogg'],
     'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
+    'ruby-sanctum': ['deathwing', 'cthun', 'yogg', 'kiljaeden'],
+    'emerald-nightmare': ['halion', 'deathwing', 'cthun', 'yogg'],
   };
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
@@ -945,9 +950,9 @@ test('AI vs AI sequential campaign: full 8-act run is winnable with Link accumul
   console.log('\n  AI-vs-AI sequential campaign (Link and recruits accumulate):');
   for (const line of report) console.log('   ', line);
   assert.equal(wins, STAGES.length, 'the AI-controlled player should be able to clear all acts with the intended lineups');
-  assert.equal(Object.keys(roster).length, 11, '3 starters + 8 recruited bosses');
+  assert.equal(Object.keys(roster).length, 13, '3 starters + 10 recruited bosses');
   // Every win raised the Link of its participants and the reward joined at 10.
-  assert.ok(roster.patchwerk > 0 && roster.deathwing === 10);
+  assert.ok(roster.patchwerk > 0 && roster.deathwing >= 10 && roster.xavius === 10);
 });
 
 test('previews match what the real action does', () => {
@@ -1333,8 +1338,8 @@ test('undo move: takes back the move until the unit acts', () => {
   assert.equal(R.getUnit(s, 'p0').moved, false);
 });
 
-test('new campaign coverage: 8 acts, every element appears as an enemy, and each act has an owned counter', () => {
-  assert.equal(STAGES.length, 8);
+test('new campaign coverage: 10 acts, every element appears as an enemy, and each act has an owned counter', () => {
+  assert.equal(STAGES.length, 10);
   const enemyTypes = new Set(STAGES.flatMap(st => st.enemies.map(e => BOSSES[e.boss].type)));
   for (const t of TYPE_ORDER) assert.ok(enemyTypes.has(t), `no enemy uses the ${t} element`);
 
@@ -3393,7 +3398,7 @@ test('sound: saved toggle defaults off, sanitises, and audio helpers stay safe h
 // v0.28: pre-fight skirmishes & new enemy commanders
 // ---------------------------------------------------------------------------
 test('pre-fight skirmishes: two per act, 16 new enemy commanders, valid maps/spawns/enemies', () => {
-  assert.equal(PREFIGHTS.length, 16);
+  assert.equal(PREFIGHTS.length, 20);
   assert.equal(PREFIGHT_REWARDS.link > 0 && PREFIGHT_REWARDS.gold > 0 && PREFIGHT_REWARDS.xpBase > 0, true);
   const ids = new Set();
   const commanders = new Set();
@@ -3437,7 +3442,7 @@ test('pre-fight skirmishes: two per act, 16 new enemy commanders, valid maps/spa
       assert.equal(bosses, 1, `${pf.id}: exactly one commander boss`);
     }
   }
-  assert.equal(commanders.size, 16, 'all 16 new commanders lead a skirmish');
+  assert.equal(commanders.size, 20, 'all 20 commanders lead a skirmish');
   for (const id of commanders) {
     const b = BOSSES[id];
     assert.ok(b.enemyOnly, `${id}: enemyOnly flag`);
@@ -3508,6 +3513,8 @@ test('pre-fight balance: every skirmish is winnable with the intended roster and
     'ulduar': ['illidan', 'thunderaan', 'lichking', 'sindragosa'],
     'sunwell': ['patchwerk', 'illidan', 'cthun', 'yogg'],
     'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
+    'ruby-sanctum': ['deathwing', 'cthun', 'yogg', 'kiljaeden'],
+    'emerald-nightmare': ['halion', 'deathwing', 'cthun', 'yogg'],
   };
   const save = freshSave();
   for (const stage of STAGES) {
@@ -3529,7 +3536,7 @@ test('pre-fight balance: every skirmish is winnable with the intended roster and
     applyVictory(save, stage.id, squad, { difficulty: 'normal' });
     assert.ok(isStageCleared(save, stage.id), `${stage.id} cleared`);
   }
-  assert.equal(Object.keys(save.roster).length, 11, 'prefight commanders are not recruited');
+  assert.equal(Object.keys(save.roster).length, 13, 'prefight commanders are not recruited');
 });
 
 
@@ -3614,7 +3621,7 @@ test('battlefield themes: every stage, trial, pre-fight and gauntlet has a valid
   for (const pf of PREFIGHTS) check(pf.id, pf);
   check('gauntlet', GAUNTLET_STAGE);
   const ordered = STAGES.map(s => s.theme);
-  assert.equal(new Set(ordered).size, 8, 'all 8 acts have distinct region themes');
+  assert.equal(new Set(ordered).size, STAGES.length, 'all acts have distinct region themes');
   assert.equal(PREFIGHT_BY_ID['icecrown-1'].theme, 'icecrown', 'prefights inherit their act theme');
 });
 
@@ -3642,4 +3649,160 @@ test('damage events carry attacker origin and element so the canvas can draw tra
   assert.ok(sd);
   assert.equal(sd.fromUid, 'p0');
   assert.equal(sd.fromType, 'fire');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.32: Act 9/10, Rooted status, Mira (Void Pull), Boss Rush
+// ---------------------------------------------------------------------------
+test('rooted status: prevents movement, still allows acting, expires and is cleansed; root skills apply it', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  const p = R.getUnit(s, 'p0');
+  p.statuses = [{ kind: 'root', turns: 1 }];
+  assert.equal(R.moveRange(p), 0);
+  R._debugSetActive(s, 'p0');
+  assert.equal(R.reachableTiles(s, 'p0').size, 0, 'rooted units cannot move');
+  const foe = R.getUnit(s, 'e0');
+  foe.x = p.x + 1; foe.y = p.y; foe.alive = true; foe.maxHp = 200; foe.hp = 200;
+  const ev = R.performAttack(s, 'p0', 'e0');
+  assert.ok(ev.length > 0, 'rooted units can still attack');
+  R.endTurn(s);
+  assert.equal(R.hasStatus(p, 'root'), false, 'root expires after the rooted unit\'s own turn');
+
+  // Halion's Meteor Strike applies Rooted.
+  const s2 = fresh('molten-core', [{ bossId: 'halion', championId: null }]);
+  noStatuses(s2);
+  place(s2, 'p0', 4, 8);
+  const target = place(s2, 'e0', 5, 8);
+  target.maxHp = 200; target.hp = 200;
+  place(s2, 'e1', 8, 0); place(s2, 'e2', 9, 0);
+  R._debugSetActive(s2, 'p0');
+  const hit = R.useBossSkill(s2, 'p0', { x: 5, y: 8 });
+  assert.ok(hit.some(e => e.type === 'damage' && e.uid === 'e0'));
+  assert.equal(R.statusOf(target, 'root')?.turns, 1, 'Meteor Strike Roots');
+  assert.equal(R.moveRange(target), 0);
+
+  // Mend cleanses Rooted as well.
+  const s3 = fresh('molten-core', [
+    { bossId: 'patchwerk', championId: 'oren' },
+    { bossId: 'sindragosa', championId: null },
+  ]);
+  noStatuses(s3);
+  const ally = R.getUnit(s3, 'p1');
+  ally.statuses = [{ kind: 'root', turns: 1 }, { kind: 'atkUp', pct: 30, turns: 2 }];
+  R._debugSetActive(s3, 'p0');
+  R.useChampionSkill(s3, 'p0');
+  assert.equal(R.hasStatus(ally, 'root'), false);
+  assert.ok(R.hasStatus(ally, 'atkUp'));
+});
+
+test('Mira: Void Pull drags nearby enemies 1 tile toward her; her evolved skill reaches 4 tiles', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: 'mira' }]);
+  noStatuses(s);
+  const mira = place(s, 'p0', 4, 8);
+  const e0 = place(s, 'e0', 6, 8); // 2 tiles east
+  const e1 = place(s, 'e1', 7, 8);
+  const e2 = place(s, 'e2', 9, 0);
+  R._debugSetActive(s, 'p0');
+  const eff = R.championSkillEffect(s, 'p0');
+  assert.equal(eff.effect, 'voidpull');
+  assert.equal(eff.value, 3);
+  const ev = R.useChampionSkill(s, 'p0');
+  assert.ok(ev.some(e => e.type === 'pull' && e.uid === 'e0'));
+  assert.deepEqual([e0.x, e0.y], [5, 8], 'e0 dragged 1 tile closer');
+  assert.deepEqual([e1.x, e1.y], [6, 8], 'e1 dragged into the vacated tile');
+  assert.deepEqual([e2.x, e2.y], [9, 0], 'out-of-range enemy untouched');
+  assert.equal(mira.championUsed, true);
+
+  const s2 = R.createBattle({
+    stageId: 'molten-core',
+    squad: [{ bossId: 'xavius', championId: 'mira' }],
+    linkMap: { xavius: 100 },
+  });
+  const evolved = R.championSkillEffect(s2, 'p0');
+  assert.equal(evolved.evolved, true);
+  assert.equal(evolved.value, 4);
+  assert.equal(R.getUnit(s2, 'p0').championEvolved, true);
+});
+
+test('boss rush: stage/encounters valid, bosses spawn in sequence, clearing all wins and wiping loses', () => {
+  const encounters = bossrushEncounters();
+  assert.equal(encounters.length, STAGES.length);
+  assert.equal(BOSSRUSH_TOTAL, STAGES.length);
+  assert.equal(BOSSRUSH_STAGE.objective.type, 'bossrush');
+  assert.equal(BOSSRUSH_STAGE.theme, 'arena');
+  BOSSRUSH_STAGE.terrain.forEach(row => assert.equal(row.length, MAP_W));
+  for (const enc of encounters) {
+    assert.ok(BOSSES[enc.boss]);
+    assert.ok(enc.scale > 0 && enc.scale <= 2);
+    if (enc.minion) assert.ok(BOSSES[enc.minion]);
+  }
+  assert.deepEqual(bossrushEncounter(0), encounters[0]);
+
+  const s = R.createBattle({ stageId: BOSSRUSH_ID, squad: [{ bossId: 'patchwerk', championId: null }] });
+  assert.equal(s.objective.type, 'bossrush');
+  assert.equal(s.bossrushIndex, 0);
+  assert.equal(s.bossrushTotal, STAGES.length);
+  for (const e of s.units.filter(u => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+  assert.equal(R.checkResult(s), null, 'first boss defeat does not win the rush');
+  assert.equal(s.bossrushPending, true);
+  endRound(s);
+  assert.equal(s.bossrushIndex, 1);
+  assert.equal(s.bossrushPending, false);
+  const enc1 = bossrushEncounter(1);
+  const alive1 = s.units.filter(u => u.team === 'enemy' && u.alive);
+  assert.ok(alive1.some(u => u.bossId === enc1.boss && u.isBoss), 'second boss spawned');
+  if (enc1.minion) assert.ok(alive1.some(u => u.bossId === enc1.minion));
+  assert.ok(s.log.some(l => l.text.includes(`Boss Rush 2/${STAGES.length}`)));
+
+  let guard = 0;
+  while (!s.result && guard++ < STAGES.length * 3) {
+    for (const p of s.units.filter(u => u.team === 'player')) { p.alive = true; p.hp = p.maxHp; }
+    for (const e of s.units.filter(u => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+    R.checkResult(s);
+    if (!s.result) endRound(s);
+  }
+  assert.equal(s.result, 'win');
+  assert.equal(s.bossrushIndex, STAGES.length - 1);
+
+  const s2 = R.createBattle({ stageId: BOSSRUSH_ID, squad: [{ bossId: 'patchwerk', championId: null }] });
+  for (const p of s2.units.filter(u => u.team === 'player')) { p.alive = false; p.hp = 0; }
+  assert.equal(R.checkResult(s2), 'lose');
+});
+
+test('boss rush save: unlocks after Dragon Soul, pays rewards, tracks best/full clear and sanitises', () => {
+  const save = freshSave();
+  assert.equal(save.bossRushBest, 0);
+  assert.equal(save.bossRushCleared, false);
+  assert.equal(isBossRushUnlocked(save), false);
+  save.cleared = ['dragon-soul'];
+  assert.equal(isBossRushUnlocked(save), true);
+  save.farm = 1;
+  const squad = [{ bossId: 'patchwerk', championId: 'brenna' }, { bossId: 'sindragosa', championId: 'kaelen' }];
+  const r1 = applyBossRushResult(save, { defeated: 3, total: BOSSRUSH_TOTAL, squad, difficulty: 'normal', cleared: false });
+  assert.equal(r1.defeated, 3);
+  assert.equal(r1.newBest, true);
+  assert.equal(save.bossRushBest, 3);
+  assert.equal(r1.goldGain, 3 * 12);
+  assert.equal(save.gold, 36);
+  assert.equal(r1.produceGain, PRODUCE_PER_PLOT);
+  assert.equal(r1.xpGains.find(g => g.bossId === 'patchwerk').xpGain, 10 + 3 * 4);
+  assert.equal(r1.renownGain, 1, 'new best awards 1 Renown');
+  assert.equal(save.bossRushCleared, false);
+
+  const r2 = applyBossRushResult(save, { defeated: BOSSRUSH_TOTAL, total: BOSSRUSH_TOTAL, squad, difficulty: 'normal', cleared: true });
+  assert.equal(r2.newBest, true);
+  assert.equal(save.bossRushBest, BOSSRUSH_TOTAL);
+  assert.equal(save.bossRushCleared, true);
+  assert.equal(r2.firstClear, true);
+  assert.equal(r2.renownGain, 5);
+  const r3 = applyBossRushResult(save, { defeated: 0, total: BOSSRUSH_TOTAL, squad, difficulty: 'normal', cleared: false });
+  assert.equal(r3.goldGain, 0);
+  assert.equal(r3.xpGains.length, 0);
+  assert.equal(r3.renownGain, 0);
+  assert.equal(save.bossRushBest, BOSSRUSH_TOTAL);
+  assert.equal(sanitise({ bossRushBest: 999 }).bossRushBest, BOSSRUSH_TOTAL);
+  assert.equal(sanitise({ bossRushBest: -2 }).bossRushBest, 0);
+  assert.equal(sanitise({ bossRushCleared: 1 }).bossRushCleared, true);
 });

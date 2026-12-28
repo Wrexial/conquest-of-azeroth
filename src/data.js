@@ -22,6 +22,8 @@ export const THEMES = {
   ulduar:     { floor: [36, 40, 46], rough: [47, 51, 59], wallTop: '#5c6674', wallMid: '#3a424e', wallLow: '#20262e', accent: '195,210,240', ambient: 'stars' },
   sunwell:    { floor: [52, 44, 28], rough: [65, 55, 34], wallTop: '#8f7a4c', wallMid: '#5c4d30', wallLow: '#332a18', accent: '255,228,154', ambient: 'motes' },
   dragonsoul: { floor: [44, 28, 30], rough: [57, 35, 35], wallTop: '#6e454b', wallMid: '#432b30', wallLow: '#28171b', accent: '255,140,90', ambient: 'ash' },
+  ruby:       { floor: [52, 24, 28], rough: [64, 30, 32], wallTop: '#8a3e44', wallMid: '#5a262c', wallLow: '#341419', accent: '255,110,120', ambient: 'embers' },
+  emerald:    { floor: [24, 44, 34], rough: [32, 56, 42], wallTop: '#3f7a56', wallMid: '#284c3a', wallLow: '#162c22', accent: '150,255,190', ambient: 'motes' },
   arena:      { floor: [36, 34, 42], rough: [47, 43, 53], wallTop: '#5c566c', wallMid: '#3b3646', wallLow: '#211e29', accent: '180,170,255', ambient: 'motes' },
 };
 
@@ -141,6 +143,49 @@ export const BOSSES = {
     blurb: "The Deceiver's fel fire clings to whatever it touches and keeps burning.",
     skill: { name: 'Doomfire', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.55, burn: { dmg: 6, turns: 2 },
       desc: 'Smashes a plus-shaped area within 3 tiles for 155% ATK and sets enemies Burning (6 damage at the end of their turn, 2 turns). Fire bosses cannot burn.' },
+  },
+  // --- Act 9 & 10 commanders and bosses -------------------------------------
+  baltharus: {
+    id: 'baltharus', name: 'Baltharus', epithet: 'The Warborn', type: 'iron', enemyOnly: true,
+    hp: 60, atk: 18, def: 14, spd: 8, move: 2, range: 1,
+    blurb: 'A ruby drakonid champion whose blade leaves foes rooted in their tracks.',
+    skill: { name: 'Blade Tempest', cd: 3, shape: 'burst', range: 2, radius: 1, power: 1.5, root: 1,
+      desc: 'Slashes a plus-shaped area within 2 tiles for 150% ATK and Roots enemies hit for 1 turn.' },
+  },
+  saviana: {
+    id: 'saviana', name: 'Saviana Ragefire', epithet: 'The Crimson Flame', type: 'fire', enemyOnly: true,
+    hp: 52, atk: 17, def: 9, spd: 10, move: 3, range: 2,
+    blurb: 'A drakonid flame-caller whose breath sets the sanctum alight.',
+    skill: { name: 'Ragefire', cd: 3, shape: 'cone', length: 3, power: 1.45, burn: { dmg: 6, turns: 2 },
+      desc: 'Breathes a 3-tile cone for 145% ATK and sets enemies Burning (6 × 2 turns). Fire bosses cannot burn.' },
+  },
+  halion: {
+    id: 'halion', name: 'Halion', epithet: 'The Twilight Destroyer', type: 'shadow',
+    hp: 70, atk: 19, def: 13, spd: 10, move: 3, range: 3,
+    blurb: 'A dragon of two realms, half in flame and half in shadow. The Ruby Sanctum is his lair now.',
+    skill: { name: 'Meteor Strike', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.85, root: 1,
+      desc: 'Calls a meteor onto a plus-shaped area within 3 tiles for 185% ATK and Roots enemies hit for 1 turn.' },
+  },
+  nythendra: {
+    id: 'nythendra', name: 'Nythendra', epithet: 'The Rotting Heart', type: 'shadow', enemyOnly: true,
+    hp: 64, atk: 18, def: 11, spd: 9, move: 2, range: 2,
+    blurb: 'Once a guardian of the Dream, now a heart of rot wrapped in roots.',
+    skill: { name: 'Infested Breath', cd: 3, shape: 'burst', range: 2, radius: 1, power: 1.5, burn: { dmg: 6, turns: 2 },
+      desc: 'Bursts a plus-shaped area within 2 tiles for 150% ATK and sets enemies Burning (6 × 2 turns). Fire bosses cannot burn.' },
+  },
+  ilgynoth: {
+    id: 'ilgynoth', name: "Il'gynoth", epithet: 'The Heart of Corruption', type: 'fel', enemyOnly: true,
+    hp: 66, atk: 18, def: 12, spd: 7, move: 2, range: 3,
+    blurb: 'A pulsing heart of nightmare that whispers from beyond the Dream.',
+    skill: { name: 'Eye of Corruption', cd: 3, shape: 'burst', range: 3, radius: 1, power: 1.6, vulnerable: { pct: 25, turns: 2 },
+      desc: 'Strikes a plus-shaped area within 3 tiles for 160% ATK and makes enemies Vulnerable (+25% damage taken) for 2 turns.' },
+  },
+  xavius: {
+    id: 'xavius', name: 'Xavius', epithet: 'The Nightmare Lord', type: 'shadow',
+    hp: 74, atk: 20, def: 14, spd: 9, move: 3, range: 3,
+    blurb: 'The first satyr and lord of the Emerald Nightmare. To slay him is to wake the Dream.',
+    skill: { name: 'Nightmare Bloom', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.9, root: 1,
+      desc: 'Blooms into a plus-shaped area within 3 tiles for 190% ATK and Roots enemies hit for 1 turn.' },
   },
   // --- pre-fight commanders (enemy-only lieutenants) ------------------------
   garr: {
@@ -445,8 +490,14 @@ export const CHAMPIONS = [
   {
     id: 'oren', name: 'Oren', title: 'The Lightbringer', type: 'frost', perfectBoss: 'sindragosa',
     skill: { name: 'Mend', effect: 'mend', value: 10, cleanse: true,
-      desc: 'All allies recover 10 HP and are cleansed of Slowed, Burning, Silenced and Vulnerable.' },
-    evolve: { value: 18, desc: 'All allies recover 18 HP and are cleansed of Slowed, Burning, Silenced and Vulnerable.' },
+      desc: 'All allies recover 10 HP and are cleansed of Slowed, Burning, Silenced, Vulnerable and Rooted.' },
+    evolve: { value: 18, desc: 'All allies recover 18 HP and are cleansed of Slowed, Burning, Silenced, Vulnerable and Rooted.' },
+  },
+  {
+    id: 'mira', name: 'Mira', title: 'The Voidtouched', type: 'shadow', perfectBoss: 'xavius',
+    skill: { name: 'Void Pull', effect: 'voidpull', value: 3,
+      desc: 'Pulls every enemy within 3 tiles 1 tile toward Mira (blocked by walls and units).' },
+    evolve: { value: 4, desc: 'Pulls every enemy within 4 tiles 1 tile toward Mira (blocked by walls and units).' },
   },
 ];
 
@@ -767,10 +818,78 @@ export const STAGES = [
         text: 'The Destroyer splits the world — lava erupts across the field!' },
     ],
   },
+  {
+    id: 'ruby-sanctum', index: 9, name: 'The Ruby Sanctum', region: 'Wyrmrest Temple',
+    intro: 'The Ruby Sanctum is breached. Halion, the Twilight Destroyer, coils around the sanctum heart — shadow and flame in one body.',
+    story: [
+      { text: 'The Ruby Sanctum burns from within. Its wardens have fallen, and something vast coils around the heart.' },
+      { speaker: 'halion', text: 'The Twilight has already won. You merely arrived to watch it bloom.' },
+      { text: 'Cut through Baltharus and Saviana, then bring the Twilight Destroyer down. Shadow smothers Fire — bring Fel.' },
+    ],
+    objective: { type: 'rout' },
+    scale: 1.25,
+    reward: 'halion',
+    rewardLine: 'Halion bends the twilight to your banner. The Ruby Sanctum is yours.',
+    terrain: [
+      '..^....^..',
+      '..........',
+      '.##....##.',
+      '..........',
+      '..~.ww.~..',
+      '..........',
+      '.##....##.',
+      '..........',
+      '..^....^..',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'halion', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 6, y: 2 },
+      { boss: 'cultist', x: 6, y: 6 },
+      { boss: 'stormcaller', x: 9, y: 3 },
+      { boss: 'ghoul', x: 9, y: 5 },
+    ],
+  },
+  {
+    id: 'emerald-nightmare', index: 10, name: 'The Emerald Nightmare', region: 'The Dreaming',
+    intro: 'The Emerald Nightmare has swallowed the Dreaming. Xavius, the Nightmare Lord, waits at the heart of the corruption — slay him and the dream wakes.',
+    story: [
+      { text: 'The Dreaming has turned green and wrong. Roots writhe where stars should be.' },
+      { speaker: 'xavius', text: 'Every nightmare has a lord. You are merely a guest.' },
+      { text: 'Slay Xavius himself — his servants do not matter. But the Nightmare deepens at round 3.' },
+    ],
+    objective: { type: 'assassinate' },
+    scale: 1.3,
+    reward: 'xavius',
+    rewardLine: 'Xavius is broken and the Dreaming wakes. The Nightmare Lord joins your banner.',
+    terrain: [
+      '.%%....%%.',
+      '..~....~..',
+      '..........',
+      '.%%.##.%%.',
+      '..........',
+      '.%%.##.%%.',
+      '..........',
+      '..~....~..',
+      '.%%....%%.',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'xavius', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 6, y: 2 },
+      { boss: 'flamewaker', x: 7, y: 6 },
+      { boss: 'ghoul', x: 9, y: 3 },
+      { boss: 'stormcaller', x: 8, y: 2 },
+    ],
+    events: [
+      { round: 3, type: 'status', effect: 'vulnerable', side: 'all', turns: 2, pct: 25,
+        text: 'The Nightmare deepens — every unit is Vulnerable.' },
+    ],
+  },
 ];
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
-const STAGE_THEME_SEQUENCE = ['molten', 'icecrown', 'blacktemple', 'ahnqiraj', 'fourwinds', 'ulduar', 'sunwell', 'dragonsoul'];
+const STAGE_THEME_SEQUENCE = ['molten', 'icecrown', 'blacktemple', 'ahnqiraj', 'fourwinds', 'ulduar', 'sunwell', 'dragonsoul', 'ruby', 'emerald'];
 STAGES.forEach((stage, i) => { stage.theme = STAGE_THEME_SEQUENCE[i] || 'arena'; });
 
 // ---------------------------------------------------------------------------
@@ -1212,6 +1331,98 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 7, y: 5 },
     ],
   },
+  {
+    id: 'ruby-sanctum-1', actId: 'ruby-sanctum', order: 1, prefight: true,
+    name: 'The Ruby Gate', region: 'Wyrmrest Temple',
+    intro: 'Baltharus the Warborn holds the Ruby Gate. His blade tempest roots the unwary in place.',
+    objective: { type: 'rout' }, scale: 1.2,
+    terrain: [
+      '..........',
+      '..~....~..',
+      '..........',
+      '.##....##.',
+      '..........',
+      '.##....##.',
+      '..........',
+      '..~....~..',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'baltharus', x: 8, y: 4, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 2 },
+      { boss: 'cultist', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'ruby-sanctum-2', actId: 'ruby-sanctum', order: 2, prefight: true,
+    name: 'The Obsidian Spire', region: 'Wyrmrest Temple',
+    intro: 'Saviana Ragefire waits beneath the obsidian spire, her breath hot enough to melt stone.',
+    objective: { type: 'rout' }, scale: 1.3,
+    terrain: [
+      '..^....^..',
+      '..........',
+      '.~......~.',
+      '..........',
+      '...%%%%...',
+      '..........',
+      '.~......~.',
+      '..........',
+      '..^....^..',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'saviana', x: 8, y: 4, isBoss: true },
+      { boss: 'flamewaker', x: 7, y: 3 },
+      { boss: 'stormcaller', x: 7, y: 5 },
+    ],
+  },
+  {
+    id: 'emerald-nightmare-1', actId: 'emerald-nightmare', order: 1, prefight: true,
+    name: 'The Dreaming Glade', region: 'The Dreaming',
+    intro: 'Nythendra drifts through the glade, her breath spreading rot through the roots.',
+    objective: { type: 'rout' }, scale: 1.25,
+    terrain: [
+      '.%......%.',
+      '..........',
+      '.%..~~..%.',
+      '..........',
+      '...%%%%...',
+      '..........',
+      '.%..~~..%.',
+      '..........',
+      '.%......%.',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'nythendra', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 7, y: 2 },
+      { boss: 'ghoul', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'emerald-nightmare-2', actId: 'emerald-nightmare', order: 2, prefight: true,
+    name: 'The Rotted Heart', region: 'The Dreaming',
+    intro: "Il'gynoth beats at the heart of the Nightmare. Break it before its whispers reach Xavius.",
+    objective: { type: 'rout' }, scale: 1.35,
+    terrain: [
+      '..........',
+      '.##....##.',
+      '..........',
+      '..~....~..',
+      '....%%....',
+      '..~....~..',
+      '..........',
+      '.##....##.',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'ilgynoth', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 7, y: 3 },
+      { boss: 'flamewaker', x: 7, y: 5 },
+    ],
+  },
 ];
 export const PREFIGHT_BY_ID = Object.fromEntries(PREFIGHTS.map(p => [p.id, p]));
 export function prefightsForAct(actId) {
@@ -1242,6 +1453,7 @@ export function objectiveText(objective, bossName) {
   if (objective.type === 'escape') return 'Get every surviving unit onto a gate tile — or defeat every enemy.';
   if (objective.type === 'protect') return `Keep ${objective.ally || 'the ally'} alive for ${objective.rounds} rounds — or defeat every enemy.`;
   if (objective.type === 'gauntlet') return 'Hold out against endless escalating waves — every cleared wave pays out.';
+  if (objective.type === 'bossrush') return 'Defeat every act master back-to-back in a single run — your warband does not heal between bosses.';
   return 'Defeat every enemy on the field.';
 }
 
@@ -1252,6 +1464,7 @@ export function objectiveShort(objective) {
   if (objective.type === 'escape') return 'Reach the gate';
   if (objective.type === 'protect') return `Protect ${objective.ally || 'ally'}`;
   if (objective.type === 'gauntlet') return 'Endless Gauntlet';
+  if (objective.type === 'bossrush') return 'Boss Rush';
   return 'Rout the enemy';
 }
 

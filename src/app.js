@@ -19,6 +19,7 @@ import { portraitUrl, preloadPortraits } from './portraits.js';
 import * as Save from './save.js';
 import { dailyChallenge, todayKey } from './daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, GAUNTLET_UNLOCK_STAGE, gauntletWave } from './gauntlet.js';
+import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
 import { playSfx, setSoundEnabled } from './audio.js';
 
 // ---------------------------------------------------------------------------
@@ -197,6 +198,7 @@ function openHelp() {
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> on the war map: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
+      <li><b>Boss Rush.</b> After clearing The Dragon Soul, enter the Boss Rush: every act master returns one after another in a single battle with no healing between bosses. Each defeated boss pays Gold and XP; clearing all ${BOSSRUSH_TOTAL} awards +5 Renown.</li>
       <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest in Market &amp; Training costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource.</li>
     </ol>
@@ -222,6 +224,7 @@ function openHelp() {
       <li><b>Slowed</b> — −2 movement on the unit's next turn.</li>
       <li><b>Burning</b> — takes damage at the end of each of its own turns. Fire bosses cannot burn.</li>
       <li><b>Silenced</b> — cannot use Boss Skills or Champion Skills.</li>
+      <li><b>Rooted</b> — cannot move on its next turn (still acts normally).</li>
       <li><b>Vulnerable</b> — takes +25% damage from everything.</li>
       <li><b>Shield</b> — absorbs damage before HP. Lasts until broken.</li>
       <li><b>Rally / Windstep</b> — +30% ATK for two turns / +2 movement for one turn. <b>Mend</b> heals and cleanses Slowed, Burning, Silenced and Vulnerable.</li>
@@ -433,11 +436,12 @@ function router() {
   closeModal();
   const { route, arg } = parseHash();
 
-  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID)) {
+  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID)) {
     let unlocked;
     if (STAGE_BY_ID[arg]) unlocked = Save.isStageUnlocked(app.save, arg);
     else if (PREFIGHT_BY_ID[arg]) unlocked = Save.isPrefightUnlocked(app.save, arg);
     else if (TRIAL_BY_ID[arg]) unlocked = Save.isTrialUnlocked(app.save, arg);
+    else if (arg === BOSSRUSH_ID) unlocked = Save.isBossRushUnlocked(app.save);
     else unlocked = Save.isGauntletUnlocked(app.save);
     if (!unlocked) { navigate('#/map'); return; }
     app.teardown = showSquad(arg);
@@ -572,6 +576,9 @@ function showMap() {
   const ngPlus = save.ngPlus || 0;
   const gauntletUnlocked = Save.isGauntletUnlocked(save);
   const gauntletBest = save.gauntletBest || 0;
+  const bossrushUnlocked = Save.isBossRushUnlocked(save);
+  const bossrushBest = save.bossRushBest || 0;
+  const bossrushCleared = !!save.bossRushCleared;
   const realmTotals = Save.realmFacilityTotals(save);
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
@@ -644,6 +651,19 @@ function showMap() {
         ${gauntletUnlocked
           ? `<a class="btn primary" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet →</a>`
           : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[GAUNTLET_UNLOCK_STAGE].name)} to unlock</span>`}
+      </div>
+    </section>
+
+    <section class="daily-banner bossrush-banner">
+      <div class="daily-info">
+        <p class="kicker">Boss Rush</p>
+        <h3>The Maelstrom Arena <span class="muted small">· Best: ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses${bossrushCleared ? ' · Cleared' : ''}</span></h3>
+        <p class="muted small">Every act master returns back-to-back in one battle with no healing between bosses. Each boss defeated pays Gold and XP; clearing the whole rush awards +5 Renown.</p>
+      </div>
+      <div class="daily-action">
+        ${bossrushUnlocked
+          ? `<a class="btn primary" href="#/squad/${BOSSRUSH_ID}">Enter Boss Rush →</a>`
+          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[BOSSRUSH_UNLOCK_STAGE].name)} to unlock</span>`}
       </div>
     </section>
 
@@ -724,7 +744,7 @@ function showMap() {
 }
 
 const BOSSES_COUNT_TOTAL = () => STARTER_BOSSES.length + STAGES.length + 4; // 3 starters + 8 act rewards + 4 recruitable minions
-const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || PREFIGHT_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null);
+const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || PREFIGHT_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null) || (id === BOSSRUSH_ID ? BOSSRUSH_STAGE : null);
 const levelMapFor = () => {
   const out = {};
   for (const id of Save.rosterIds(app.save)) out[id] = Save.levelOf(app.save, id);
@@ -920,9 +940,10 @@ function showSquad(stageId) {
   const diff = difficultyDef(app.save.difficulty);
   const ngPlus = app.save.ngPlus || 0;
   const scale = stage.scale * diff.mult * Save.ngPlusMult(app.save) * (stage.gauntlet ? gauntletWave(1).scale : 1);
-  const modeLabel = stage.gauntlet ? 'Endless Gauntlet'
-    : stage.prefight ? `Act ${STAGE_BY_ID[stage.actId].index} · Skirmish ${stage.order}`
-      : stage.index ? `Act ${stage.index}` : 'Side Trial';
+  const modeLabel = stage.bossrush ? 'Boss Rush'
+    : stage.gauntlet ? 'Endless Gauntlet'
+      : stage.prefight ? `Act ${STAGE_BY_ID[stage.actId].index} · Skirmish ${stage.order}`
+        : stage.index ? `Act ${stage.index}` : 'Side Trial';
 
   // Only advertise element advantages the player can actually field right now.
   const enemyTypes = [...new Set(stage.enemies.map((e) => BOSSES[e.boss].type))];
@@ -1054,6 +1075,7 @@ function startBattle(stageId) {
     app.battle.prefightId = stageId;
   }
   if (stageId === GAUNTLET_ID) app.battle.isGauntlet = true;
+  if (stageId === BOSSRUSH_ID) app.battle.isBossRush = true;
   app.ui = null;
   navigate(`#/battle/${stageId}`);
 }
@@ -1232,6 +1254,8 @@ function statusTagsHtml(u) {
   const get = (kind) => R.statusOf(u, kind);
   const slow = get('slow');
   if (slow) out.push(`<span class="stag slow">${STATUS_LABELS.slow}${left(slow)}</span>`);
+  const root = get('root');
+  if (root) out.push(`<span class="stag root">${STATUS_LABELS.root}${left(root)}</span>`);
   const burn = get('burn');
   if (burn) out.push(`<span class="stag burn">${STATUS_LABELS.burn} ${burn.dmg}${left(burn)}</span>`);
   const silence = get('silence');
@@ -1331,6 +1355,7 @@ function skillEffectsText(skill) {
   if (skill.burn) bits.push(`Burning ${skill.burn.dmg}/turn`);
   if (skill.silence) bits.push(`Silenced ${skill.silence} turn${skill.silence > 1 ? 's' : ''}`);
   if (skill.vulnerable) bits.push(`Vulnerable +${skill.vulnerable.pct}%`);
+  if (skill.root) bits.push(`Rooted ${skill.root}`);
   if (skill.push) bits.push(`knockback ${skill.push}`);
   if (skill.pull) bits.push(`pull ${skill.pull}`);
   if (skill.drain) bits.push(`drain ${Math.round(skill.drain * 100)}%`);
@@ -1509,6 +1534,10 @@ function refresh() {
       prog = `Gate ${atGates} / ${players.length}`;
     } else if (st.objective.type === 'gauntlet') {
       prog = st.result ? `Cleared ${st.gauntletCleared || 0} wave${(st.gauntletCleared || 0) === 1 ? '' : 's'}` : `Wave ${st.gauntletWave || 1} · ${st.gauntletCleared || 0} cleared`;
+    } else if (st.objective.type === 'bossrush') {
+      const total = st.bossrushTotal || BOSSRUSH_TOTAL;
+      const cur = Math.min((st.bossrushIndex || 0) + 1, total);
+      prog = st.result === 'win' ? `Defeated ${total} / ${total}` : `Boss ${cur} / ${total} · ${st.bossrushIndex || 0} defeated`;
     }
     if (el.objProgress.textContent !== prog) el.objProgress.textContent = prog;
   }
@@ -1698,6 +1727,14 @@ function finishBattle() {
       rounds: st.round,
       survivors: st.units.filter((u) => u.team === 'player' && u.alive).length,
     });
+  } else if (st.isBossRush) {
+    const total = st.bossrushTotal || BOSSRUSH_TOTAL;
+    const defeated = result === 'win' ? total : (st.bossrushIndex || 0);
+    summary = Save.applyBossRushResult(app.save, {
+      defeated, total, squad: app.squad,
+      difficulty: st.difficulty || app.save.difficulty,
+      cleared: result === 'win',
+    });
   } else if (st.isGauntlet) {
     summary = Save.applyGauntletResult(app.save, {
       cleared: st.gauntletCleared || 0,
@@ -1762,6 +1799,24 @@ function renderResult(result, summary, st) {
           : '<p class="muted small">Today\'s daily Renown was already claimed.</p>'}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
+        </div>
+      </div>`;
+    return;
+  }
+  if (result === 'win' && st.isBossRush) {
+    const s = summary || {};
+    const gains = (s.linkGains ? [] : []);
+    el.innerHTML = `
+      <div class="result-inner win">
+        <p class="kicker">Boss Rush · All ${s.total || BOSSRUSH_TOTAL} masters defeated</p>
+        <h2>Victory</h2>
+        <p class="result-line">Every act master has fallen in a single relentless run. The arena falls silent.</p>
+        ${gains}
+        <p class="renown-note">+${s.goldGain || 0} Gold · +${s.produceGain || 0} Produce · +${s.renownGain || 0} Renown <span class="muted small">${s.firstClear ? '— first full clear bonus' : ''}</span></p>
+        ${championGainHtml(s)}
+        <div class="result-actions">
+          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn" href="#/squad/${BOSSRUSH_ID}">Run Boss Rush again</a>
         </div>
       </div>`;
     return;
@@ -1847,6 +1902,26 @@ function renderResult(result, summary, st) {
           <div class="result-actions">
             <a class="btn primary" href="#/map">Return to the war map</a>
             <a class="btn" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet again</a>
+          </div>
+        </div>`;
+      return;
+    }
+    if (st.isBossRush) {
+      const s = summary || {};
+      const bits = [];
+      if (s.goldGain) bits.push(`+${s.goldGain} Gold`);
+      if (s.produceGain) bits.push(`+${s.produceGain} Produce`);
+      if (s.renownGain) bits.push(`+${s.renownGain} Renown`);
+      el.innerHTML = `
+        <div class="result-inner lose">
+          <p class="kicker">Boss Rush · Best ${app.save.bossRushBest || 0} / ${BOSSRUSH_TOTAL} bosses</p>
+          <h2>${stalemate ? 'The rush stalls' : 'The rush ends'}</h2>
+          <p class="result-line">You defeated ${s.defeated || 0} of ${s.total || BOSSRUSH_TOTAL} act masters${s.newBest ? ' — a new best!' : ''}.</p>
+          ${bits.length ? `<p class="renown-note">${bits.join(' · ')}</p>` : '<p class="muted small">Defeat at least one act master to earn rewards.</p>'}
+          ${championGainHtml(s)}
+          <div class="result-actions">
+            <a class="btn primary" href="#/map">Return to the war map</a>
+            <a class="btn" href="#/squad/${BOSSRUSH_ID}">Try Boss Rush again</a>
           </div>
         </div>`;
       return;

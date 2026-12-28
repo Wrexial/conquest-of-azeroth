@@ -262,7 +262,7 @@ export class BattleView {
         add(`-${e.amount} burn`, '#ff8a3d', 17);
         this.flash(e.uid);
       } else if (e.type === 'status') {
-        const colors = { burn: '#ff9a6a', silence: '#d9d2ff', vulnerable: '#ff8fa6' };
+        const colors = { burn: '#ff9a6a', silence: '#d9d2ff', vulnerable: '#ff8fa6', root: '#9be07a' };
         const label = (STATUS_LABELS[e.kind] || e.kind).toUpperCase();
         add(label, colors[e.kind] || '#f0d68a', 12, 18);
       } else if (e.type === 'push') {
@@ -985,7 +985,7 @@ export class BattleView {
         pipX += 9;
       };
       const PIP_COLORS = [
-        ['slow', '#7fd8ff'], ['burn', '#ff6a3a'], ['silence', '#d9d2ff'], ['vulnerable', '#ff5f8a'],
+        ['slow', '#7fd8ff'], ['root', '#9be07a'], ['burn', '#ff6a3a'], ['silence', '#d9d2ff'], ['vulnerable', '#ff5f8a'],
         ['atkUp', '#ff9a5a'], ['haste', '#f2d24c'],
       ];
       for (const [kind, color] of PIP_COLORS) {

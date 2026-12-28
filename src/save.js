@@ -15,6 +15,7 @@ import {
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
+import { BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
 
 const KEY = 'conquest-of-azeroth.save.v1';
 export const SAVE_SLOTS = 3;
@@ -55,6 +56,8 @@ export function freshSave() {
     energy: {},
     realmFacilities: {},
     gauntletBest: 0,
+    bossRushBest: 0,
+    bossRushCleared: false,
     ngPlus: 0,
     daily: freshDaily(), trials: [], version: 1,
   };
@@ -134,6 +137,8 @@ export function sanitise(data) {
   const farm = Math.min(FARM_PLOTS_MAX, toNonNegInt(data.farm));
   const ngPlus = Math.min(NEW_GAME_PLUS.maxLevel, toNonNegInt(data.ngPlus));
   const gauntletBest = Math.min(999, toNonNegInt(data.gauntletBest));
+  const bossRushBest = Math.min(BOSSRUSH_TOTAL, toNonNegInt(data.bossRushBest));
+  const bossRushCleared = !!data.bossRushCleared;
   const items = freshItems();
   if (data.items && typeof data.items === 'object') {
     for (const it of ITEMS) {
@@ -205,6 +210,8 @@ export function sanitise(data) {
     energy,
     realmFacilities,
     gauntletBest,
+    bossRushBest,
+    bossRushCleared,
     ngPlus,
     daily,
     trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
@@ -380,6 +387,40 @@ export function minionRecruitInfo(save) {
 
 export function isGauntletUnlocked(save) {
   return save.cleared.includes(GAUNTLET_UNLOCK_STAGE);
+}
+
+export function isBossRushUnlocked(save) {
+  return save.cleared.includes(BOSSRUSH_UNLOCK_STAGE);
+}
+
+// Boss Rush payout: per-boss Gold/XP/Produce, +5 Renown on the first full clear
+// (and +1 for setting a new best on a failed run), records best/cleared flags.
+export function applyBossRushResult(save, { defeated = 0, total = BOSSRUSH_TOTAL, squad = [], difficulty = 'normal', cleared = false } = {}) {
+  const totalSafe = Math.max(1, Math.floor(Number(total) || BOSSRUSH_TOTAL));
+  const safe = Math.max(0, Math.min(totalSafe, Math.floor(Number(defeated) || 0)));
+  const firstClear = !!cleared && !save.bossRushCleared;
+  const newBest = safe > (save.bossRushBest || 0);
+  if (newBest) save.bossRushBest = safe;
+  if (cleared) {
+    save.bossRushCleared = true;
+    if (safe > (save.bossRushBest || 0)) save.bossRushBest = safe;
+  }
+  const realm = safe > 0 ? realmFacilityTotals(save) : { gold: 0, produce: 0, xp: 0, link: 0 };
+  const goldGain = safe > 0 ? safe * 12 + (difficulty === 'heroic' ? 5 : 0) + realm.gold : 0;
+  const xpGain = safe > 0 ? 10 + safe * 4 + realm.xp : 0;
+  const spoils = safe > 0
+    ? awardSpoils(save, squad, { goldGain, xpGain })
+    : { goldGain: 0, produceGain: 0, xpGains: [], championXpGains: [] };
+  const rested = safe > 0 ? recoverBenchedEnergy(save, squad) : [];
+  const renownGain = firstClear ? 5 : (newBest && safe > 0 ? 1 : 0);
+  if (renownGain) save.renown = (save.renown || 0) + renownGain;
+  persistSave(save);
+  return {
+    bossrush: true, cleared: !!cleared, defeated: safe, total: totalSafe,
+    newBest, best: save.bossRushBest, firstClear, goldGain: spoils.goldGain,
+    produceGain: spoils.produceGain, xpGains: spoils.xpGains,
+    championXpGains: spoils.championXpGains, renownGain, rested,
+  };
 }
 
 // Endless Gauntlet payout: Gold/XP (and Produce from farm plots) per cleared

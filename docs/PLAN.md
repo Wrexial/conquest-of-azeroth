@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **8 Acts / 24 battles** in v0.31 (room for 8–10 more in later milestones) |
+| 17 kingdoms | **10 Acts / 30 battles** in v0.32 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -208,7 +208,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.31 — shipped)
+## 5. Scope (v0.32 — shipped)
 
 **In**
 - 8 acts with hand-built maps, distinct enemy compositions, escalating power and four
@@ -243,7 +243,7 @@ reproducible and testable.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
 - Help modal with the element table, terrain, statuses, objectives and controls.
 - Responsive layout down to phone widths; reduced-motion respected on the backdrop.
-- 113 engine/AI/portrait/save/daily/trial/gauntlet/economy/energy/kingdom/story/NG+/affinity/item/recruitment/audio/pre-fight/rank/theme/animation tests (`node --test`), a balance report script (sequential campaign
+- 117 engine/AI/portrait/save/daily/trial/gauntlet/bossrush/economy/energy/kingdom/story/NG+/affinity/item/recruitment/audio/pre-fight/rank/theme/animation tests (`node --test`), a balance report script (sequential campaign
   with Link accumulation + fresh-roster runs + sensitivity probe), and a headless-Chrome
   smoke test that plays a whole battle through real mouse input (including Undo, Speed,
   the keyboard cursor and the Threat overlay), then seeds a full roster to check Ulduar,
@@ -254,7 +254,7 @@ reproducible and testable.
 - Recruiting generic enemies mid-battle, overworld travel, story/dialogue (M3).
 - Remaining M2 depth: protect-an-ally/escape objectives, more skill shapes (summons),
   a two-boss finale.
-- Audio FX shipped in v0.27 (`src/audio.js` WebAudio synth); token bobbing, smooth tile gliding and attack trails shipped in v0.31 (31 original SVG portraits + procedural themed canvas terrain).
+- Audio FX shipped in v0.27 (`src/audio.js` WebAudio synth); token bobbing, smooth tile gliding and attack trails shipped in v0.31 (37 original SVG portraits + procedural themed canvas terrain).
 
 **Explicit non-goals**
 - Multiplayer, accounts, server-side saves, analytics, monetisation.
@@ -280,7 +280,7 @@ src/
   app.js            hash router, screens (map / picker / battle), DOM refresh,
                     battle flow orchestration, timers and teardown
   main.js           boot + error fallback
-tests/engine.test.mjs   113 node:test cases over data, rules, AI, daily, trials, gauntlet, economy, energy, kingdoms, story, NG+, affinity/items/evolution/recruitment/ranks, pre-fights, themes/animation, saves and portraits
+tests/engine.test.mjs   117 node:test cases over data, rules, AI, daily, trials, gauntlet, boss rush, economy, energy, kingdoms, story, NG+, affinity/items/evolution/recruitment/ranks/rooted, pre-fights, themes/animation, saves and portraits
 scripts/smoke.mjs       headless-Chrome end-to-end playthrough with screenshots
 scripts/balance.mjs     AI-vs-AI campaign + sensitivity report
 server.mjs              zero-dependency local static server (`npm start`)
@@ -299,7 +299,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 113 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 117 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -332,6 +332,28 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.32**
+- **Act 9 & 10 / new regions**: The Ruby Sanctum (Halion, rout objective, ruby theme, 5 enemies)
+  and The Emerald Nightmare (Xavius, assassinate objective, emerald theme, round-3
+  all-Vulnerable event), with 2 prefights each. Four new enemy commanders (`baltharus`,
+  `saviana`, `nythendra`, `ilgynoth`), two new act bosses (`halion`, `xavius`), 6 new
+  portrait SVGs (37 total), story prologues, theme palettes `ruby`/`emerald` and balance
+  lineups. Prefight/data/theme/campaign tests extended to 10 acts / 20 skirmishes.
+- **More champion/skill mechanics**: **Rooted** status (`root` refreshing; `moveRange=0`;
+  still acts; cleansed by Mend/Full Restore; pips/tags/help; skills from Baltharus, Halion,
+  Xavius), plus fifth champion **Mira · Void Pull** (`voidpull` pulls every enemy within
+  3 tiles 1 tile toward her; evolution at perfect boss Xavius Link 100 extends to 4;
+  enemy-affecting champion skill; previews/tests).
+- **Additional challenge mode — Boss Rush**: `src/bossrush.js` (unlocked after clearing The
+  Dragon Soul) chains every act boss (with one minion each, scaled 80% of act scale) in one
+  battle with no healing; `bossrush` objective spawns the next boss at round start via
+  `spawnNextBossrushBoss`, wins only after all bosses, loses on wipe. Save tracks
+  `bossRushBest`/`bossRushCleared`; `applyBossRushResult` pays 12 Gold and 4 XP per
+  defeated boss (+10 base XP, Heroic +5 Gold), farm/realm Produce, +1 Renown for a new best
+  on a failed run and +5 Renown on the first full clear. War-map Boss Rush banner, shared
+  picker, `Boss X / N · cleared` progress, win/loss result overlays, help copy and engine
+  tests (encounters, progression, wipe, rewards, sanitising).
 
 **Shipped in v0.31**
 - **Animation polish**: `battleView` keeps per-unit visual positions and eases them toward
@@ -647,7 +669,7 @@ netlify.toml            publish = "." + security/cache headers
   first — so it underestimates human performance but reliably flags unwinnable acts
   and stalemates. Act 1 is set to 85% enemy power after the AI player lost 10 of 16 test
   lineups at 100%; at 85% it wins 15 of 16.
-- **v0.31 balance**: the sequential campaign run (Link and recruits accumulating the way
+- **v0.32 balance**: the sequential campaign run (Link and recruits accumulating the way
   they do for a player) wins **8/8 acts** for the AI-controlled player, ending with a
   roster where the most-used bosses are at Link 46–60. The fresh-roster probe (no Link
   levels) wins acts 1–7 and loses the finale, which is intended: Act 8 is tuned to assume
@@ -663,7 +685,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 8/8 winnable.
-- **Known limitations of v0.31**: no sound; enemy champions are limited to two late-act
+- **Known limitations of v0.32**: no sound; enemy champions are limited to two late-act
   units (they still obey Silence); the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic has no extra
   reward beyond challenge; line-of-sight sampling can be blocked by walls that only clip a corner of
