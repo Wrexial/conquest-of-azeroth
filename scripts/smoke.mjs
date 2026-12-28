@@ -390,6 +390,22 @@ async function main() {
         if (threatOff !== false) throw new Error('threat overlay did not toggle off');
         log(`   threat overlay: ${threat.tiles} threatened tiles, toggled off`);
 
+        // Sound toggle: flips label, persists in save, and stays silent in headless mode.
+        const soundBefore = await cdp.eval(`document.querySelector('#sound-btn')?.textContent || ''`);
+        await cdp.eval(`document.querySelector('#sound-btn').click()`);
+        await sleep(120);
+        const soundOn = await cdp.eval(`({ label: document.querySelector('#sound-btn').textContent, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').sound, pressed: document.querySelector('#sound-btn').getAttribute('aria-pressed') })`);
+        if (soundBefore !== 'Sound OFF' || soundOn.saved !== true || soundOn.label !== 'Sound ON' || soundOn.pressed !== 'true') {
+          throw new Error(`sound toggle on failed: ${JSON.stringify({ soundBefore, soundOn })}`);
+        }
+        await cdp.eval(`document.querySelector('#sound-btn').click()`);
+        await sleep(100);
+        const soundOff = await cdp.eval(`({ label: document.querySelector('#sound-btn').textContent, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').sound })`);
+        if (soundOff.saved !== false || soundOff.label !== 'Sound OFF') {
+          throw new Error(`sound toggle off failed: ${JSON.stringify(soundOff)}`);
+        }
+        log('   sound toggle: off -> on -> off (persisted)');
+
         // Inspecting an enemy predicts its next-turn intent.
         const enemyPos = await cdp.eval(`(() => { const { app } = window.__conquest; const e = app.battle.units.find(u => u.team === 'enemy' && u.alive); return e ? [e.x, e.y] : null; })()`);
         if (enemyPos) {

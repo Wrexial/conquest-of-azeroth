@@ -30,8 +30,9 @@ learn the cycle and the eight realms fall in order.
   picker, on the battle board and in the turn order.
 - **Quality of life** — **↩ Undo** takes back a move before you act, a **Speed** toggle
   makes enemy turns and animations 2.5× faster (remembered between sessions), an enemy
-  **Threat** overlay shows every tile foes can hit next turn, and full **keyboard play**
-  (arrows move a gold cursor, Enter confirms, A/S/C/U/E/T for actions).
+  **Threat** overlay shows every tile foes can hit next turn, full **keyboard play**
+  (arrows move a gold cursor, Enter confirms, A/S/C/U/E/T for actions), and an optional
+  **Sound** toggle (original synthesized WebAudio battle effects, off by default and saved).
 - **4 champions** with one-use warband skills (Rally, Bulwark, Windstep, Mend — Mend also
   cleanses Slow/Burn/Silence/Vulnerable), one per boss. Late acts field **enemy champions**
   too — silence or kill them before their buffs land.
@@ -182,7 +183,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 106 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 107 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the difficulty toggle, the keyboard cursor, the Threat overlay and enemy intent), then seeds a full roster and checks the Ulduar act, relic equip + battle effect, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -215,7 +216,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    106 tests (data integrity, chart, turns, moves, LOS, skills, statuses, story, objectives, terrain, cracked walls, waves, events, enemy champions, affinity/evolution, champion evolution, held items/triggers/summon, minion/field recruitment, two-phase boss, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, save slots + import/export, AI, previews, portraits)
+tests/engine.test.mjs    107 tests (data integrity, chart, turns, moves, LOS, skills, statuses, story, objectives, terrain, cracked walls, waves, events, enemy champions, affinity/evolution, champion evolution, held items/triggers/summon, minion/field recruitment, two-phase boss, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, save slots + import/export, audio/sound, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -226,7 +227,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.26. The full design document — pillars, systems spec,
+The current build is v0.27. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

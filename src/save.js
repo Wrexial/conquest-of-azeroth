@@ -44,7 +44,7 @@ export function freshSave() {
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
   return {
-    roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY,
+    roster, cleared: [], helpSeen: false, fast: false, sound: false, difficulty: DEFAULT_DIFFICULTY,
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
     items: freshItems(), itemEquip: {},
@@ -174,7 +174,7 @@ export function sanitise(data) {
     }
   }
   return {
-    roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast,
+    roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast, sound: !!data.sound,
     difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
     equipment,
     renown,

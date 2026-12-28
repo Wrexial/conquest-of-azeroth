@@ -19,6 +19,7 @@ import { portraitUrl, preloadPortraits } from './portraits.js';
 import * as Save from './save.js';
 import { dailyChallenge, todayKey } from './daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, GAUNTLET_UNLOCK_STAGE, gauntletWave } from './gauntlet.js';
+import { playSfx, setSoundEnabled } from './audio.js';
 
 // ---------------------------------------------------------------------------
 // Tiny helpers
@@ -217,7 +218,7 @@ function openHelp() {
       <li>Click a blue tile to move, click an enemy in range to attack, or use the action bar under the board. In Attack mode, cracked walls in range are also valid targets.</li>
       <li><b>Keyboard:</b> arrow keys move a gold cursor (and inspect/preview on that tile), <b>Enter</b> confirms, <b>A</b> attack, <b>S</b> Boss Skill, <b>C</b> champion skill, <b>U</b> undo move, <b>E</b> end turn, <b>T</b> toggles the enemy Threat overlay.</li>
       <li><b>Esc</b> or right-click cancels targeting. Hover any unit to inspect it; the sidebar shows turn order and the battle log.</li>
-      <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered. <b>Threat</b> (next to it) overlays every tile the enemy could hit next turn.</li>
+      <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered. <b>Threat</b> (next to it) overlays every tile the enemy could hit next turn. <b>Sound</b> toggles original synthesized battle effects (off by default, remembered in the save).</li>
     </ul>
     <h3>Save data</h3>
     <div class="slot-row">
@@ -1014,6 +1015,7 @@ function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
       <div class="round-badge">Round <strong id="round-num">1</strong></div>
       <button id="threat-btn" class="btn ghost small speed-btn" type="button" title="Show tiles enemies can attack next turn (T)" aria-pressed="false">Threat</button>
       <button id="speed-btn" class="btn ghost small speed-btn" type="button" title="Toggle faster enemy turns">Speed 1×</button>
+      <button id="sound-btn" class="btn ghost small speed-btn" type="button" title="Toggle sound effects" aria-pressed="false">Sound OFF</button>
     </div>
     <div class="battle-layout">
       <div class="board-col">
@@ -1099,6 +1101,47 @@ function toggleThreat() {
   if (!ui) return;
   ui.showThreat = !ui.showThreat;
   refresh();
+}
+
+function updateSoundButton() {
+  const el = app.battleEls && app.battleEls.soundBtn;
+  if (!el) return;
+  const on = !!app.save.sound;
+  el.classList.toggle('active', on);
+  el.setAttribute('aria-pressed', on ? 'true' : 'false');
+  const label = on ? 'Sound ON' : 'Sound OFF';
+  if (el.dataset.label !== label) {
+    el.textContent = label;
+    el.dataset.label = label;
+  }
+}
+
+function toggleSound() {
+  const on = !app.save.sound;
+  app.save.sound = on;
+  setSoundEnabled(on);
+  Save.persistSave(app.save);
+  if (on) playSfx('click');
+  updateSoundButton();
+}
+
+// Map battle events to one sound per category so AoE hits don't stack into noise.
+function playEventSounds(events) {
+  if (!events || events.length === 0) return;
+  const sounds = new Set();
+  for (const e of events) {
+    if (e.type === 'damage') sounds.add(e.mult > 1 ? 'strong' : 'hit');
+    else if (e.type === 'heal') sounds.add('heal');
+    else if (e.type === 'buff' || e.type === 'cleanse') sounds.add('buff');
+    else if (e.type === 'slow' || e.type === 'status' || e.type === 'burn' || e.type === 'hazard') sounds.add('debuff');
+    else if (e.type === 'kill') sounds.add('kill');
+    else if (e.type === 'phase') sounds.add('phase');
+    else if (e.type === 'break' || e.type === 'crack') sounds.add('break');
+    else if (e.type === 'recruit') sounds.add('recruit');
+    else if (e.type === 'revive') sounds.add('revive');
+    else if (e.type === 'push' || e.type === 'pull') sounds.add('move');
+  }
+  for (const name of sounds) playSfx(name);
 }
 
 function setBanner(text, kind) {
@@ -1453,6 +1496,7 @@ function refresh() {
   el.preview.innerHTML = previewHtml(st, ui, u);
   updateSpeedButton();
   updateThreatButton();
+  updateSoundButton();
 }
 
 // --- battle flow ---------------------------------------------------------------
@@ -1500,12 +1544,14 @@ function runEnemyTurn(uid) {
 
     if (step.type === 'move') {
       R.executeStep(st, step, uid);
+      playSfx('move');
       refresh();
       later(next, 280);
       return;
     }
     if (step.type === 'end') {
       const events = R.executeStep(st, step, uid);
+      playEventSounds(events);
       if (app.view) app.view.addEvents(events);
       if (st.result) { finishLater(450); return; }
       afterTurnStart();
@@ -1516,7 +1562,9 @@ function runEnemyTurn(uid) {
       const target = R.getUnit(st, step.targetUid);
       if (target && app.view) app.view.flash(target.uid);
     }
+    if (step.type === 'skill') playSfx('skill');
     const events = R.executeStep(st, step, uid);
+    playEventSounds(events);
     for (const e of events) if (e.uid) app.view && app.view.flash(e.uid);
     if (app.view) app.view.addEvents(events);
     refresh();
@@ -1532,6 +1580,7 @@ function performPlayerAction(fn) {
   const events = fn();
   ui.mode = 'idle';
   if (!events || events.length === 0) { refresh(); return; }
+  playEventSounds(events);
   if (app.view) app.view.addEvents(events);
   refresh();
   if (st.result) { finishLater(650); return; }
@@ -1548,6 +1597,7 @@ function autoEndIfDone() {
   refresh();
   later(() => {
     const events = R.endTurn(st);
+    playEventSounds(events);
     if (app.view) app.view.addEvents(events);
     afterTurnStart();
   }, 420);
@@ -1572,6 +1622,7 @@ function finishBattle() {
   ui.busy = true;
   ui.mode = 'idle';
   const result = st.result || 'draw';
+  playSfx(result === 'win' ? 'victory' : 'defeat');
   let summary = null;
   if (st.isDaily) {
     summary = Save.recordDaily(app.save, st.dailyDate, {
@@ -1780,6 +1831,7 @@ function handleTileClick(tile) {
   // Idle: move if the tile is reachable.
   if (!u.moved && R.reachableTiles(st, u.uid).has(`${tile.x},${tile.y}`)) {
     R.moveUnit(st, u.uid, tile.x, tile.y);
+    playSfx('move');
     refresh();
     autoEndIfDone();
     return;
@@ -1900,6 +1952,7 @@ function endTurnNow() {
   refresh();
   later(() => {
     const events = R.endTurn(st);
+    playEventSounds(events);
     if (app.view) app.view.addEvents(events);
     afterTurnStart();
   }, 200);
@@ -1939,6 +1992,7 @@ function showBattle() {
     btnEnd: $('#btn-end'),
     speedBtn: $('#speed-btn'),
     threatBtn: $('#threat-btn'),
+    soundBtn: $('#sound-btn'),
     activeCard: $('#active-card'),
     inspectCard: $('#inspect-card'),
     queueCard: $('#queue-card'),
@@ -1963,6 +2017,7 @@ function showBattle() {
   el.btnEnd.addEventListener('click', endTurnNow);
   el.speedBtn.addEventListener('click', toggleSpeed);
   el.threatBtn.addEventListener('click', toggleThreat);
+  el.soundBtn.addEventListener('click', toggleSound);
   window.addEventListener('keydown', handleBattleKey);
 
   window.scrollTo(0, 0);
@@ -1990,6 +2045,7 @@ function showBattle() {
 // ---------------------------------------------------------------------------
 export function initApp() {
   app.save = Save.loadSave();
+  setSoundEnabled(app.save.sound);
   preloadPortraits();
   window.addEventListener('hashchange', router);
 

@@ -32,6 +32,7 @@ import {
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
+import { playSfx, setSoundEnabled, soundEnabled } from '../src/audio.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -3358,4 +3359,26 @@ test('finale: Deathwing rises once as the Worldbreaker with summoned brood; both
   assert.ok(!ev2.some(e => e.type === 'phase'));
   assert.equal(boss.alive, false);
   assert.equal(R.checkResult(s), 'win');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.27: sound setting & audio helper safety
+// ---------------------------------------------------------------------------
+test('sound: saved toggle defaults off, sanitises, and audio helpers stay safe headlessly', () => {
+  const save = freshSave();
+  assert.equal(save.sound, false);
+  assert.equal(sanitise({ sound: 1 }).sound, true);
+  assert.equal(sanitise({ sound: 'yes' }).sound, true);
+  assert.equal(sanitise({ sound: 0 }).sound, false);
+  assert.equal(sanitise({}).sound, false);
+
+  setSoundEnabled(true);
+  assert.equal(soundEnabled(), true);
+  assert.doesNotThrow(() => playSfx('hit'));
+  assert.doesNotThrow(() => playSfx('phase'));
+  assert.doesNotThrow(() => playSfx('victory'));
+  setSoundEnabled(false);
+  assert.equal(soundEnabled(), false);
+  assert.doesNotThrow(() => playSfx('victory'));
 });
