@@ -8,6 +8,7 @@ import {
   DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS, STARTER_BOSSES,
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
+  EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -77,6 +78,14 @@ function openMarket() {
     </li>`;
   }).join('');
   const pips = Array.from({ length: FARM_PLOTS_MAX }, (_, i) => `<span class="pip ${i < plots ? 'on' : ''}"></span>`).join('');
+  const itemRows = ITEMS.map((it) => {
+    const stock = Save.itemStock(save, it.id);
+    const afford = (save.gold || 0) >= it.cost;
+    return `<li class="shop-row">
+      <div class="shop-body"><b>${esc(it.name)}</b> <span class="muted small">×${stock} owned</span><p class="muted small">${esc(it.desc)}</p></div>
+      <button class="btn small" type="button" data-buy-item="${it.id}"${afford ? '' : ' disabled'}>Buy · ${it.cost} Gold</button>
+    </li>`;
+  }).join('');
   modal.innerHTML = `
   <div class="modal-card market-card" role="dialog" aria-modal="true" aria-label="Market and Training">
     <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
@@ -93,6 +102,8 @@ function openMarket() {
       <button class="btn small" type="button" data-buy-produce${canProduce ? '' : ' disabled'}>Buy 1 Produce · ${PRODUCE_BUY_COST} Gold</button>
       <span class="muted small">${plots} plot${plots === 1 ? '' : 's'} · +${plots * PRODUCE_PER_PLOT} Produce per win</span>
     </div>
+    <h3>Items <span class="muted small">— held items, equipped per boss on the warband picker, consumed when a battle starts</span></h3>
+    <ul class="shop-list">${itemRows}</ul>
     <h3>Training grounds <span class="muted small">— Produce trains bosses (+${TRAIN_XP} XP each; +${LEVEL_STATS.hp} HP / +${LEVEL_STATS.atk} ATK per level, max Lv ${MAX_LEVEL})</span></h3>
     <ul class="train-list">${rows}</ul>
     <div class="help-footer"><span class="muted small">Battles also grant XP to every boss that fought. Gold and Produce are saved with this slot.</span></div>
@@ -105,6 +116,9 @@ function openMarket() {
   if (produceBtn) produceBtn.addEventListener('click', () => { if (Save.buyProduce(app.save)) rerender(); });
   modal.querySelectorAll('[data-train]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.trainBoss(app.save, btn.dataset.train)) rerender(); });
+  });
+  modal.querySelectorAll('[data-buy-item]').forEach((btn) => {
+    btn.addEventListener('click', () => { if (Save.buyItem(app.save, btn.dataset.buyItem)) rerender(); });
   });
 }
 
@@ -132,7 +146,8 @@ function openHelp() {
       <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add two more objectives: <b>escape</b> (get every surviving boss onto a gate tile) and <b>protect</b> (keep the marked AI ally alive for the required rounds). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
-      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, and spend Produce to train bosses for XP.</li>
+      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP.</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource.</li>
@@ -260,6 +275,7 @@ function openCodex() {
     const owned = b.id in save.roster;
     const link = Save.linkOf(save, b.id);
     const ascended = owned && link >= LINK_MAX;
+    const evolved = owned && link >= EVOLUTION.link && link < LINK_MAX;
     const lvl = owned ? Save.levelOf(save, b.id) : 1;
     const st = owned ? R.playerStats(b.id, link, save.buildings, lvl) : {
       hp: b.hp, atk: b.atk, def: b.def, spd: b.spd, move: b.move, range: b.range,
@@ -267,7 +283,7 @@ function openCodex() {
     const rewardStage = STAGES.find((s) => s.reward === b.id);
     let status;
     if (owned) {
-      status = `<span class="codex-status bound">${ascended ? `★ Ascended · Link 100% · Lv ${lvl}` : `Bound · Link ${link}% · Lv ${lvl}`}</span>`;
+      status = `<span class="codex-status bound">${ascended ? `★ Ascended · Link 100% · Lv ${lvl}` : evolved ? `✦ Evolved · Link ${link}% · Lv ${lvl}` : `Bound · Link ${link}% · Lv ${lvl}`}</span>`;
     } else if (STARTER_BOSSES.includes(b.id)) {
       status = '<span class="codex-status">Starter</span>';
     } else if (rewardStage) {
@@ -279,7 +295,7 @@ function openCodex() {
     const relic = relicId ? RELIC_BY_ID[relicId] : null;
     return `<article class="codex-card ${owned ? 'owned' : ''}" style="--tc:${TYPES[b.type].color}">
       <div class="codex-head">
-        ${medallion(b.id, 'md', ascended)}
+        ${medallion(b.id, `md${evolved ? ' evolved' : ''}`, ascended)}
         <div class="codex-title">
           <div class="codex-name">${esc(b.name)}</div>
           <div class="muted small">${esc(b.epithet)}</div>
@@ -359,12 +375,13 @@ function mapRosterCard(bossId) {
   const relicId = Save.equippedRelic(app.save, bossId);
   const relic = relicId ? RELIC_BY_ID[relicId] : null;
   const ascended = link >= LINK_MAX;
+  const evolved = link >= EVOLUTION.link && link < LINK_MAX;
   return `
   <article class="roster-card static" style="--tc:${TYPES[b.type].color}">
-    ${medallion(bossId, 'lg', ascended)}
+    ${medallion(bossId, `lg${evolved ? ' evolved' : ''}`, ascended)}
     <div class="rc-body">
       <div class="rc-name">${esc(b.name)}</div>
-      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span>${ascended ? ` <span class="ascend-tag">★ Ascended</span>` : ''}${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
+      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span>${ascended ? ` <span class="ascend-tag">★ Ascended</span>` : evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
       ${linkBar(link)}
       ${xpBar(xp)}
       <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
@@ -582,12 +599,22 @@ function pickerCard(bossId) {
   const full = app.squad.length >= SQUAD_CAP && !selected;
   const pick = selected ? app.squad[idx] : null;
   const ascended = link >= LINK_MAX;
+  const evolved = link >= EVOLUTION.link && link < LINK_MAX;
   const ownedRelics = Save.unlockedRelics(app.save);
   const equipped = Save.equippedRelic(app.save, bossId);
+  const equippedItem = Save.equippedItem(app.save, bossId);
+  const hasItems = ITEMS.some((it) => Save.itemStock(app.save, it.id) > 0);
+  const pickChamp = pick && pick.championId ? CHAMPION_BY_ID[pick.championId] : null;
+  const perfect = !!(pickChamp && pickChamp.type === b.type);
   const options = CHAMPIONS.map((c) => {
     const usedByOther = app.squad.some((p) => p.bossId !== bossId && p.championId === c.id);
     const sel = pick && pick.championId === c.id ? ' selected' : '';
-    return `<option value="${c.id}"${sel}${usedByOther ? ' disabled' : ''}>${esc(c.name)} · ${esc(c.skill.name)}${usedByOther ? ' (taken)' : ''}</option>`;
+    return `<option value="${c.id}"${sel}${usedByOther ? ' disabled' : ''}>${esc(c.name)} · ${esc(c.skill.name)} (${esc(TYPES[c.type] ? TYPES[c.type].name : '')})${usedByOther ? ' (taken)' : ''}</option>`;
+  }).join('');
+  const itemOptions = ITEMS.map((it) => {
+    const avail = Save.availableItemCount(app.save, it.id, bossId);
+    const sel = equippedItem === it.id ? ' selected' : '';
+    return `<option value="${it.id}"${sel}${avail < 1 && equippedItem !== it.id ? ' disabled' : ''}>${esc(it.name)} ×${avail} — ${esc(it.desc)}</option>`;
   }).join('');
   const relicOptions = ownedRelics.map((r) => {
     const usedByOther = app.save.equipment && Object.entries(app.save.equipment).some(([bid, rid]) => bid !== bossId && rid === r.id);
@@ -597,10 +624,10 @@ function pickerCard(bossId) {
   return `
   <div class="roster-card pick ${selected ? 'selected' : ''} ${full ? 'dim' : ''}" data-boss="${bossId}" role="button" tabindex="0" aria-pressed="${selected}" style="--tc:${TYPES[b.type].color}">
     <div class="rc-head">
-      ${medallion(bossId, 'lg', ascended)}
+      ${medallion(bossId, `lg${evolved ? ' evolved' : ''}`, ascended)}
       <div class="rc-body">
         <div class="rc-name">${esc(b.name)} <em>${esc(b.epithet)}</em></div>
-        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span>${ascended ? ' <span class="ascend-tag">★ Ascended</span>' : ''}</div>
+        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span>${ascended ? ' <span class="ascend-tag">★ Ascended</span>' : evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${perfect ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}</div>
         ${linkBar(link)}
         ${xpBar(xp)}
       </div>
@@ -610,6 +637,8 @@ function pickerCard(bossId) {
     <div class="rc-skill"><b>${esc(b.skill.name)}</b> <span class="muted">(CD ${Math.max(1, b.skill.cd - (ascended ? ASCENSION.cdReduction : 0))}${ascended ? ' · ascended' : ''})</span><br>${esc(b.skill.desc)}</div>
     ${ascended ? `<div class="ascend-note">★ ${esc(ASCENSION.desc)}</div>` : ''}
     ${selected ? `<label class="champ-row" data-stop="1"><span>Champion</span><select data-champ="${bossId}" aria-label="Champion for ${esc(b.name)}">${options}</select></label>` : ''}
+    ${selected ? `<div class="perfect-note${perfect ? ' on' : ''}">${perfect ? `★ Perfect Link — ${esc(pickChamp.name)} matches ${esc(b.name)}'s element (+${PERFECT_LINK.linkBonus} Link per win).` : `Pair a ${esc(TYPES[b.type].name)} champion for Perfect Link (+${PERFECT_LINK.linkBonus} Link per win).`}</div>` : ''}
+    ${selected && (hasItems || equippedItem) ? `<label class="champ-row relic-row" data-stop="1"><span>Item</span><select data-item="${bossId}" aria-label="Held item for ${esc(b.name)}"><option value="">None</option>${itemOptions}</select></label>` : ''}
     ${selected && ownedRelics.length ? `<label class="champ-row relic-row" data-stop="1"><span>Relic</span><select data-relic="${bossId}" aria-label="Relic for ${esc(b.name)}"><option value="">None</option>${relicOptions}</select></label>` : ''}
   </div>`;
 }
@@ -629,11 +658,16 @@ function renderSquadPickers() {
         const c = CHAMPION_BY_ID[p.championId];
         const relId = Save.equippedRelic(app.save, p.bossId);
         const rel = relId ? RELIC_BY_ID[relId] : null;
-        const ascended = Save.linkOf(app.save, p.bossId) >= LINK_MAX;
+        const pLink = Save.linkOf(app.save, p.bossId);
+        const ascended = pLink >= LINK_MAX;
+        const evolved = pLink >= EVOLUTION.link && pLink < LINK_MAX;
         const lvl = Save.levelOf(app.save, p.bossId);
+        const itemId = Save.equippedItem(app.save, p.bossId);
+        const item = itemId ? ITEM_BY_ID[itemId] : null;
+        const perfect = c && c.type === b.type;
         return `<li style="--tc:${TYPES[b.type].color}">
-          ${medallion(p.bossId, 'sm', ascended)}
-          <div class="wb-body"><b>${esc(b.name)}${ascended ? ' ★' : ''}</b><span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}${rel ? ` · ${esc(rel.name)}` : ''} · Lv ${lvl}</span></div>
+          ${medallion(p.bossId, `sm${evolved ? ' evolved' : ''}`, ascended)}
+          <div class="wb-body"><b>${esc(b.name)}${ascended ? ' ★' : ''}</b><span class="muted small">${esc(c.name)}${perfect ? ' ★' : ''} · ${esc(c.skill.name)}${rel ? ` · ${esc(rel.name)}` : ''}${item ? ` · ${esc(item.name)}` : ''} · Lv ${lvl}</span></div>
           <span class="order-num">${i + 1}</span>
         </li>`;
       }).join('');
@@ -653,6 +687,13 @@ function freeChampion() {
   const used = new Set(app.squad.map((p) => p.championId));
   const c = CHAMPIONS.find((ch) => !used.has(ch.id));
   return (c || CHAMPIONS[0]).id;
+}
+
+function setItem(bossId, itemId) {
+  if (!app.save.itemEquip) app.save.itemEquip = {};
+  if (!itemId) { delete app.save.itemEquip[bossId]; Save.persistSave(app.save); renderSquadPickers(); return; }
+  Save.setEquippedItem(app.save, bossId, itemId);
+  renderSquadPickers();
 }
 
 function setRelic(bossId, relicId) {
@@ -762,6 +803,8 @@ function showSquad(stageId) {
     if (card) { e.preventDefault(); togglePick(card.dataset.boss); }
   });
   grid.addEventListener('change', (e) => {
+    const itemSel = e.target.closest('select[data-item]');
+    if (itemSel) { setItem(itemSel.dataset.item, itemSel.value); return; }
     const relicSel = e.target.closest('select[data-relic]');
     if (relicSel) { setRelic(relicSel.dataset.relic, relicSel.value); return; }
     const sel = e.target.closest('select[data-champ]');
@@ -803,7 +846,9 @@ function startBattle(stageId) {
   const squad = app.squad.map((p) => ({
     ...p,
     relicId: Save.equippedRelic(app.save, p.bossId),
+    itemId: Save.consumeItemForBattle(app.save, p.bossId),
   }));
+  Save.persistSave(app.save);
   app.battle = R.createBattle({
     stageId, squad, linkMap: app.save.roster,
     difficulty: app.save.difficulty,
@@ -973,11 +1018,12 @@ function unitCardHtml(u) {
   const statusTags = statusTagsHtml(u);
   const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
   const relic = u.relicId ? RELIC_BY_ID[u.relicId] : null;
+  const item = u.itemId ? ITEM_BY_ID[u.itemId] : null;
   return `
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
-    ${medallion(u.bossId, 'md', !!u.ascended)}
+    ${medallion(u.bossId, `md${u.evolved ? ' evolved' : ''}`, !!u.ascended)}
     <div class="card-title">
-      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
       <div class="ct-sub">${esc(b.epithet)}</div>
       <div class="ct-tags">${typeChip(b.type)}<span class="${u.team === 'player' ? 't-player' : 't-enemy'}">${u.team === 'player' ? 'Your warband' : 'Enemy'}</span></div>
     </div>
@@ -996,7 +1042,9 @@ function unitCardHtml(u) {
     <p>${esc(skill.desc)}</p>
   </div>
   ${relic ? `<div class="relic-block"><b>${esc(relic.name)}</b> — ${esc(relic.desc)}</div>` : ''}
-  ${u.ascended ? `<div class="ascend-block"><b>★ Ascended</b> — +10% HP/ATK, +15% Boss Skill power, −1 cooldown.</div>` : ''}
+  ${item ? `<div class="item-block"><b>${esc(item.name)}${u.itemUsed ? ' (used)' : ''}</b> — ${esc(item.desc)}</div>` : ''}
+  ${u.perfectLink ? `<div class="perfect-block"><b>★ Perfect Link</b> — champion matches element (+${PERFECT_LINK.linkBonus} Link per victory).</div>` : ''}
+  ${u.ascended ? `<div class="ascend-block"><b>★ Ascended</b> — +10% HP/ATK, +15% Boss Skill power, −1 cooldown.</div>` : u.evolved ? `<div class="ascend-block"><b>✦ Evolved</b> — +8% HP/ATK at Link 50.</div>` : ''}
   ${champ ? `<div class="skill-block champ">
     <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : 'Once per battle'}</span></div>
     <p>${esc(champ.skill.desc)}</p>
@@ -1013,7 +1061,7 @@ function queueHtml(st) {
     const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
     rows.push(`
       <li class="tq-row ${active ? 'now' : ''} ${u.team === 'enemy' ? 'foe' : ''}" style="--tc:${TYPES[b.type].color}">
-        ${medallion(u.bossId, 'xs', !!u.ascended)}
+        ${medallion(u.bossId, `xs${u.evolved ? ' evolved' : ''}`, !!u.ascended)}
         <span class="tq-name">${esc(b.name)}</span>
         <span class="tq-hp"><i style="width:${pct}%"></i></span>
         <span class="tq-spd">${u.spd}</span>
@@ -1416,6 +1464,18 @@ function finishBattle() {
   refresh();
 }
 
+function linkGainHtml(g, summary) {
+  const b = BOSSES[g.bossId];
+  const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
+  const justEvolved = g.before < EVOLUTION.link && g.after >= EVOLUTION.link && g.after < LINK_MAX;
+  const up = justAscended ? 'ASCENDED ★' : justEvolved ? 'EVOLVED ✦' : g.after > g.before ? `+${g.after - g.before}` : 'max';
+  const xg = summary && summary.xpGains ? summary.xpGains.find((x) => x.bossId === g.bossId) : null;
+  const lvUp = xg && xg.levelAfter > xg.levelBefore ? ` <em class="gain">Lv ${xg.levelBefore} → ${xg.levelAfter}</em>` : '';
+  const evolved = g.after >= EVOLUTION.link && g.after < LINK_MAX;
+  const pl = g.perfect ? ' <em class="gain">PERFECT LINK</em>' : '';
+  return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, `sm${evolved ? ' evolved' : ''}`, g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em>${lvUp}${pl}</span></li>`;
+}
+
 function renderResult(result, summary, st) {
   const el = app.battleEls.result;
   if (!el) return;
@@ -1439,14 +1499,7 @@ function renderResult(result, summary, st) {
     return;
   }
   if (result === 'win' && trialDef) {
-    const gains = (summary && summary.linkGains ? summary.linkGains : []).map((g) => {
-      const b = BOSSES[g.bossId];
-      const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
-      const up = justAscended ? 'ASCENDED ★' : g.after > g.before ? `+${g.after - g.before}` : 'max';
-      const xg = summary && summary.xpGains ? summary.xpGains.find((x) => x.bossId === g.bossId) : null;
-      const lvUp = xg && xg.levelAfter > xg.levelBefore ? ` <em class="gain">Lv ${xg.levelBefore} → ${xg.levelAfter}</em>` : '';
-      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm', g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em>${lvUp}</span></li>`;
-    }).join('');
+    const gains = (summary && summary.linkGains ? summary.linkGains : []).map((g) => linkGainHtml(g, summary)).join('');
     el.innerHTML = `
       <div class="result-inner win">
         <p class="kicker">Side Trial cleared</p>
@@ -1463,14 +1516,7 @@ function renderResult(result, summary, st) {
   }
   if (result === 'win') {
     const complete = Save.isCampaignComplete(app.save);
-    const gains = (summary ? summary.linkGains : []).map((g) => {
-      const b = BOSSES[g.bossId];
-      const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
-      const up = justAscended ? 'ASCENDED ★' : g.after > g.before ? `+${g.after - g.before}` : 'max';
-      const xg = summary && summary.xpGains ? summary.xpGains.find((x) => x.bossId === g.bossId) : null;
-      const lvUp = xg && xg.levelAfter > xg.levelBefore ? ` <em class="gain">Lv ${xg.levelBefore} → ${xg.levelAfter}</em>` : '';
-      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm', g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em>${lvUp}</span></li>`;
-    }).join('');
+    const gains = (summary ? summary.linkGains : []).map((g) => linkGainHtml(g, summary)).join('');
     const newBoss = summary && summary.newBoss ? BOSSES[summary.newBoss] : null;
     el.innerHTML = `
       <div class="result-inner win">

@@ -6,7 +6,7 @@ import {
   BUILDING_BY_ID, BUILDINGS, RENOWN_REWARDS, LINK_MAX, TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
-  NEW_GAME_PLUS,
+  NEW_GAME_PLUS, CHAMPION_BY_ID, PERFECT_LINK, ITEMS, ITEM_BY_ID,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 
@@ -43,6 +43,7 @@ export function freshSave() {
     roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY,
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
+    items: freshItems(), itemEquip: {},
     ngPlus: 0,
     daily: freshDaily(), trials: [], version: 1,
   };
@@ -56,6 +57,12 @@ function freshBuildings() {
 
 function freshDaily() {
   return { date: null, cleared: false, rounds: null, survivors: null };
+}
+
+function freshItems() {
+  const out = {};
+  for (const it of ITEMS) out[it.id] = 0;
+  return out;
 }
 
 export function sanitise(data) {
@@ -115,6 +122,23 @@ export function sanitise(data) {
   const produce = toNonNegInt(data.produce);
   const farm = Math.min(FARM_PLOTS_MAX, toNonNegInt(data.farm));
   const ngPlus = Math.min(NEW_GAME_PLUS.maxLevel, toNonNegInt(data.ngPlus));
+  const items = freshItems();
+  if (data.items && typeof data.items === 'object') {
+    for (const it of ITEMS) {
+      if (it.id in data.items) items[it.id] = Math.min(99, toNonNegInt(data.items[it.id]));
+    }
+  }
+  const itemEquip = {};
+  if (data.itemEquip && typeof data.itemEquip === 'object') {
+    const usedCount = {};
+    for (const [bossId, itemId] of Object.entries(data.itemEquip)) {
+      if (!(bossId in roster) || !ITEM_BY_ID[itemId]) continue;
+      usedCount[itemId] = usedCount[itemId] || 0;
+      if (usedCount[itemId] >= items[itemId]) continue; // cannot equip more copies than owned
+      itemEquip[bossId] = itemId;
+      usedCount[itemId] += 1;
+    }
+  }
   const xp = {};
   if (data.xp && typeof data.xp === 'object') {
     for (const [bossId, raw] of Object.entries(data.xp)) {
@@ -134,6 +158,8 @@ export function sanitise(data) {
     produce,
     farm,
     xp,
+    items,
+    itemEquip,
     ngPlus,
     daily,
     trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
@@ -362,6 +388,67 @@ export function buyProduce(save) {
   return true;
 }
 
+export function itemStock(save, id) {
+  return Math.max(0, Math.floor((save.items && save.items[id]) || 0));
+}
+
+export function availableItemCount(save, id, excludeBossId = null) {
+  const used = Object.entries(save.itemEquip || {}).filter(([bid, rid]) => rid === id && bid !== excludeBossId).length;
+  return Math.max(0, itemStock(save, id) - used);
+}
+
+export function equippedItem(save, bossId) {
+  const id = save.itemEquip ? save.itemEquip[bossId] : null;
+  if (!id || !ITEM_BY_ID[id]) return null;
+  return availableItemCount(save, id, bossId) > 0 ? id : null;
+}
+
+export function buyItem(save, id) {
+  const def = ITEM_BY_ID[id];
+  if (!def) return false;
+  if ((save.gold || 0) < def.cost) return false;
+  save.gold -= def.cost;
+  if (!save.items) save.items = freshItems();
+  save.items[id] = (save.items[id] || 0) + 1;
+  persistSave(save);
+  return true;
+}
+
+export function setEquippedItem(save, bossId, itemId) {
+  if (!(bossId in save.roster)) return false;
+  if (!save.itemEquip) save.itemEquip = {};
+  if (!itemId) {
+    delete save.itemEquip[bossId];
+    persistSave(save);
+    return true;
+  }
+  if (!ITEM_BY_ID[itemId]) return false;
+  if (availableItemCount(save, itemId, bossId) < 1) return false;
+  save.itemEquip[bossId] = itemId;
+  persistSave(save);
+  return true;
+}
+
+// Consumes one copy of the boss's held item for an upcoming battle and returns
+// its id. Equipment for an item is cleared when stock runs out.
+export function consumeItemForBattle(save, bossId) {
+  const id = save.itemEquip ? save.itemEquip[bossId] : null;
+  if (!id || !ITEM_BY_ID[id]) return null;
+  const stock = itemStock(save, id);
+  if (stock <= 0) {
+    delete save.itemEquip[bossId];
+    return null;
+  }
+  if (!save.items) save.items = freshItems();
+  save.items[id] = stock - 1;
+  if (save.items[id] <= 0) {
+    for (const [bid, rid] of Object.entries(save.itemEquip || {})) {
+      if (rid === id) delete save.itemEquip[bid];
+    }
+  }
+  return id;
+}
+
 export function trainBoss(save, bossId) {
   if (!(bossId in save.roster)) return false;
   if ((save.produce || 0) < TRAIN_COST) return false;
@@ -386,10 +473,13 @@ export function applyVictory(save, stageId, squad, opts = {}) {
     if (!pick || seen.has(pick.bossId)) continue;
     seen.add(pick.bossId);
     if (!(pick.bossId in save.roster)) continue;
+    const champ = pick.championId ? CHAMPION_BY_ID[pick.championId] : null;
+    const perfect = !!(champ && champ.type === BOSSES[pick.bossId].type);
+    const gain = linkGain + (perfect ? PERFECT_LINK.linkBonus : 0);
     const before = save.roster[pick.bossId];
-    const after = Math.min(LINK_MAX, before + linkGain);
+    const after = Math.min(LINK_MAX, before + gain);
     save.roster[pick.bossId] = after;
-    linkGains.push({ bossId: pick.bossId, before, after });
+    linkGains.push({ bossId: pick.bossId, before, after, perfect });
   }
   let newBoss = null;
   if (stage.reward && !(stage.reward in save.roster)) {
@@ -428,10 +518,13 @@ export function applyTrialVictory(save, trialId, squad, opts = {}) {
     if (!pick || seen.has(pick.bossId)) continue;
     seen.add(pick.bossId);
     if (!(pick.bossId in save.roster)) continue;
+    const champ = pick.championId ? CHAMPION_BY_ID[pick.championId] : null;
+    const perfect = !!(champ && champ.type === BOSSES[pick.bossId].type);
+    const gain = linkGain + (perfect ? PERFECT_LINK.linkBonus : 0);
     const before = save.roster[pick.bossId];
-    const after = Math.min(LINK_MAX, before + linkGain);
+    const after = Math.min(LINK_MAX, before + gain);
     save.roster[pick.bossId] = after;
-    linkGains.push({ bossId: pick.bossId, before, after });
+    linkGains.push({ bossId: pick.bossId, before, after, perfect });
   }
   const renownGain = (firstClear ? TRIAL_REWARDS.firstClear : TRIAL_REWARDS.replay)
     + (opts.difficulty === 'heroic' ? TRIAL_REWARDS.heroicBonus : 0);

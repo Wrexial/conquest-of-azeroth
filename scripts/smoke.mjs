@@ -531,8 +531,8 @@ async function main() {
       await cdp.eval(`document.querySelector('[data-market]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
       await sleep(180);
-      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled })`);
-      if (marketUi.title !== 'Market & Training' || marketUi.train !== 4 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false) {
+      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length })`);
+      if (marketUi.title !== 'Market & Training' || marketUi.train !== 4 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false || marketUi.shopItems !== 3) {
         throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
       }
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
@@ -565,6 +565,9 @@ async function main() {
       if (info2.cards !== 4 || info2.picked !== 4 || info2.enemies !== 4) throw new Error(`Act 2 picker wrong: ${JSON.stringify(info2)}`);
       if (info2.relicSelects !== 4 || !info2.relicOptions.includes('warsong')) throw new Error(`Act 2 should offer the unlocked relic: ${JSON.stringify(info2)}`);
       log('   relics: warsong select shown on selected cards');
+      const perfectUi = await cdp.eval(`({ notes: document.querySelectorAll('.perfect-note').length, tags: document.querySelectorAll('.perfect-tag').length })`);
+      if (perfectUi.notes !== 4) throw new Error(`picker should show Perfect Link hints on 4 selected cards: ${JSON.stringify(perfectUi)}`);
+      log('   perfect link: hints shown on the 4 selected cards (' + perfectUi.tags + ' matching pair(s))');
 
       // Reload on the squad route: deep link should still work and keep saved progress.
       log('7. Reload / deep-link check');
@@ -587,7 +590,10 @@ async function main() {
       const seeded = {
         roster: { patchwerk: 100, sindragosa: 48, alakir: 48, ragnaros: 46, lichking: 58, illidan: 58, cthun: 34, thunderaan: 34, yogg: 34, kiljaeden: 22, deathwing: 10 },
         cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell'],
-        helpSeen: true, fast: true, version: 1,
+        helpSeen: true, fast: true,
+        items: { potion: 1, guard: 0, booster: 0 },
+        itemEquip: {},
+        version: 1,
       };
       await cdp.eval(`localStorage.setItem('conquest-of-azeroth.save.v1', ${JSON.stringify(JSON.stringify(seeded))})`);
       // Reload so the app boots from the seeded save, then route in-app.
@@ -643,6 +649,15 @@ async function main() {
         throw new Error(`relic equip failed: ${JSON.stringify(relicEq)}`);
       }
       log('   relic equipped: yogg -> Timeless Hourglass');
+      const itemSelectCount = await cdp.eval(`document.querySelectorAll('select[data-item]').length`);
+      if (itemSelectCount !== 4) throw new Error(`expected 4 item selects, got ${itemSelectCount}`);
+      await cdp.eval(`(() => { const sel = document.querySelector('select[data-item="yogg"]'); sel.value = 'potion'; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await sleep(220);
+      const itemEq = await cdp.eval(`({ saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').itemEquip, selected: document.querySelector('select[data-item="yogg"]')?.value })`);
+      if (!itemEq.saved || itemEq.saved.yogg !== 'potion' || itemEq.selected !== 'potion') {
+        throw new Error(`item equip failed: ${JSON.stringify(itemEq)}`);
+      }
+      log('   item equipped: yogg -> Potion');
       await checkPortraits('Ulduar picker', 16); // 11 roster cards + 5 enemy rows
       await shot('12-squad-ulduar');
 
@@ -654,9 +669,10 @@ async function main() {
       log('  ', JSON.stringify(ulduar));
       if (ulduar.enemies !== 'cultist,cultist,ghoul,stormcaller,yogg') throw new Error(`Ulduar enemies wrong: ${ulduar.enemies}`);
       if (ulduar.players !== 'yogg,illidan,thunderaan,lichking') throw new Error(`Ulduar warband wrong: ${ulduar.players}`);
-      const relicBattle = await cdp.eval(`(() => { const { app } = window.__conquest; const u = app.battle.units.find(x => x.team === 'player' && x.bossId === 'yogg'); return u ? { relicId: u.relicId, cd: u.skillCdMax } : null; })()`);
+      const relicBattle = await cdp.eval(`(() => { const { app } = window.__conquest; const u = app.battle.units.find(x => x.team === 'player' && x.bossId === 'yogg'); const save = JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}'); return u ? { relicId: u.relicId, cd: u.skillCdMax, itemId: u.itemId, potionStock: save.items?.potion } : null; })()`);
       if (!relicBattle || relicBattle.relicId !== 'hourglass' || relicBattle.cd !== 2) throw new Error(`relic not applied in battle: ${JSON.stringify(relicBattle)}`);
-      log('   relic applied in battle: yogg skill cooldown 3 -> 2');
+      if (relicBattle.itemId !== 'potion' || relicBattle.potionStock !== 0) throw new Error(`item not applied/consumed in battle: ${JSON.stringify(relicBattle)}`);
+      log('   relic applied in battle: yogg skill cooldown 3 -> 2 · Potion held and consumed (stock 1 -> 0)');
       await checkPortraits('Ulduar battle', 7);
       await shot('13-battle-ulduar');
 

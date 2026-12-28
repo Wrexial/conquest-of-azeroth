@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **8 Acts** in v0.17 (room for 8–10 more in later milestones) |
+| 17 kingdoms | **8 Acts** in v0.18 (room for 8–10 more in later milestones) |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -208,7 +208,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.17 — shipped)
+## 5. Scope (v0.18 — shipped)
 
 **In**
 - 8 acts with hand-built maps, distinct enemy compositions, escalating power and four
@@ -243,7 +243,7 @@ reproducible and testable.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
 - Help modal with the element table, terrain, statuses, objectives and controls.
 - Responsive layout down to phone widths; reduced-motion respected on the backdrop.
-- 92 engine/AI/portrait/save/daily/trial/economy/NG+ tests (`node --test`), a balance report script (sequential campaign
+- 95 engine/AI/portrait/save/daily/trial/economy/NG+/affinity/item tests (`node --test`), a balance report script (sequential campaign
   with Link accumulation + fresh-roster runs + sensitivity probe), and a headless-Chrome
   smoke test that plays a whole battle through real mouse input (including Undo, Speed,
   the keyboard cursor and the Threat overlay), then seeds a full roster to check Ulduar,
@@ -254,7 +254,7 @@ reproducible and testable.
 - Recruiting generic enemies mid-battle, overworld travel, story/dialogue (M3).
 - Remaining M2 depth: protect-an-ally/escape objectives, more skill shapes (summons),
   a two-boss finale.
-- Audio, animated sprites and per-region tile art (v0.17 uses original SVG boss portraits + procedural canvas terrain).
+- Audio, animated sprites and per-region tile art (v0.18 uses original SVG boss portraits + procedural canvas terrain).
 
 **Explicit non-goals**
 - Multiplayer, accounts, server-side saves, analytics, monetisation.
@@ -280,7 +280,7 @@ src/
   app.js            hash router, screens (map / picker / battle), DOM refresh,
                     battle flow orchestration, timers and teardown
   main.js           boot + error fallback
-tests/engine.test.mjs   92 node:test cases over data, rules, AI, daily, trials, economy, NG+, saves and portraits
+tests/engine.test.mjs   95 node:test cases over data, rules, AI, daily, trials, economy, NG+, affinity/items, saves and portraits
 scripts/smoke.mjs       headless-Chrome end-to-end playthrough with screenshots
 scripts/balance.mjs     AI-vs-AI campaign + sensitivity report
 server.mjs              zero-dependency local static server (`npm start`)
@@ -299,7 +299,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 92 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 95 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -332,6 +332,21 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.18 — Pokémon Conquest mechanics audit pass**
+- **Champion type affinity + Perfect Link**: each champion has an element (Kaelen/Fire,
+  Brenna/Iron, Sable/Storm, Oren/Frost); pairing a champion with a same-element boss marks
+  a Perfect Link and grants +2 extra Link per campaign/trial victory. UI hints on the
+  picker, tags in warband/unit cards and result rows; battle stat effect intentionally
+  omitted because the AI balance campaign is tuned around base stats.
+- **Mid-Link evolution**: Link 50–99 grants +8% HP/ATK (`EVOLUTION`), replaced by the
+  existing +10% Ascension at Link 100; evolved medallion ring/✦, canvas halo, roster/
+  picker/codex/card tags and result `EVOLVED ✦` notice.
+- **Held items shop**: Potion (20g, auto-heal 25 HP once at ≤50%), Guard Charm (25g,
+  starts with a 15 Shield), Omni Booster (35g, +3 ATK/+3 DEF). `save.items`/`itemEquip`
+  sanitised and stock-limited; equip on the picker, consumed at battle start via
+  `consumeItemForBattle`; engine effects in `makeUnit`/`damageUnit`; Market section and
+  battle item card blocks; smoke covers equip, battle application and consumption.
 
 **Shipped in v0.17**
 - **New Game+** (M3): `save.ngPlus` (sanitised 0–10) with `canBeginNewGamePlus` /
@@ -461,6 +476,9 @@ netlify.toml            publish = "." + security/cache headers
 - ~~**Ascension**~~ — shipped in v0.9 (automatic at Link 100 with gold medallion + skill upgrade).
 - **Mid-battle recruiting**: optional side objective to recruit a lesser boss.
 - **Story beats**: short dialogue vignettes before/after each act; ~~boss codex~~ shipped in v0.12.
+- **Conquest systems still open**: Warrior/Warlord evolution and type-based perfect-link families,
+  Kingdom building slots per realm, mid-battle recruiting, items with more varied triggers,
+  and Energy/stamina/rest mechanics.
 - ~~**Daily seeded challenge**~~ — shipped in v0.13 as the Daily Trial (fixed squad/map,
   once-per-day Renown); endless gauntlet and New Game+ affixes remain open.
 - ~~**Multiple save slots**~~ shipped in v0.14; ~~save export/import~~ shipped in v0.10.
@@ -487,7 +505,7 @@ netlify.toml            publish = "." + security/cache headers
   first — so it underestimates human performance but reliably flags unwinnable acts
   and stalemates. Act 1 is set to 85% enemy power after the AI player lost 10 of 16 test
   lineups at 100%; at 85% it wins 15 of 16.
-- **v0.17 balance**: the sequential campaign run (Link and recruits accumulating the way
+- **v0.18 balance**: the sequential campaign run (Link and recruits accumulating the way
   they do for a player) wins **8/8 acts** for the AI-controlled player, ending with a
   roster where the most-used bosses are at Link 46–60. The fresh-roster probe (no Link
   levels) wins acts 1–7 and loses the finale, which is intended: Act 8 is tuned to assume
@@ -503,7 +521,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 8/8 winnable.
-- **Known limitations of v0.17**: no sound; enemy champions are limited to two late-act
+- **Known limitations of v0.18**: no sound; enemy champions are limited to two late-act
   units (they still obey Silence); the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic has no extra
   reward beyond challenge; line-of-sight sampling can be blocked by walls that only clip a corner of

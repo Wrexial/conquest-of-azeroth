@@ -8,7 +8,8 @@ import {
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
-  NEW_GAME_PLUS,
+  NEW_GAME_PLUS, EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID,
+  POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
@@ -19,6 +20,7 @@ import {
   isTrialUnlocked, isTrialCleared, applyTrialVictory,
   xpOf, xpInfo, levelOf, grantXP, farmCost, buyFarmPlot, buyProduce, trainBoss,
   canBeginNewGamePlus, beginNewGamePlus, MAX_NG_PLUS, ngPlusMult,
+  itemStock, availableItemCount, equippedItem, buyItem, setEquippedItem, consumeItemForBattle,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 
@@ -163,6 +165,7 @@ test('data: bosses and champions are internally consistent', () => {
     assert.ok(!champIds.has(c.id));
     champIds.add(c.id);
     assert.ok(c.skill.name && c.skill.desc && c.skill.value > 0);
+    assert.ok(TYPES[c.type], `${c.id}: champion affinity type valid`);
   }
   assert.equal(CHAMPIONS.length, 4);
   assert.ok(BOSSES.ragnaros.skill.shape === 'burst' && BOSSES.sindragosa.skill.slow);
@@ -208,9 +211,11 @@ test('createBattle: units, stats and link scaling', () => {
   assert.equal(patch.bossId, 'patchwerk');
   assert.equal(patch.championId, 'brenna');
   assert.equal(patch.def, BOSSES.patchwerk.def, 'def is not scaled');
-  assert.equal(patch.maxHp, Math.round(BOSSES.patchwerk.hp * 1.2), 'link 50 = +20% hp');
+  assert.equal(patch.maxHp, Math.round(Math.round(BOSSES.patchwerk.hp * 1.2) * EVOLUTION.hpAtkMult), 'link 50 = +20% hp then evolved +8%');
   assert.equal(patch.hp, patch.maxHp);
-  assert.equal(patch.atk, Math.round(BOSSES.patchwerk.atk * 1.2));
+  assert.equal(patch.atk, Math.round(Math.round(BOSSES.patchwerk.atk * 1.2) * EVOLUTION.hpAtkMult));
+  assert.equal(patch.evolved, true, 'Link 50 triggers evolution');
+  assert.equal(patch.perfectLink, true, 'Brenna (Iron) + Patchwerk (Iron) = Perfect Link');
 
   // Enemies use stage scale on hp/atk but keep base def.
   const ragnaros = enemies.find(u => u.bossId === 'ragnaros');
@@ -2723,4 +2728,130 @@ test('new game+: enemy scaling stacks with stage scale and Heroic, never affects
   assert.equal(ng1.units.find(u => u.uid === 'p0').maxHp, normal.units.find(u => u.uid === 'p0').maxHp);
   assert.equal(R.createBattle({ stageId: 'molten-core', squad: SQUAD3, ngPlus: 999 }).ngPlus, MAX_NG_PLUS);
   assert.equal(R.createBattle({ stageId: 'molten-core', squad: SQUAD3, ngPlus: 'x' }).ngPlus, 0);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.18: Perfect Link, evolution, held items
+// ---------------------------------------------------------------------------
+test('perfect link: matching champion gives +2 extra Link per win (campaign and trial), mismatches do not', () => {
+  const save = freshSave();
+  // Patchwerk (Iron) + Brenna (Iron) is a Perfect Link; Sindragosa (Frost) + Kaelen (Fire) is not.
+  const squad = [
+    { bossId: 'patchwerk', championId: 'brenna' },
+    { bossId: 'sindragosa', championId: 'kaelen' },
+  ];
+  const res = applyVictory(save, 'molten-core', squad, { difficulty: 'normal' });
+  const patchGain = res.linkGains.find(g => g.bossId === 'patchwerk');
+  const sinGain = res.linkGains.find(g => g.bossId === 'sindragosa');
+  assert.equal(patchGain.perfect, true);
+  assert.equal(patchGain.after, LINK_PER_WIN + PERFECT_LINK.linkBonus);
+  assert.equal(sinGain.perfect, false);
+  assert.equal(sinGain.after, LINK_PER_WIN);
+
+  const save2 = freshSave();
+  const tr = applyTrialVictory(save2, 'trial-escape', squad, { difficulty: 'normal' });
+  assert.equal(tr.linkGains.find(g => g.bossId === 'patchwerk').after, LINK_PER_WIN + PERFECT_LINK.linkBonus);
+  assert.equal(tr.linkGains.find(g => g.bossId === 'sindragosa').after, LINK_PER_WIN);
+
+  const s = R.createBattle({ stageId: 'molten-core', squad, linkMap: {} });
+  assert.equal(R.getUnit(s, 'p0').perfectLink, true);
+  assert.equal(R.getUnit(s, 'p1').perfectLink, false);
+});
+
+test('evolution: Link 50–99 grants +8% HP/ATK, Ascension at 100 replaces it with +10%', () => {
+  const base = BOSSES.patchwerk;
+  assert.equal(R.playerStats('patchwerk', 49).hp, Math.round(base.hp * (1 + 0.49 * 0.4)));
+  const lv50 = R.playerStats('patchwerk', 50);
+  assert.equal(lv50.hp, Math.round(Math.round(base.hp * 1.2) * EVOLUTION.hpAtkMult));
+  assert.equal(lv50.atk, Math.round(Math.round(base.atk * 1.2) * EVOLUTION.hpAtkMult));
+  const lv99 = R.playerStats('patchwerk', 99);
+  assert.equal(lv99.hp, Math.round(Math.round(base.hp * (1 + 0.99 * 0.4)) * EVOLUTION.hpAtkMult));
+  const lv100 = R.playerStats('patchwerk', 100);
+  assert.equal(lv100.hp, Math.round(Math.round(base.hp * 1.4) * 1.1), 'ascension replaces evolution at 100');
+
+  const s50 = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null }], linkMap: { patchwerk: 50 } });
+  const s100 = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null }], linkMap: { patchwerk: 100 } });
+  assert.equal(R.getUnit(s50, 'p0').evolved, true);
+  assert.equal(R.getUnit(s50, 'p0').ascended, false);
+  assert.equal(R.getUnit(s100, 'p0').ascended, true);
+  assert.equal(R.getUnit(s100, 'p0').evolved, false);
+});
+
+test('held items: market purchases, equip/stock rules, consumption and battle effects', () => {
+  assert.equal(ITEMS.length, 3);
+  for (const it of ITEMS) {
+    assert.ok(ITEM_BY_ID[it.id]);
+    assert.ok(it.name && it.desc && it.cost > 0);
+  }
+  const save = freshSave();
+  assert.deepEqual(save.items, { potion: 0, guard: 0, booster: 0 });
+  assert.deepEqual(save.itemEquip, {});
+  assert.equal(buyItem(save, 'potion'), false, 'cannot buy without Gold');
+  save.gold = 100;
+  assert.equal(buyItem(save, 'potion'), true);
+  assert.equal(itemStock(save, 'potion'), 1);
+  assert.equal(save.gold, 100 - ITEM_BY_ID.potion.cost);
+  assert.equal(buyItem(save, 'guard'), true);
+  assert.equal(buyItem(save, 'booster'), true);
+
+  assert.equal(setEquippedItem(save, 'patchwerk', 'potion'), true);
+  assert.equal(equippedItem(save, 'patchwerk'), 'potion');
+  // Only one potion owned: another boss cannot also equip it.
+  assert.equal(setEquippedItem(save, 'sindragosa', 'potion'), false);
+  assert.equal(availableItemCount(save, 'potion', 'sindragosa'), 0);
+  assert.equal(setEquippedItem(save, 'sindragosa', 'guard'), true);
+  assert.equal(setEquippedItem(save, 'nope', 'guard'), false);
+
+  // Sanitise drops over-equipping and invalid entries.
+  const clean = sanitise({
+    roster: { patchwerk: 0, sindragosa: 0, alakir: 0 },
+    items: { potion: 1, guard: 0, booster: 2, nope: 5 },
+    itemEquip: { patchwerk: 'potion', sindragosa: 'potion', alakir: 'guard', x: 'booster' },
+  });
+  assert.equal(clean.items.potion, 1);
+  assert.equal(clean.items.guard, 0);
+  assert.equal(clean.items.booster, 2);
+  assert.ok(!('nope' in clean.items));
+  assert.deepEqual(clean.itemEquip, { patchwerk: 'potion' }, 'duplicates/unowned/unknown equips are dropped');
+
+  // Consumption at battle start and clearing stale equipment when stock hits zero.
+  save.itemEquip.alakir = 'booster';
+  assert.equal(consumeItemForBattle(save, 'patchwerk'), 'potion');
+  assert.equal(itemStock(save, 'potion'), 0);
+  assert.equal(equippedItem(save, 'patchwerk'), null);
+  assert.equal(consumeItemForBattle(save, 'sindragosa'), 'guard');
+  assert.equal(consumeItemForBattle(save, 'alakir'), 'booster');
+  assert.equal(itemStock(save, 'guard'), 0);
+  assert.equal(itemStock(save, 'booster'), 0);
+  assert.deepEqual(save.itemEquip, {}, 'equipment clears when stock runs out');
+
+  // Guard Charm: starts with a 15-point Shield.
+  const sg = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'guard' }] });
+  assert.equal(R.shieldOf(R.getUnit(sg, 'p0')), GUARD_SHIELD);
+
+  // Omni Booster: +3 ATK / +3 DEF.
+  const base = R.playerStats('patchwerk', 0);
+  const sb = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'booster' }] });
+  const ub = R.getUnit(sb, 'p0');
+  assert.equal(ub.atk, base.atk + BOOSTER_ATK);
+  assert.equal(ub.def, base.def + BOOSTER_DEF);
+
+  // Potion: auto-heals once when the holder falls to half HP or below.
+  const sp = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'potion' }] });
+  noStatuses(sp);
+  const victim = place(sp, 'p0', 3, 8);
+  const attacker = place(sp, 'e0', 4, 8);
+  R.getUnit(sp, 'e1').alive = false; R.getUnit(sp, 'e2').alive = false;
+  victim.hp = 30; // 30 is below half of 64? 30 <= 32 yes, but trigger only on damage after hit
+  R._debugSetActive(sp, 'e0');
+  const ev1 = R.performAttack(sp, 'e0', 'p0');
+  assert.ok(ev1.some(e => e.type === 'heal' && e.uid === 'p0' && e.amount === POTION_HEAL), 'Potion triggers once at <=50% HP');
+  assert.equal(victim.itemUsed, true);
+  assert.equal(victim.hp, 30 - ev1.find(e => e.type === 'damage' && e.uid === 'p0').amount + POTION_HEAL);
+  R._debugSetActive(sp, 'e0');
+  victim.hp = 10;
+  const ev2 = R.performAttack(sp, 'e0', 'p0');
+  assert.ok(!ev2.some(e => e.type === 'heal'), 'Potion only triggers once per battle');
+  assert.ok(attacker.alive);
 });

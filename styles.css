@@ -1673,3 +1673,98 @@ code {
   letter-spacing: 0.04em;
 }
 .diff-tag.ng-tag { padding: 3px 9px; font-size: 10px; }
+
+/* --- evolution, perfect link & held items --------------------------------------- */
+.medallion.evolved {
+  box-shadow:
+    0 0 0 1.5px #0d0a08,
+    0 0 0 3px #8fdcff,
+    0 0 12px rgba(143, 220, 255, 0.55),
+    0 3px 10px rgba(0, 0, 0, 0.55);
+}
+.medallion.evolved::before {
+  content: '✦';
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  z-index: 2;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 10px;
+  line-height: 1;
+  color: #d8f4ff;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+}
+.evolve-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+  color: #06202e;
+  background: linear-gradient(180deg, #c9f2ff, #7cc9ee);
+}
+.perfect-tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  vertical-align: middle;
+  color: #241a08;
+  background: linear-gradient(180deg, #ffe9a8, #f0b84a);
+}
+.perfect-note {
+  margin: 6px 0 0;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px dashed var(--line-2);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--dim);
+}
+.perfect-note.on {
+  color: #ffe7b0;
+  border-color: rgba(240, 200, 96, 0.5);
+  background: rgba(240, 200, 96, 0.08);
+}
+.perfect-block,
+.item-block,
+.evolve-block {
+  margin: 8px 0 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #e8dcc4;
+}
+.perfect-block { border-color: rgba(240, 200, 96, 0.42); background: rgba(240, 200, 96, 0.08); }
+.item-block { border-color: rgba(111, 207, 111, 0.36); background: rgba(111, 207, 111, 0.07); }
+.perfect-block b { color: #ffe7a6; }
+.item-block b { color: #b9efc5; }
+.shop-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.shop-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+}
+.shop-body { min-width: 0; }
+.shop-body p { margin: 2px 0 0; }

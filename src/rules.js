@@ -5,6 +5,7 @@ import {
   BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
   typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDING_BY_ID,
   TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL, NEW_GAME_PLUS,
+  EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
 } from './data.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -112,6 +113,9 @@ export function playerStats(bossId, link = 0, upgrades = null, level = 1) {
   if (link >= LINK_MAX) {
     hp = Math.round(hp * ASCENSION.hpAtkMult);
     atk = Math.round(atk * ASCENSION.hpAtkMult);
+  } else if (link >= EVOLUTION.link) {
+    hp = Math.round(hp * EVOLUTION.hpAtkMult);
+    atk = Math.round(atk * EVOLUTION.hpAtkMult);
   }
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)));
   hp += (lv - 1) * LEVEL_STATS.hp;
@@ -129,7 +133,7 @@ export function skillPowerOf(u) {
   return skill.power * (u.ascended ? ASCENSION.powerMult : 1);
 }
 
-export function makeUnit({ uid, bossId, championId = null, relicId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1 }) {
+export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1 }) {
   const b = BOSSES[bossId];
   if (!b) throw new Error(`Unknown boss: ${bossId}`);
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)));
@@ -139,9 +143,19 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, team,
       hp: Math.round(b.hp * scale), atk: Math.round(b.atk * scale),
       def: b.def, spd: b.spd, move: b.move, range: b.range,
     };
+  // Perfect Link: a champion paired with a boss of their own element.
+  const champ = team === 'player' && championId ? CHAMPION_BY_ID[championId] : null;
+  const perfectLink = !!(champ && champ.type === b.type);
   // Relics are player-only loadout items applied on top of Link stats.
   const relic = team === 'player' && relicId ? RELIC_BY_ID[relicId] : null;
+  // Held consumable items (bought in the Market; consumed at battle start).
+  const item = team === 'player' && itemId ? ITEM_BY_ID[itemId] : null;
+  if (item && item.id === 'booster') {
+    stats.atk += BOOSTER_ATK;
+    stats.def += BOOSTER_DEF;
+  }
   const ascended = team === 'player' && link >= LINK_MAX;
+  const evolved = team === 'player' && link >= EVOLUTION.link && link < LINK_MAX;
   let skillCdMax = b.skill.cd - (ascended ? ASCENSION.cdReduction : 0);
   if (relic) {
     if (relic.hp) stats.hp += relic.hp;
@@ -152,10 +166,12 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, team,
     if (relic.cd) skillCdMax -= relic.cd;
   }
   skillCdMax = Math.max(1, skillCdMax);
-  return {
+  const unit = {
     uid, bossId, name: b.name, epithet: b.epithet, type: b.type,
-    championId, relicId: relic ? relic.id : null, team, x, y,
-    ascended, level: team === 'player' ? lv : 1,
+    championId, relicId: relic ? relic.id : null, itemId: item ? item.id : null,
+    team, x, y,
+    ascended, evolved, level: team === 'player' ? lv : 1,
+    perfectLink,
     hp: stats.hp, maxHp: stats.hp,
     atk: stats.atk, def: stats.def, spd: stats.spd,
     move: stats.move, range: stats.range,
@@ -164,10 +180,13 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, team,
     turnX: x, turnY: y, // where this turn started (for undo move)
     skillCd: 0, skillCdMax,
     championUsed: false,
+    itemUsed: false,
     npc: false, protected: false,
     statuses: [],
     alive: true,
   };
+  if (item && item.id === 'guard') unit.statuses.push({ kind: 'shield', amount: GUARD_SHIELD });
+  return unit;
 }
 
 export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0 }) {
@@ -189,7 +208,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     const [x, y] = stage.playerSpawns[i];
     units.push(makeUnit({
       uid: `p${i}`, bossId: pick.bossId, championId: pick.championId || null,
-      relicId: pick.relicId || null, upgrades,
+      relicId: pick.relicId || null, itemId: pick.itemId || null, upgrades,
       level: (levels && levels[pick.bossId]) || 1,
       team: 'player', x, y, link: linkMap[pick.bossId] || 0,
     }));
@@ -804,6 +823,18 @@ function damageUnit(state, attacker, target, power, events) {
   const toHp = absorbShield(target, amount);
   target.hp = Math.max(0, target.hp - toHp);
   events.push({ type: 'damage', uid: target.uid, x: target.x, y: target.y, amount, toHp, mult, high: terrainDamageMult(state, attacker) > 1 });
+  // Held Potion: auto-heals once when the holder falls to half HP or below.
+  if (target.hp > 0 && target.alive && target.itemId === 'potion' && !target.itemUsed
+      && target.hp <= target.maxHp * 0.5) {
+    const before = target.hp;
+    target.hp = Math.min(target.maxHp, target.hp + POTION_HEAL);
+    target.itemUsed = true;
+    const healed = target.hp - before;
+    if (healed > 0) {
+      events.push({ type: 'heal', uid: target.uid, x: target.x, y: target.y, amount: healed });
+      log(state, `${target.name}'s Potion restores ${healed} HP.`);
+    }
+  }
   let killed = false;
   if (target.hp === 0 && target.alive) {
     target.alive = false;

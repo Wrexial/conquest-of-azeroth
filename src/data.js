@@ -182,6 +182,30 @@ export const ASCENSION = {
   cdReduction: 1,
   desc: 'At Link 100 a boss ascends: +10% HP/ATK, +15% Boss Skill power and −1 Boss Skill cooldown.',
 };
+// Mid-Link evolution (Link 50–99): a boss evolves for +8% HP/ATK.
+export const EVOLUTION = {
+  name: 'Evolved',
+  link: 50,
+  hpAtkMult: 1.08,
+  desc: 'At Link 50 a boss evolves: +8% HP and ATK until it ascends at Link 100.',
+};
+// Perfect Link: pairing a champion with a boss of the champion's own element.
+export const PERFECT_LINK = {
+  name: 'Perfect Link',
+  linkBonus: 2,
+  desc: 'A champion paired with a boss of their own element grants +2 extra Link per victory and marks a Perfect Link.',
+};
+// Held items sold in the Market (consumed when a battle starts).
+export const POTION_HEAL = 25;
+export const GUARD_SHIELD = 15;
+export const BOOSTER_ATK = 3;
+export const BOOSTER_DEF = 3;
+export const ITEMS = [
+  { id: 'potion', name: 'Potion', cost: 20, desc: `Held: restores ${POTION_HEAL} HP once when the holder falls to half HP or below.` },
+  { id: 'guard', name: 'Guard Charm', cost: 25, desc: `Held: the holder starts each battle with a ${GUARD_SHIELD}-point Shield.` },
+  { id: 'booster', name: 'Omni Booster', cost: 35, desc: `Held: +${BOOSTER_ATK} ATK and +${BOOSTER_DEF} DEF for the battle.` },
+];
+export const ITEM_BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 
 // ---------------------------------------------------------------------------
 // Realm upgrades (Kingdom management, M3). Victories earn Renown, which is
@@ -238,22 +262,22 @@ export const NEW_GAME_PLUS = { scalePerLevel: 0.15, maxLevel: 10, goldBonusPerLe
 // ---------------------------------------------------------------------------
 export const CHAMPIONS = [
   {
-    id: 'kaelen', name: 'Kaelen', title: 'The Herald',
+    id: 'kaelen', name: 'Kaelen', title: 'The Herald', type: 'fire',
     skill: { name: 'Rally', effect: 'rally', value: 30,
       desc: 'All allies gain +30% ATK for 2 turns.' },
   },
   {
-    id: 'brenna', name: 'Brenna', title: 'The Bulwark',
+    id: 'brenna', name: 'Brenna', title: 'The Bulwark', type: 'iron',
     skill: { name: 'Bulwark', effect: 'bulwark', value: 10,
       desc: 'All allies gain a 10-point damage shield.' },
   },
   {
-    id: 'sable', name: 'Sable', title: 'The Windstep',
+    id: 'sable', name: 'Sable', title: 'The Windstep', type: 'storm',
     skill: { name: 'Windstep', effect: 'windstep', value: 2,
       desc: 'All allies gain +2 Move for 1 turn.' },
   },
   {
-    id: 'oren', name: 'Oren', title: 'The Lightbringer',
+    id: 'oren', name: 'Oren', title: 'The Lightbringer', type: 'frost',
     skill: { name: 'Mend', effect: 'mend', value: 10, cleanse: true,
       desc: 'All allies recover 10 HP and are cleansed of Slowed, Burning, Silenced and Vulnerable.' },
   },
