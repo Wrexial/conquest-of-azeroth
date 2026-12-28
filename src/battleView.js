@@ -223,6 +223,8 @@ export class BattleView {
         add('WALL BROKEN', '#ffd98a', 14, -2);
       } else if (e.type === 'recruit') {
         add('RECRUIT', '#8fe3c0', 13, 18);
+      } else if (e.type === 'revive') {
+        add(`+${e.amount} REVIVE`, '#ffe28a', 14, 12);
       } else if (e.type === 'cleanse') {
         add('CLEANSED', '#b6f2c4', 12, 14);
       } else if (e.type === 'buff') {

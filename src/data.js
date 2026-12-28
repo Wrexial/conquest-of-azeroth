@@ -208,9 +208,12 @@ export const PERFECT_LINK = {
 };
 // Held items sold in the Market (consumed when a battle starts).
 export const POTION_HEAL = 25;
+export const FULL_RESTORE_HEAL = 40;
+export const REVIVE_HP_PCT = 0.3;
 export const GUARD_SHIELD = 15;
 export const BOOSTER_ATK = 3;
 export const BOOSTER_DEF = 3;
+export const HORN_MINION = 'ghoul';
 // Energy / stamina (Conquest-style deployment fatigue): each boss spends 1
 // Energy to enter a campaign/trial/gauntlet battle; benched bosses recover 1
 // after a victory, and resting in Market & Training restores 2 for 10 Gold.
@@ -223,6 +226,9 @@ export const ITEMS = [
   { id: 'potion', name: 'Potion', cost: 20, desc: `Held: restores ${POTION_HEAL} HP once when the holder falls to half HP or below.` },
   { id: 'guard', name: 'Guard Charm', cost: 25, desc: `Held: the holder starts each battle with a ${GUARD_SHIELD}-point Shield.` },
   { id: 'booster', name: 'Omni Booster', cost: 35, desc: `Held: +${BOOSTER_ATK} ATK and +${BOOSTER_DEF} DEF for the battle.` },
+  { id: 'fullheal', name: 'Full Restore', cost: 45, desc: `Held: once at half HP or below, restores ${FULL_RESTORE_HEAL} HP and cleanses Slow/Burn/Silence/Vulnerable.` },
+  { id: 'revive', name: 'Revive Sigil', cost: 50, desc: `Held: once per battle, the holder revives with ${Math.round(REVIVE_HP_PCT * 100)}% HP instead of falling.` },
+  { id: 'horn', name: 'Calling Horn', cost: 45, desc: 'Held: summons a loyal Ghoul ally (AI-controlled) at the start of battle.' },
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 

@@ -5,7 +5,8 @@ import {
   BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
   typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDING_BY_ID,
   TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL, NEW_GAME_PLUS,
-  EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
+  EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, FULL_RESTORE_HEAL, REVIVE_HP_PCT,
+  GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF, HORN_MINION,
 } from './data.js';
 import { GAUNTLET_STAGE, GAUNTLET_ID, gauntletWave } from './gauntlet.js';
 
@@ -252,6 +253,20 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     gauntletCleared: 0,
     gauntletPending: false,
   };
+  // Calling Horn: each held horn summons a loyal Ghoul (AI-controlled ally).
+  const hornCount = squad.slice(0, Math.min(squad.length, stage.playerSpawns.length)).filter(p => p.itemId === 'horn').length;
+  for (let i = 0; i < hornCount; i++) {
+    const spawn = stage.playerSpawns[Math.min(i, stage.playerSpawns.length - 1)];
+    const tile = freeTileNear(state, spawn[0], spawn[1]);
+    if (!tile) continue;
+    const summoned = makeUnit({
+      uid: `h${i}`, bossId: HORN_MINION, team: 'player', x: tile.x, y: tile.y, link: 0,
+    });
+    summoned.npc = true;
+    summoned.summoned = true;
+    state.units.push(summoned);
+    log(state, `A loyal ${BOSSES[HORN_MINION] ? BOSSES[HORN_MINION].name : 'ally'} answers the Calling Horn!`);
+  }
   startRound(state);
   return state;
 }
@@ -853,30 +868,50 @@ function absorbShield(u, incoming) {
   return rest;
 }
 
+// Handles a unit reaching 0 HP (revive item may save them; recruit targets
+// announce their defeat for field recruitment).
+function handleDeath(state, target, events) {
+  if (target.hp > 0 || !target.alive) return false;
+  if (target.itemId === 'revive' && !target.itemUsed) {
+    target.itemUsed = true;
+    target.hp = Math.max(1, Math.round(target.maxHp * REVIVE_HP_PCT));
+    events.push({ type: 'revive', uid: target.uid, x: target.x, y: target.y, amount: target.hp });
+    log(state, `${target.name}'s Revive Sigil flares — back on their feet!`);
+    return false;
+  }
+  target.alive = false;
+  events.push({ type: 'kill', uid: target.uid, x: target.x, y: target.y });
+  if (target.recruitTarget) events.push({ type: 'recruit', uid: target.uid, x: target.x, y: target.y });
+  return true;
+}
+
 function damageUnit(state, attacker, target, power, events) {
   const { amount, mult } = calcDamage(attacker, target, power, terrainDamageMult(state, attacker));
   const toHp = absorbShield(target, amount);
   target.hp = Math.max(0, target.hp - toHp);
   events.push({ type: 'damage', uid: target.uid, x: target.x, y: target.y, amount, toHp, mult, high: terrainDamageMult(state, attacker) > 1 });
-  // Held Potion: auto-heals once when the holder falls to half HP or below.
-  if (target.hp > 0 && target.alive && target.itemId === 'potion' && !target.itemUsed
+  // Held healing items: auto-trigger once when the holder falls to half HP or below.
+  if (target.hp > 0 && target.alive && !target.itemUsed
+      && (target.itemId === 'potion' || target.itemId === 'fullheal')
       && target.hp <= target.maxHp * 0.5) {
+    const healing = target.itemId === 'fullheal' ? FULL_RESTORE_HEAL : POTION_HEAL;
     const before = target.hp;
-    target.hp = Math.min(target.maxHp, target.hp + POTION_HEAL);
+    target.hp = Math.min(target.maxHp, target.hp + healing);
     target.itemUsed = true;
     const healed = target.hp - before;
+    if (target.itemId === 'fullheal') {
+      const beforeCount = target.statuses.length;
+      target.statuses = target.statuses.filter(s => !['slow', 'burn', 'silence', 'vulnerable'].includes(s.kind));
+      if (target.statuses.length !== beforeCount) {
+        events.push({ type: 'cleanse', uid: target.uid, x: target.x, y: target.y });
+      }
+    }
     if (healed > 0) {
       events.push({ type: 'heal', uid: target.uid, x: target.x, y: target.y, amount: healed });
-      log(state, `${target.name}'s Potion restores ${healed} HP.`);
+      log(state, `${target.name}'s ${target.itemId === 'fullheal' ? 'Full Restore' : 'Potion'} restores ${healed} HP.`);
     }
   }
-  let killed = false;
-  if (target.hp === 0 && target.alive) {
-    target.alive = false;
-    killed = true;
-    events.push({ type: 'kill', uid: target.uid, x: target.x, y: target.y });
-    if (target.recruitTarget) events.push({ type: 'recruit', uid: target.uid, x: target.x, y: target.y });
-  }
+  const killed = target.hp === 0 && target.alive ? handleDeath(state, target, events) : false;
   return { amount, mult, toHp, killed };
 }
 
@@ -1091,10 +1126,8 @@ export function endTurn(state) {
       u.hp = Math.max(0, u.hp - burn.dmg);
       events.push({ type: 'burn', uid: u.uid, x: u.x, y: u.y, amount: burn.dmg });
       log(state, `${u.name} burns for ${burn.dmg}.`);
-      if (u.hp === 0) {
-        u.alive = false;
-        events.push({ type: 'kill', uid: u.uid, x: u.x, y: u.y });
-        log(state, `${u.name} falls.`);
+      if (u.hp === 0 && u.alive) {
+        if (handleDeath(state, u, events)) log(state, `${u.name} falls.`);
       }
     }
   }
@@ -1111,9 +1144,7 @@ export function endTurn(state) {
       events.push({ type: 'hazard', uid: u.uid, x: u.x, y: u.y, amount: 5 });
       log(state, `${u.name} is seared by lava.`);
       if (u.hp === 0 && u.alive) {
-        u.alive = false;
-        events.push({ type: 'kill', uid: u.uid, x: u.x, y: u.y });
-        log(state, `${u.name} falls.`);
+        if (handleDeath(state, u, events)) log(state, `${u.name} falls.`);
       }
     }
   }

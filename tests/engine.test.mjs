@@ -10,6 +10,7 @@ import {
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
   NEW_GAME_PLUS, EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID,
   POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
+  FULL_RESTORE_HEAL, REVIVE_HP_PCT,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
@@ -2788,13 +2789,13 @@ test('evolution: Link 50–99 grants +8% HP/ATK, Ascension at 100 replaces it wi
 });
 
 test('held items: market purchases, equip/stock rules, consumption and battle effects', () => {
-  assert.equal(ITEMS.length, 3);
+  assert.equal(ITEMS.length, 6);
   for (const it of ITEMS) {
     assert.ok(ITEM_BY_ID[it.id]);
     assert.ok(it.name && it.desc && it.cost > 0);
   }
   const save = freshSave();
-  assert.deepEqual(save.items, { potion: 0, guard: 0, booster: 0 });
+  assert.deepEqual(save.items, { potion: 0, guard: 0, booster: 0, fullheal: 0, revive: 0, horn: 0 });
   assert.deepEqual(save.itemEquip, {});
   assert.equal(buyItem(save, 'potion'), false, 'cannot buy without Gold');
   save.gold = 100;
@@ -3255,4 +3256,64 @@ test('field recruitment: all four minions have recruit targets, kills emit a rec
   const s3 = freshSave();
   const res3 = applyVictory(s3, 'molten-core', [{ bossId: 'patchwerk', championId: null }], { difficulty: 'normal' });
   assert.deepEqual(res3.recruited, [], 'no recruits unless passed');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.25: expanded held items (Full Restore, Revive Sigil, Calling Horn)
+// ---------------------------------------------------------------------------
+test('expanded items: Full Restore heals + cleanses, Revive Sigil revives once, Calling Horn summons an AI Ghoul', () => {
+  // Full Restore: trigger at <=50% HP, heal 40 and cleanse debuffs once.
+  const sf = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'fullheal' }] });
+  noStatuses(sf);
+  noStatuses;
+  const victim = place(sf, 'p0', 3, 8);
+  place(sf, 'e0', 4, 8);
+  R.getUnit(sf, 'e1').alive = false; R.getUnit(sf, 'e2').alive = false;
+  victim.hp = 25;
+  victim.statuses = [
+    { kind: 'vulnerable', pct: 25, turns: 2 }, { kind: 'slow', turns: 1 },
+    { kind: 'atkUp', pct: 30, turns: 2 },
+  ];
+  R._debugSetActive(sf, 'e0');
+  const ev = R.performAttack(sf, 'e0', 'p0');
+  assert.ok(ev.some(e => e.type === 'heal' && e.uid === 'p0' && e.amount === FULL_RESTORE_HEAL), 'Full Restore heals 40');
+  assert.equal(R.hasStatus(victim, 'vulnerable'), false);
+  assert.equal(R.hasStatus(victim, 'slow'), false);
+  assert.ok(R.hasStatus(victim, 'atkUp'), 'buffs are kept');
+  assert.equal(victim.itemUsed, true);
+  assert.ok(ev.some(e => e.type === 'cleanse' && e.uid === 'p0'));
+
+  // Revive Sigil: survives a lethal hit once at 30% HP, then dies normally.
+  const sr = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'revive' }] });
+  noStatuses(sr);
+  const rv = place(sr, 'p0', 3, 8);
+  place(sr, 'e0', 4, 8);
+  R.getUnit(sr, 'e1').alive = false; R.getUnit(sr, 'e2').alive = false;
+  rv.hp = 1;
+  R._debugSetActive(sr, 'e0');
+  const ev1 = R.performAttack(sr, 'e0', 'p0');
+  assert.ok(ev1.some(e => e.type === 'revive' && e.uid === 'p0'));
+  assert.equal(rv.alive, true);
+  assert.equal(rv.hp, Math.max(1, Math.round(rv.maxHp * REVIVE_HP_PCT)));
+  assert.equal(rv.itemUsed, true);
+  rv.hp = 1;
+  R._debugSetActive(sr, 'e0');
+  const ev2 = R.performAttack(sr, 'e0', 'p0');
+  assert.ok(ev2.some(e => e.type === 'kill' && e.uid === 'p0'));
+  assert.ok(!ev2.some(e => e.type === 'revive'));
+  assert.equal(rv.alive, false);
+
+  // Calling Horn: adds an AI-controlled Ghoul ally on a free tile near spawn.
+  const sh = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'horn' }] });
+  const summoned = sh.units.find(u => u.summoned);
+  assert.ok(summoned, 'horn summon exists');
+  assert.equal(summoned.bossId, 'ghoul');
+  assert.equal(summoned.team, 'player');
+  assert.equal(summoned.npc, true);
+  const p0 = R.getUnit(sh, 'p0');
+  assert.ok(!(summoned.x === p0.x && summoned.y === p0.y), 'summoned ally stands on a free tile');
+  assert.equal(sh.units.filter(u => u.team === 'player' && u.alive).length, 2);
+  assert.ok(sh.order.includes(summoned.uid), 'summoned ally is in the turn order');
+  assert.ok(sh.log.some(l => l.text.includes('answers the Calling Horn')));
 });

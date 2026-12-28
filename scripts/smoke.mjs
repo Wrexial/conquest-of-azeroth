@@ -557,7 +557,7 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length })`);
-      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false || marketUi.shopItems !== 3 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1) {
+      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1) {
         throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
       }
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
