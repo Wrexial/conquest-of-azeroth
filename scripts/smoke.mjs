@@ -531,6 +531,11 @@ async function main() {
       if (!saved || !saved.cleared.includes('molten-core') || !('ragnaros' in saved.roster)) {
         throw new Error(`Victory was not persisted correctly: ${JSON.stringify(saved)}`);
       }
+      if (saved.roster.flamewaker !== 10) {
+        throw new Error(`field recruit missing after Act 1: ${JSON.stringify(saved.roster)}`);
+      }
+      log('   field recruit: Flamewaker joined at Link 10%');
+      const rosterAfterAct1 = Object.keys(saved.roster).length;
       if (saved.renown !== 4 || saved.buildings?.forge !== 0) {
         throw new Error(`Renown should be 4 after a first clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
       }
@@ -552,7 +557,7 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length })`);
-      if (marketUi.title !== 'Market & Training' || marketUi.train !== 4 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false || marketUi.shopItems !== 3 || marketUi.recruits !== 4 || marketUi.rests !== 4) {
+      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false || marketUi.shopItems !== 3 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1) {
         throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
       }
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
@@ -597,7 +602,7 @@ async function main() {
       await shot('10-squad-act2');
       const info2 = await cdp.eval(`({ cards: document.querySelectorAll('.roster-card.pick').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enemies: document.querySelectorAll('.enemy-list li').length, relicSelects: document.querySelectorAll('select[data-relic]').length, relicOptions: [...document.querySelectorAll('select[data-relic] option')].map(o => o.value) })`);
       log('  ', JSON.stringify(info2));
-      if (info2.cards !== 4 || info2.picked !== 4 || info2.enemies !== 4) throw new Error(`Act 2 picker wrong: ${JSON.stringify(info2)}`);
+      if (info2.cards !== expectRoster || info2.picked !== 4 || info2.enemies !== 4) throw new Error(`Act 2 picker wrong: ${JSON.stringify(info2)}`);
       if (info2.relicSelects !== 4 || !info2.relicOptions.includes('warsong')) throw new Error(`Act 2 should offer the unlocked relic: ${JSON.stringify(info2)}`);
       log('   relics: warsong select shown on selected cards');
       const perfectUi = await cdp.eval(`({ notes: document.querySelectorAll('.perfect-note').length, tags: document.querySelectorAll('.perfect-tag').length })`);
@@ -610,7 +615,7 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'deep link squad');
       const deep = await cdp.eval(`({ title: document.querySelector('.stage-head h1')?.textContent, cards: document.querySelectorAll('.roster-card.pick').length })`);
       log('  ', JSON.stringify(deep));
-      if (deep.title !== 'Icecrown Citadel' || deep.cards !== 4) throw new Error(`Deep link failed: ${JSON.stringify(deep)}`);
+      if (deep.title !== 'Icecrown Citadel' || deep.cards !== expectRoster) throw new Error(`Deep link failed: ${JSON.stringify(deep)}`);
 
       // Mobile viewport screenshot of the picker for a quick responsive sanity check.
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });

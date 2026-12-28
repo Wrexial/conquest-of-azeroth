@@ -349,6 +349,8 @@ export const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
 //   survive    — keep at least one unit alive until `rounds` full rounds have passed.
 //   capture    — control rune tiles at the end of rounds; each rune held by a
 //                player unit (with no enemy on it) adds 1 progress; reach `need`.
+// An enemy entry may also carry `recruit: true`: defeating that unit in a
+// victorious campaign battle recruits it into your roster at Link 10 (once).
 // Waves (optional): `waves: [{ round, enemies: [{ boss, x, y, ... }] }]` spawns
 // reinforcements at the start of that round (nearest free tile if occupied).
 // Events (optional): `events: [{ round, type, ... }]` fire at the start of a round.
@@ -387,7 +389,7 @@ export const STAGES = [
     enemies: [
       { boss: 'ragnaros', x: 8, y: 1, isBoss: true },
       { boss: 'flamewaker', x: 7, y: 2 },
-      { boss: 'flamewaker', x: 8, y: 3 },
+      { boss: 'flamewaker', x: 8, y: 3, recruit: true },
     ],
   },
   {
@@ -417,7 +419,7 @@ export const STAGES = [
     enemies: [
       { boss: 'lichking', x: 8, y: 1, isBoss: true },
       { boss: 'ghoul', x: 7, y: 0 },
-      { boss: 'ghoul', x: 9, y: 3 },
+      { boss: 'ghoul', x: 9, y: 3, recruit: true },
       { boss: 'cultist', x: 9, y: 5 },
     ],
   },
@@ -447,7 +449,7 @@ export const STAGES = [
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
     enemies: [
       { boss: 'illidan', x: 8, y: 4, isBoss: true },
-      { boss: 'cultist', x: 7, y: 3 },
+      { boss: 'cultist', x: 7, y: 3, recruit: true },
       { boss: 'cultist', x: 7, y: 5 },
       { boss: 'ghoul', x: 9, y: 4 },
     ],
@@ -511,7 +513,7 @@ export const STAGES = [
     playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
     enemies: [
       { boss: 'thunderaan', x: 8, y: 1, isBoss: true },
-      { boss: 'stormcaller', x: 7, y: 2 },
+      { boss: 'stormcaller', x: 7, y: 2, recruit: true },
       { boss: 'stormcaller', x: 8, y: 4 },
       { boss: 'ghoul', x: 9, y: 3 },
       { boss: 'cultist', x: 7, y: 6 },

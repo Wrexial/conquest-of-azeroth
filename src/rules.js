@@ -134,7 +134,7 @@ export function skillPowerOf(u) {
   return skill.power * (u.ascended ? ASCENSION.powerMult : 1);
 }
 
-export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1 }) {
+export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1, recruitTarget = false }) {
   const b = BOSSES[bossId];
   if (!b) throw new Error(`Unknown boss: ${bossId}`);
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)));
@@ -180,6 +180,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
     move: stats.move, range: stats.range,
     link, scale, isBoss,
     moved: false, acted: false,
+    recruitTarget: team === 'enemy' && !!recruitTarget,
     turnX: x, turnY: y, // where this turn started (for undo move)
     skillCd: 0, skillCdMax,
     championUsed: false,
@@ -222,6 +223,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     units.push(makeUnit({
       uid: `e${i}`, bossId: e.boss, team: 'enemy', x: e.x, y: e.y,
       scale, isBoss: !!e.isBoss, championId: e.championId || null,
+      recruitTarget: !!e.recruit,
     }));
   });
 
@@ -873,6 +875,7 @@ function damageUnit(state, attacker, target, power, events) {
     target.alive = false;
     killed = true;
     events.push({ type: 'kill', uid: target.uid, x: target.x, y: target.y });
+    if (target.recruitTarget) events.push({ type: 'recruit', uid: target.uid, x: target.x, y: target.y });
   }
   return { amount, mult, toHp, killed };
 }

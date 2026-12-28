@@ -143,6 +143,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
     }
     for (const e of s.enemies) {
       if (e.championId) assert.ok(CHAMPION_BY_ID[e.championId], `${s.id}: enemy champion ${e.championId}`);
+      if (e.recruit) assert.ok(BOSSES[e.boss], `${s.id}: recruit target boss valid`);
     }
     assert.ok(s.scale > 0 && s.scale <= 2);
   }
@@ -3209,4 +3210,49 @@ test('story: every campaign act has a prologue with valid speakers and text', ()
   }
   assert.ok(STAGE_BY_ID['dragon-soul'].story.some(l => l.speaker === 'deathwing'));
   assert.ok(STAGE_BY_ID['molten-core'].story.some(l => l.speaker === 'ragnaros'));
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.24: field recruitment
+// ---------------------------------------------------------------------------
+test('field recruitment: all four minions have recruit targets, kills emit a recruit event, and victories add them', () => {
+  const recruitBosses = new Set();
+  for (const s of STAGES) {
+    for (const e of s.enemies) {
+      if (!e.recruit) continue;
+      assert.ok(MINION_RECRUIT_BY_ID[e.boss], `${s.id}: ${e.boss} is a recruitable minion`);
+      recruitBosses.add(e.boss);
+    }
+  }
+  for (const id of Object.keys(MINION_RECRUIT_BY_ID)) {
+    assert.ok(recruitBosses.has(id), `${id} should appear as a field recruit target`);
+  }
+
+  const s = R.createBattle({ stageId: 'icecrown', squad: [{ bossId: 'ragnaros', championId: null }] });
+  const target = s.units.find(u => u.recruitTarget);
+  assert.ok(target, 'recruit target unit is flagged');
+  assert.equal(target.bossId, 'ghoul');
+  assert.equal(s.units.filter(u => u.recruitTarget).length, 1);
+  place(s, 'p0', target.x - 1, target.y);
+  target.hp = 1;
+  R._debugSetActive(s, 'p0');
+  const ev = R.performAttack(s, 'p0', target.uid);
+  assert.ok(ev.some(e => e.type === 'kill' && e.uid === target.uid));
+  assert.ok(ev.some(e => e.type === 'recruit' && e.uid === target.uid));
+  assert.equal(target.alive, false);
+
+  const save = freshSave();
+  const res = applyVictory(save, 'icecrown', [{ bossId: 'patchwerk', championId: null }], {
+    difficulty: 'normal', recruited: ['ghoul', 'ghoul', 'nope', 'ragnaros'],
+  });
+  assert.deepEqual(res.recruited, ['ghoul']);
+  assert.equal(save.roster.ghoul, MINION_RECRUIT_LINK);
+  const res2 = applyVictory(save, 'icecrown', [{ bossId: 'patchwerk', championId: null }], {
+    difficulty: 'normal', recruited: ['ghoul', 'ragnaros', 'lichking'],
+  });
+  assert.deepEqual(res2.recruited, [], 'already owned or non-minion ids are ignored');
+  const s3 = freshSave();
+  const res3 = applyVictory(s3, 'molten-core', [{ bossId: 'patchwerk', championId: null }], { difficulty: 'normal' });
+  assert.deepEqual(res3.recruited, [], 'no recruits unless passed');
 });

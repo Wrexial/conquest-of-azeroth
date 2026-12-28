@@ -672,9 +672,19 @@ export function applyVictory(save, stageId, squad, opts = {}) {
   const xpGain = xpForAct(stage.index) + (opts.difficulty === 'heroic' ? 5 : 0) + realm.xp;
   const spoils = awardSpoils(save, squad, { goldGain, xpGain });
   const rested = recoverBenchedEnergy(save, squad);
+  const recruited = [];
+  if (Array.isArray(opts.recruited)) {
+    for (const bossId of new Set(opts.recruited)) {
+      if (!bossId || !(bossId in BOSSES)) continue;
+      if (bossId in save.roster) continue;
+      if (!MINION_RECRUIT_BY_ID[bossId]) continue; // only lesser minions can defect
+      save.roster[bossId] = MINION_RECRUIT_LINK;
+      recruited.push(bossId);
+    }
+  }
   if (!save.cleared.includes(stageId)) save.cleared.push(stageId);
   persistSave(save);
-  return { linkGains, newBoss, stageId, renownGain, firstClear, rested, ...spoils };
+  return { linkGains, newBoss, stageId, renownGain, firstClear, rested, recruited, ...spoils };
 }
 
 export function markHelpSeen(save) {

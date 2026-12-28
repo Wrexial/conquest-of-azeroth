@@ -221,6 +221,8 @@ export class BattleView {
         add(`-${e.amount} wall`, '#d8c7a8', 14, -2);
       } else if (e.type === 'break') {
         add('WALL BROKEN', '#ffd98a', 14, -2);
+      } else if (e.type === 'recruit') {
+        add('RECRUIT', '#8fe3c0', 13, 18);
       } else if (e.type === 'cleanse') {
         add('CLEANSED', '#b6f2c4', 12, 14);
       } else if (e.type === 'buff') {
@@ -620,6 +622,27 @@ export class BattleView {
         ctx.lineTo(cx, cy - 30);
         ctx.closePath();
         ctx.fill();
+      }
+
+      // recruit target marker
+      if (u.recruitTarget) {
+        ctx.strokeStyle = 'rgba(143,227,192,.85)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 26.5, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#8fe3c0';
+        ctx.beginPath();
+        ctx.arc(cx - 16, cy - 16, 7.5, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(8,6,4,.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(cx - 19.5, cy - 16); ctx.lineTo(cx - 12.5, cy - 16);
+        ctx.moveTo(cx - 16, cy - 19.5); ctx.lineTo(cx - 16, cy - 12.5);
+        ctx.stroke();
       }
 
       // protected ally marker
