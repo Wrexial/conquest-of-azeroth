@@ -474,6 +474,19 @@ export function xpForAct(index) {
 // buildings, resources, trials).
 export const NEW_GAME_PLUS = { scalePerLevel: 0.15, maxLevel: 10, goldBonusPerLevel: 5 };
 
+// New Game+ enemy affixes, unlocked cumulatively by NG+ level.
+export const NG_PLUS_AFFIXES = [
+  { id: 'swift', name: 'Swift', minLevel: 1, move: 1, desc: 'NG+1: enemies gain +1 Move.' },
+  { id: 'warded', name: 'Warded', minLevel: 2, def: 3, desc: 'NG+2: enemies gain +3 DEF.' },
+  { id: 'vampiric', name: 'Vampiric', minLevel: 3, lifesteal: 0.15, desc: 'NG+3: enemy attacks heal for 15% of damage dealt.' },
+  { id: 'frenzied', name: 'Frenzied', minLevel: 5, atkPct: 10, desc: 'NG+5: enemies gain +10% ATK.' },
+];
+export const NG_PLUS_AFFIX_BY_ID = Object.fromEntries(NG_PLUS_AFFIXES.map(a => [a.id, a]));
+export function affixesForNgPlus(level) {
+  const n = Math.max(0, Math.floor(Number(level) || 0));
+  return NG_PLUS_AFFIXES.filter(a => n >= a.minLevel).map(a => a.id);
+}
+
 // ---------------------------------------------------------------------------
 // Champions. Each one carries a single one-use battle skill that affects the
 // whole warband. A champion can only ride one boss per battle.

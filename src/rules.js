@@ -8,6 +8,7 @@ import {
   EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, FULL_RESTORE_HEAL, REVIVE_HP_PCT,
   GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF, HORN_MINION, PREFIGHT_BY_ID,
   CHAMPION_MAX_RANK, CHAMPION_RANK_BONUS,
+  NG_PLUS_AFFIX_BY_ID, affixesForNgPlus,
 } from './data.js';
 import { GAUNTLET_STAGE, GAUNTLET_ID, gauntletWave } from './gauntlet.js';
 import { BOSSRUSH_STAGE, BOSSRUSH_ID, BOSSRUSH_TOTAL, bossrushEncounter } from './bossrush.js';
@@ -138,7 +139,7 @@ export function skillPowerOf(u) {
   return skill.power * (u.ascended ? ASCENSION.powerMult : 1);
 }
 
-export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1, recruitTarget = false, championRank = 1 }) {
+export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1, recruitTarget = false, championRank = 1, affixes = null }) {
   const b = BOSSES[bossId];
   if (!b) throw new Error(`Unknown boss: ${bossId}`);
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)));
@@ -156,6 +157,15 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
     const rankMult = 1 + (champRank - 1) * CHAMPION_RANK_BONUS;
     stats.hp = Math.round(stats.hp * rankMult);
     stats.atk = Math.round(stats.atk * rankMult);
+  }
+  // New Game+ enemy affixes (Swift/Warded/Frenzied modify stats; Vampiric handled on hit).
+  const enemyAffixes = team === 'enemy' && Array.isArray(affixes)
+    ? affixes.filter(id => NG_PLUS_AFFIX_BY_ID[id]) : [];
+  for (const id of enemyAffixes) {
+    const a = NG_PLUS_AFFIX_BY_ID[id];
+    if (a.move) stats.move += a.move;
+    if (a.def) stats.def += a.def;
+    if (a.atkPct) stats.atk = Math.round(stats.atk * (1 + a.atkPct / 100));
   }
   // Champion/Warlord evolution: paired with their perfect boss at Link 100.
   const championEvolved = !!(champ && link >= LINK_MAX && champ.perfectBoss === bossId);
@@ -185,6 +195,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
     team, x, y,
     ascended, evolved, level: team === 'player' ? lv : 1,
     perfectLink, championEvolved, championRank: champ ? champRank : 1,
+    affixes: enemyAffixes,
     hp: stats.hp, maxHp: stats.hp,
     atk: stats.atk, def: stats.def, spd: stats.spd,
     move: stats.move, range: stats.range,
@@ -216,6 +227,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
   const firstWave = stage.objective.type === 'gauntlet' ? gauntletWave(1) : null;
   const firstBossrush = stage.objective.type === 'bossrush' ? bossrushEncounter(0) : null;
   const scale = baseScale * (firstWave ? firstWave.scale : firstBossrush ? firstBossrush.scale : 1);
+  const ngAffixes = affixesForNgPlus(ng);
   const obstacles = {};
   for (let y = 0; y < MAP_H; y++) {
     for (let x = 0; x < MAP_W; x++) {
@@ -238,7 +250,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     units.push(makeUnit({
       uid: `e${i}`, bossId: e.boss, team: 'enemy', x: e.x, y: e.y,
       scale, isBoss: !!e.isBoss, championId: e.championId || null,
-      recruitTarget: !!e.recruit,
+      recruitTarget: !!e.recruit, affixes: ngAffixes,
     }));
   });
 
@@ -262,7 +274,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     obstacles,
     waves: (stage.waves || []).map(w => ({ ...w, spawned: false })),
     events: (stage.events || []).map(e => ({ ...e, spawned: false })),
-    scale, baseScale, difficulty: diff.id, ngPlus: ng,
+    scale, baseScale, difficulty: diff.id, ngPlus: ng, ngAffixes,
     gauntletWave: stage.objective.type === 'gauntlet' ? 1 : 0,
     gauntletCleared: 0,
     gauntletPending: false,
@@ -332,6 +344,7 @@ function spawnWavesForRound(state) {
       state.units.push(makeUnit({
         uid, bossId: e.boss, team: 'enemy', x: tile.x, y: tile.y,
         scale: state.scale, isBoss: !!e.isBoss, championId: e.championId || null,
+        affixes: state.ngAffixes || [],
       }));
       spawned.push(BOSSES[e.boss].name);
     }
@@ -386,7 +399,7 @@ function spawnNextGauntletWave(state) {
     state.units.push(makeUnit({
       uid, bossId: e.boss, team: 'enemy', x: tile.x, y: tile.y,
       scale: (state.baseScale || state.scale) * info.scale,
-      isBoss: !!e.isBoss,
+      isBoss: !!e.isBoss, affixes: state.ngAffixes || [],
     }));
     spawned.push(BOSSES[e.boss] ? BOSSES[e.boss].name : e.boss);
   }
@@ -411,6 +424,7 @@ function spawnNextBossrushBoss(state) {
     state.units.push(makeUnit({
       uid, bossId: e.boss, team: 'enemy', x: tile.x, y: tile.y,
       scale: (state.baseScale || state.scale) * enc.scale, isBoss: e.isBoss,
+      affixes: state.ngAffixes || [],
     }));
     names.push(BOSSES[e.boss] ? BOSSES[e.boss].name : e.boss);
   });
@@ -944,6 +958,7 @@ function handleDeath(state, target, events) {
       const uid = `e${state.units.filter(u => u.team === 'enemy').length}`;
       const add = makeUnit({
         uid, bossId: addBoss, team: 'enemy', x: tile.x, y: tile.y, scale: target.scale,
+        affixes: state.ngAffixes || [],
       });
       state.units.push(add);
     }
@@ -1018,9 +1033,14 @@ export function performAttack(state, uid, targetUid) {
   log(state, `${u.name} hits ${target.name} for ${res.amount}${tag}`);
   if (res.killed) log(state, `${target.name} falls.`);
   const relic = u.relicId ? RELIC_BY_ID[u.relicId] : null;
-  if (relic && relic.lifesteal && res.amount > 0) {
+  let lifesteal = relic && relic.lifesteal ? relic.lifesteal : 0;
+  for (const id of (u.affixes || [])) {
+    const a = NG_PLUS_AFFIX_BY_ID[id];
+    if (a && a.lifesteal) lifesteal += a.lifesteal;
+  }
+  if (lifesteal > 0 && res.amount > 0) {
     const before = u.hp;
-    u.hp = Math.min(u.maxHp, u.hp + Math.round(res.amount * relic.lifesteal));
+    u.hp = Math.min(u.maxHp, u.hp + Math.round(res.amount * lifesteal));
     const healed = u.hp - before;
     if (healed > 0) {
       events.push({ type: 'heal', uid: u.uid, x: u.x, y: u.y, amount: healed });

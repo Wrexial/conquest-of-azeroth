@@ -11,6 +11,7 @@ import {
   EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, PREFIGHT_BY_ID, prefightsForAct,
+  NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -200,7 +201,7 @@ function openHelp() {
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
       <li><b>Boss Rush.</b> After clearing The Dragon Soul, enter the Boss Rush: every act master returns one after another in a single battle with no healing between bosses. Each defeated boss pays Gold and XP; clearing all ${BOSSRUSH_TOTAL} awards +5 Renown.</li>
       <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest in Market &amp; Training costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
-      <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource.</li>
+      <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource. NG+ also unlocks enemy affixes: <b>NG+1 Swift</b> (+1 Move), <b>NG+2 Warded</b> (+3 DEF), <b>NG+3 Vampiric</b> (15% attack lifesteal) and <b>NG+5 Frenzied</b> (+10% ATK).</li>
     </ol>
     <h3>The element cycle</h3>
     <table class="type-table"><thead><tr><th>Element</th><th>Strong against</th><th>Weak against</th></tr></thead><tbody>${rows}</tbody></table>
@@ -973,6 +974,7 @@ function showSquad(stageId) {
   const bossDef = bossEntry ? BOSSES[bossEntry.boss] : null;
   const diff = difficultyDef(app.save.difficulty);
   const ngPlus = app.save.ngPlus || 0;
+  const ngAffixList = NG_PLUS_AFFIXES.filter((a) => ngPlus >= a.minLevel);
   const scale = stage.scale * diff.mult * Save.ngPlusMult(app.save) * (stage.gauntlet ? gauntletWave(1).scale : 1);
   const modeLabel = stage.bossrush ? 'Boss Rush'
     : stage.gauntlet ? 'Endless Gauntlet'
@@ -1009,6 +1011,7 @@ function showSquad(stageId) {
       </div>
       <div class="enemy-panel">
         <h3>Enemy host <span class="muted small">${stage.enemies.length} units · power ${Math.round(scale * 100)}%</span></h3>
+        ${ngAffixList.length ? `<div class="affix-row">NG+${ngPlus} affixes: ${ngAffixList.map((a) => `<span class="affix-tag" title="${esc(a.desc)}">${esc(a.name)}</span>`).join(' ')}</div>` : ''}
         <ul class="enemy-list">${enemyList(stage, scale)}</ul>
         ${stage.waves && stage.waves.length ? `<p class="wave-note muted small"><b>Reinforcements</b> ${stage.waves.map((w) => `round ${w.round}: ${w.enemies.map((e) => esc(BOSSES[e.boss].name)).join(', ')}`).join(' · ')}</p>` : ''}
       </div>
@@ -1388,7 +1391,7 @@ function unitCardHtml(u, st = null) {
     <div class="card-title">
       <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.championEvolved ? ' <span class="perfect-tag">★ Evolved Champion</span>' : ''}${u.phase > 1 ? ' <span class="phase-tag">PHASE 2</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.recruitTarget ? ' <span class="recruit-tag">RECRUIT</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
       <div class="ct-sub">${esc(u.phase > 1 && u.phaseName ? u.phaseName : b.epithet)}</div>
-      <div class="ct-tags">${typeChip(b.type)}<span class="${isPlayer ? 't-player' : 't-enemy'}">${isPlayer ? 'Your warband' : 'Enemy'}</span></div>
+      <div class="ct-tags">${typeChip(b.type)}<span class="${isPlayer ? 't-player' : 't-enemy'}">${isPlayer ? 'Your warband' : 'Enemy'}</span>${(u.affixes || []).map((id) => { const a = NG_PLUS_AFFIX_BY_ID[id]; return a ? `<span class="affix-tag" title="${esc(a.desc)}">${esc(a.name)}</span>` : ''; }).join('')}</div>
     </div>
   </div>
   <div class="unit-meta">

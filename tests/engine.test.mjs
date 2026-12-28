@@ -14,6 +14,7 @@ import {
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
   CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, THEMES, MEDALS, MEDAL_BY_ID,
+  NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, affixesForNgPlus,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
 } from '../src/data.js';
@@ -3936,4 +3937,63 @@ test('medals: metrics, thresholds, permanent earning, auto-sync on persist and s
   s2.cleared = ['molten-core'];
   persistSave(s2);
   assert.ok(s2.medals.includes('first-blood'));
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.36: New Game+ enemy affixes
+// ---------------------------------------------------------------------------
+test('NG+ affixes: unlock by level, modify enemy stats, grant lifesteal, and leave normal battles unchanged', () => {
+  assert.equal(NG_PLUS_AFFIXES.length, 4);
+  const ids = NG_PLUS_AFFIXES.map(a => a.id);
+  assert.equal(new Set(ids).size, 4);
+  for (const a of NG_PLUS_AFFIXES) {
+    assert.ok(NG_PLUS_AFFIX_BY_ID[a.id] === a);
+    assert.ok(a.name && a.desc && a.minLevel >= 1);
+  }
+  assert.deepEqual(affixesForNgPlus(0), []);
+  assert.deepEqual(affixesForNgPlus(1), ['swift']);
+  assert.deepEqual(affixesForNgPlus(2), ['swift', 'warded']);
+  assert.deepEqual(affixesForNgPlus(3), ['swift', 'warded', 'vampiric']);
+  assert.deepEqual(affixesForNgPlus(4), ['swift', 'warded', 'vampiric']);
+  assert.deepEqual(affixesForNgPlus(5), ['swift', 'warded', 'vampiric', 'frenzied']);
+  assert.deepEqual(affixesForNgPlus(99), ['swift', 'warded', 'vampiric', 'frenzied']);
+
+  const normal = fresh('molten-core', SQUAD3);
+  const nRag = normal.units.find(u => u.uid === 'e0');
+  assert.deepEqual(nRag.affixes, []);
+  assert.equal(nRag.move, BOSSES.ragnaros.move);
+
+  const ng1 = R.createBattle({ stageId: 'molten-core', squad: SQUAD3, ngPlus: 1 });
+  const g1 = ng1.units.find(u => u.uid === 'e0');
+  assert.deepEqual(g1.affixes, ['swift']);
+  assert.equal(g1.move, BOSSES.ragnaros.move + 1);
+  assert.equal(g1.def, BOSSES.ragnaros.def);
+
+  const ng2 = R.createBattle({ stageId: 'molten-core', squad: SQUAD3, ngPlus: 2 });
+  const g2 = ng2.units.find(u => u.uid === 'e0');
+  assert.equal(g2.move, BOSSES.ragnaros.move + 1);
+  assert.equal(g2.def, BOSSES.ragnaros.def + 3);
+
+  const ng5 = R.createBattle({ stageId: 'molten-core', squad: SQUAD3, ngPlus: 5 });
+  const g5 = ng5.units.find(u => u.uid === 'e0');
+  const baseAtk5 = Math.round(BOSSES.ragnaros.atk * STAGE_BY_ID['molten-core'].scale * (1 + 5 * NEW_GAME_PLUS.scalePerLevel));
+  assert.equal(g5.atk, Math.round(baseAtk5 * 1.1), 'Frenzied adds +10% ATK');
+  assert.deepEqual(g5.affixes, ['swift', 'warded', 'vampiric', 'frenzied']);
+
+  // Vampiric enemies heal from basic attacks.
+  const s3 = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null }], ngPlus: 3 });
+  noStatuses(s3);
+  const rag = s3.units.find(u => u.uid === 'e0');
+  const patch = s3.units.find(u => u.uid === 'p0');
+  rag.x = patch.x + 1; rag.y = patch.y;
+  rag.maxHp = 400; rag.hp = 300;
+  patch.maxHp = 400; patch.hp = 400;
+  R._debugSetActive(s3, 'e0');
+  const ev = R.performAttack(s3, 'e0', 'p0');
+  const dmg = ev.find(e => e.type === 'damage' && e.uid === 'p0').amount;
+  const heal = Math.round(dmg * 0.15);
+  assert.ok(heal > 0);
+  assert.ok(ev.some(e => e.type === 'heal' && e.uid === 'e0' && e.amount === heal));
+  assert.equal(rag.hp, 300 + heal);
 });
