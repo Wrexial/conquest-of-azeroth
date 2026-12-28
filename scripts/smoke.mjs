@@ -288,10 +288,10 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.codex-modal-card')`), 3000, 'codex modal');
     await sleep(250);
     const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-modal-card h2')?.textContent || '' })`);
-    if (codex.cards !== 15 || codex.owned !== 3 || codex.title !== 'Boss Codex') {
+    if (codex.cards !== 31 || codex.owned !== 3 || codex.title !== 'Boss Codex') {
       throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
     }
-    await checkPortraits('codex', 15);
+    await checkPortraits('codex', 31);
     await shot('02b-codex');
     await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
     await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'codex close');
@@ -338,200 +338,212 @@ async function main() {
     // -----------------------------------------------------------------------
     let battleNo = 0;
     let finalResult = null;
-    for (let attempt = 0; attempt < 3 && finalResult !== 'win'; attempt++) {
-      battleNo += 1;
-      log(`4. Battle attempt ${battleNo}`);
-      await cdp.eval(`document.querySelector('#begin-btn').click()`);
-      await waitFor(() => cdp.eval(`!!document.querySelector('#board')`), 4000, 'battle screen');
-      // First battle shows the help modal automatically.
-      const helpOpen = await cdp.eval(`!!document.querySelector('.modal.open')`);
-      if (helpOpen) {
-        await sleep(250);
-        await shot('04-battle-help');
-        await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
-      }
-      await waitFor(() => cdp.eval(`(() => { const { app } = window.__conquest; return !!(app.battle && app.ui && app.battle.activeUid && (app.ui.busy === false || app.battle.result)); })()`), 8000, 'first turn');
-      await sleep(350);
-      if (battleNo === 1) {
-        await checkPortraits('battle sidebar', 7); // active card + 6 queue rows
-        await shot('05-battle-start');
-        // Speed toggle: flips to 2.5x and is remembered in the save.
-        const speedBefore = await cdp.eval(`document.querySelector('#speed-btn')?.textContent`);
-        await cdp.eval(`document.querySelector('#speed-btn').click()`);
-        await sleep(80);
-        const speed = await cdp.eval(`({ label: document.querySelector('#speed-btn').textContent, fast: window.__conquest.app.ui.fast, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').fast, pressed: document.querySelector('#speed-btn').getAttribute('aria-pressed') })`);
-        if (speedBefore !== 'Speed 1×' || !speed.fast || speed.label !== 'Speed 2.5×' || speed.saved !== true || speed.pressed !== 'true') {
-          throw new Error(`speed toggle failed: ${JSON.stringify({ speedBefore, speed })}`);
+    // Act 1 now has two pre-fight skirmishes before the Ragnaros battle.
+    const actBattles = ['molten-core-1', 'molten-core-2', 'molten-core'];
+    for (let bi = 0; bi < actBattles.length; bi++) {
+      let battleWon = false;
+      for (let attempt = 0; attempt < 3 && !battleWon; attempt++) {
+        battleNo += 1;
+        log(`4.${bi + 1} Battle attempt ${battleNo} (${actBattles[bi]})`);
+        await cdp.eval(`document.querySelector('#begin-btn').click()`);
+        await waitFor(() => cdp.eval(`!!document.querySelector('#board')`), 4000, 'battle screen');
+        const helpOpen = await cdp.eval(`!!document.querySelector('.modal.open')`);
+        if (helpOpen) {
+          await sleep(250);
+          await shot('04-battle-help');
+          await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
         }
-        log('   speed toggle: 1× -> 2.5× (persisted)');
-      }
+        await waitFor(() => cdp.eval(`(() => { const { app } = window.__conquest; return !!(app.battle && app.ui && app.battle.activeUid && (app.ui.busy === false || app.battle.result)); })()`), 8000, 'first turn');
+        await sleep(350);
+        if (battleNo === 1) {
+          await checkPortraits('battle sidebar', 5);
+          await shot('05-battle-start');
+          // Speed toggle: flips to 2.5x and is remembered in the save.
+          const speedBefore = await cdp.eval(`document.querySelector('#speed-btn')?.textContent`);
+          await cdp.eval(`document.querySelector('#speed-btn').click()`);
+          await sleep(80);
+          const speed = await cdp.eval(`({ label: document.querySelector('#speed-btn').textContent, fast: window.__conquest.app.ui.fast, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').fast, pressed: document.querySelector('#speed-btn').getAttribute('aria-pressed') })`);
+          if (speedBefore !== 'Speed 1×' || !speed.fast || speed.label !== 'Speed 2.5×' || speed.saved !== true || speed.pressed !== 'true') {
+            throw new Error(`speed toggle failed: ${JSON.stringify({ speedBefore, speed })}`);
+          }
+          log('   speed toggle: 1× -> 2.5× (persisted)');
 
-      if (battleNo === 1) {
-        // Keyboard cursor: the gold cursor starts on the active unit and moves with the arrow keys.
-        const curBefore = await cdp.eval(`(() => { const c = window.__conquest.app.ui.cursor; return c ? { x: c.x, y: c.y } : null; })()`);
-        await pressKey('ArrowRight');
-        await sleep(100);
-        const curAfter = await cdp.eval(`(() => { const c = window.__conquest.app.ui.cursor; return c ? { x: c.x, y: c.y } : null; })()`);
-        if (!curBefore || !curAfter || curAfter.x !== Math.min(9, curBefore.x + 1) || curAfter.y !== curBefore.y) {
-          throw new Error(`keyboard cursor did not move: ${JSON.stringify({ curBefore, curAfter })}`);
-        }
-        log('   keyboard cursor: ArrowRight moved the cursor');
+          // Keyboard cursor: the gold cursor starts on the active unit and moves with the arrow keys.
+          const curBefore = await cdp.eval(`(() => { const c = window.__conquest.app.ui.cursor; return c ? { x: c.x, y: c.y } : null; })()`);
+          await pressKey('ArrowRight');
+          await sleep(100);
+          const curAfter = await cdp.eval(`(() => { const c = window.__conquest.app.ui.cursor; return c ? { x: c.x, y: c.y } : null; })()`);
+          if (!curBefore || !curAfter || curAfter.x !== Math.min(9, curBefore.x + 1) || curAfter.y !== curBefore.y) {
+            throw new Error(`keyboard cursor did not move: ${JSON.stringify({ curBefore, curAfter })}`);
+          }
+          log('   keyboard cursor: ArrowRight moved the cursor');
 
-        // Threat overlay: shows tiles enemies can attack next turn, and toggles off again.
-        await cdp.eval(`document.querySelector('#threat-btn').click()`);
-        await sleep(120);
-        const threat = await cdp.eval(`(() => { const { app } = window.__conquest; return { on: app.ui.showThreat, tiles: Object.keys(app.ui.hl.threat || {}).length, pressed: document.querySelector('#threat-btn').getAttribute('aria-pressed') }; })()`);
-        if (!threat.on || threat.tiles === 0 || threat.pressed !== 'true') {
-          throw new Error(`threat overlay failed: ${JSON.stringify(threat)}`);
-        }
-        await cdp.eval(`document.querySelector('#threat-btn').click()`);
-        await sleep(80);
-        const threatOff = await cdp.eval(`window.__conquest.app.ui.showThreat`);
-        if (threatOff !== false) throw new Error('threat overlay did not toggle off');
-        log(`   threat overlay: ${threat.tiles} threatened tiles, toggled off`);
+          // Threat overlay: shows tiles enemies can attack next turn, and toggles off again.
+          await cdp.eval(`document.querySelector('#threat-btn').click()`);
+          await sleep(120);
+          const threat = await cdp.eval(`(() => { const { app } = window.__conquest; return { on: app.ui.showThreat, tiles: Object.keys(app.ui.hl.threat || {}).length, pressed: document.querySelector('#threat-btn').getAttribute('aria-pressed') }; })()`);
+          if (!threat.on || threat.tiles === 0 || threat.pressed !== 'true') {
+            throw new Error(`threat overlay failed: ${JSON.stringify(threat)}`);
+          }
+          await cdp.eval(`document.querySelector('#threat-btn').click()`);
+          await sleep(80);
+          const threatOff = await cdp.eval(`window.__conquest.app.ui.showThreat`);
+          if (threatOff !== false) throw new Error('threat overlay did not toggle off');
+          log(`   threat overlay: ${threat.tiles} threatened tiles, toggled off`);
 
-        // Sound toggle: flips label, persists in save, and stays silent in headless mode.
-        const soundBefore = await cdp.eval(`document.querySelector('#sound-btn')?.textContent || ''`);
-        await cdp.eval(`document.querySelector('#sound-btn').click()`);
-        await sleep(120);
-        const soundOn = await cdp.eval(`({ label: document.querySelector('#sound-btn').textContent, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').sound, pressed: document.querySelector('#sound-btn').getAttribute('aria-pressed') })`);
-        if (soundBefore !== 'Sound OFF' || soundOn.saved !== true || soundOn.label !== 'Sound ON' || soundOn.pressed !== 'true') {
-          throw new Error(`sound toggle on failed: ${JSON.stringify({ soundBefore, soundOn })}`);
-        }
-        await cdp.eval(`document.querySelector('#sound-btn').click()`);
-        await sleep(100);
-        const soundOff = await cdp.eval(`({ label: document.querySelector('#sound-btn').textContent, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').sound })`);
-        if (soundOff.saved !== false || soundOff.label !== 'Sound OFF') {
-          throw new Error(`sound toggle off failed: ${JSON.stringify(soundOff)}`);
-        }
-        log('   sound toggle: off -> on -> off (persisted)');
+          // Sound toggle: flips label, persists in save, and stays silent in headless mode.
+          const soundBefore = await cdp.eval(`document.querySelector('#sound-btn')?.textContent || ''`);
+          await cdp.eval(`document.querySelector('#sound-btn').click()`);
+          await sleep(120);
+          const soundOn = await cdp.eval(`({ label: document.querySelector('#sound-btn').textContent, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').sound, pressed: document.querySelector('#sound-btn').getAttribute('aria-pressed') })`);
+          if (soundBefore !== 'Sound OFF' || soundOn.saved !== true || soundOn.label !== 'Sound ON' || soundOn.pressed !== 'true') {
+            throw new Error(`sound toggle on failed: ${JSON.stringify({ soundBefore, soundOn })}`);
+          }
+          await cdp.eval(`document.querySelector('#sound-btn').click()`);
+          await sleep(100);
+          const soundOff = await cdp.eval(`({ label: document.querySelector('#sound-btn').textContent, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').sound })`);
+          if (soundOff.saved !== false || soundOff.label !== 'Sound OFF') {
+            throw new Error(`sound toggle off failed: ${JSON.stringify(soundOff)}`);
+          }
+          log('   sound toggle: off -> on -> off (persisted)');
 
-        // Inspecting an enemy predicts its next-turn intent.
-        const enemyPos = await cdp.eval(`(() => { const { app } = window.__conquest; const e = app.battle.units.find(u => u.team === 'enemy' && u.alive); return e ? [e.x, e.y] : null; })()`);
-        if (enemyPos) {
-          await hoverTile(enemyPos[0], enemyPos[1]);
-          await sleep(160);
-          const intent = await cdp.eval(`document.querySelector('.intent-line')?.innerText || ''`);
-          if (!/next turn/i.test(intent)) throw new Error(`enemy intent missing from inspect card: ${intent}`);
-          log(`   enemy intent: ${intent.replace(/\s+/g, ' ').slice(0, 70)}`);
-        }
-      }
-
-      let previewShot = false;
-      let undoTested = false;
-      let iterations = 0;
-      let lastLog = '';
-      while (iterations++ < 700) {
-        const s = await snap();
-        if (s.none) break;
-        if (s.result) {
-          await waitFor(() => cdp.eval(`!document.querySelector('#result').classList.contains('hidden')`), 4000, 'result overlay');
-          await sleep(450);
-          finalResult = s.result;
-          break;
-        }
-        if (s.busy || s.team !== 'player') { await sleep(110); continue; }
-
-        // Player's turn: ask the shared AI planner for a legal plan, then perform it with real clicks.
-        const plan = await cdp.eval(`(() => {
-          const { app, rules: R, ai } = window.__conquest;
-          const st = app.battle; const u = R.activeUnit(st);
-          return { champ: !!ai.suggestChampionUse(st, u), steps: ai.planAiTurn(st, st.activeUid), uid: st.activeUid, name: u.name };
-        })()`);
-
-        const line = `r${s.round} ${s.name} → ${plan.steps.map((st) => st.type + (st.type === 'attack' ? ':' + st.targetUid : st.type === 'skill' ? `@${st.x},${st.y}` : st.type === 'move' ? `@${st.x},${st.y}` : '')).join(' + ')}${plan.champ ? ' (+champion)' : ''}`;
-        if (line !== lastLog) { log(`   ${line}`); lastLog = line; }
-
-        if (plan.champ) {
-          await cdp.eval(`document.querySelector('#btn-champion').click()`);
-          await sleep(180);
-          continue;
-        }
-
-        for (const step of plan.steps) {
-          const cur = await snap();
-          if (cur.none || cur.result || cur.busy || cur.uid !== plan.uid || cur.team !== 'player') break;
-          if (step.type === 'move') {
-            const origin = undoTested ? null : await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return [u.x, u.y]; })()`);
-            await clickTile(step.x, step.y);
-            await sleep(140);
-            if (origin) {
-              // Undo Move: takes the unit back to where its turn started, then the move is re-issued.
-              undoTested = true;
-              const undoEnabled = await cdp.eval(`!document.querySelector('#btn-undo').disabled`);
-              if (!undoEnabled) throw new Error('Undo button should be enabled after moving');
-              await cdp.eval(`document.querySelector('#btn-undo').click()`);
-              await sleep(180);
-              const back = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return { x: u.x, y: u.y, moved: u.moved, undoDisabled: document.querySelector('#btn-undo').disabled }; })()`);
-              if (back.x !== origin[0] || back.y !== origin[1] || back.moved || !back.undoDisabled) {
-                throw new Error(`Undo did not restore the unit: ${JSON.stringify({ origin, back })}`);
-              }
-              log('   undo move: restored to ' + origin.join(',') + ' and button disabled again');
-              await clickTile(step.x, step.y);
-              await sleep(160);
-            }
-            const mv = await snap();
-            if (!mv.units.includes(`${plan.uid}:`)) throw new Error('unit vanished while moving');
-            // verify the move actually happened
-            const pos = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return [u.x, u.y]; })()`);
-            if (pos[0] !== step.x || pos[1] !== step.y) throw new Error(`move click did not move ${plan.name}: wanted ${step.x},${step.y} got ${pos}`);
-          } else if (step.type === 'attack') {
-            const t = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const t = R.getUnit(app.battle, '${step.targetUid}'); return t ? [t.x, t.y] : null; })()`);
-            if (!t) throw new Error('attack target vanished');
-            if (!previewShot) {
-              // Show targeting mode with the hover damage preview before committing to the hit.
-              previewShot = true;
-              await cdp.eval(`document.querySelector('#btn-attack').click()`);
-              await sleep(160);
-              await hoverTile(t[0], t[1]);
-              await sleep(240);
-              await shot('06-targeting-preview');
-              await pressEsc();
-              await sleep(140);
-              const mode = await snap();
-              if (mode.mode !== 'idle') throw new Error(`Escape did not cancel targeting (mode=${mode.mode})`);
-            }
-            const hpBefore = await cdp.eval(`window.__conquest.rules.getUnit(window.__conquest.app.battle, '${step.targetUid}')?.hp ?? 0`);
-            await clickTile(t[0], t[1]);
-            await sleep(220);
-            const hpAfter = await cdp.eval(`(() => { const t = window.__conquest.rules.getUnit(window.__conquest.app.battle, '${step.targetUid}'); return t ? t.hp : -1; })()`);
-            if (!(hpAfter < hpBefore)) throw new Error(`attack click did not damage ${step.targetUid} (${hpBefore} -> ${hpAfter})`);
-          } else if (step.type === 'skill') {
-            // "self" skills fire immediately from the button; everything else then needs a tile click.
-            await cdp.eval(`document.querySelector('#btn-skill').click()`);
-            await sleep(180);
-            const mid = await snap();
-            if (!mid.none && mid.mode === 'skill') {
-              if (!previewShot) {
-                previewShot = true;
-                await hoverTile(step.x, step.y);
-                await sleep(260);
-                await shot('06-skill-preview');
-              }
-              await clickTile(step.x, step.y);
-              await sleep(240);
-            }
-          } else if (step.type === 'end') {
-            await cdp.eval(`document.querySelector('#btn-end').click()`);
-            break;
+          // Inspecting an enemy predicts its next-turn intent.
+          const enemyPos = await cdp.eval(`(() => { const { app } = window.__conquest; const e = app.battle.units.find(u => u.team === 'enemy' && u.alive); return e ? [e.x, e.y] : null; })()`);
+          if (enemyPos) {
+            await hoverTile(enemyPos[0], enemyPos[1]);
+            await sleep(160);
+            const intent = await cdp.eval(`document.querySelector('.intent-line')?.innerText || ''`);
+            if (!/next turn/i.test(intent)) throw new Error(`enemy intent missing from inspect card: ${intent}`);
+            log(`   enemy intent: ${intent.replace(/\s+/g, ' ').slice(0, 70)}`);
           }
         }
-        await sleep(160);
+
+        let previewShot = false;
+        let undoTested = false;
+        let iterations = 0;
+        let lastLog = '';
+        let battleResult = null;
+        while (iterations++ < 700) {
+          const s = await snap();
+          if (s.none) break;
+          if (s.result) {
+            await waitFor(() => cdp.eval(`!document.querySelector('#result').classList.contains('hidden')`), 4000, 'result overlay');
+            await sleep(450);
+            battleResult = s.result;
+            break;
+          }
+          if (s.busy || s.team !== 'player') { await sleep(110); continue; }
+
+          // Player's turn: ask the shared AI planner for a legal plan, then perform it with real clicks.
+          const plan = await cdp.eval(`(() => {
+            const { app, rules: R, ai } = window.__conquest;
+            const st = app.battle; const u = R.activeUnit(st);
+            return { champ: !!ai.suggestChampionUse(st, u), steps: ai.planAiTurn(st, st.activeUid), uid: st.activeUid, name: u.name };
+          })()`);
+
+          const line = `r${s.round} ${s.name} → ${plan.steps.map((st) => st.type + (st.type === 'attack' ? ':' + st.targetUid : st.type === 'skill' ? `@${st.x},${st.y}` : st.type === 'move' ? `@${st.x},${st.y}` : '')).join(' + ')}${plan.champ ? ' (+champion)' : ''}`;
+          if (line !== lastLog) { log(`   ${line}`); lastLog = line; }
+
+          if (plan.champ) {
+            await cdp.eval(`document.querySelector('#btn-champion').click()`);
+            await sleep(180);
+            continue;
+          }
+
+          for (const step of plan.steps) {
+            const cur = await snap();
+            if (cur.none || cur.result || cur.busy || cur.uid !== plan.uid || cur.team !== 'player') break;
+            if (step.type === 'move') {
+              const origin = undoTested ? null : await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return [u.x, u.y]; })()`);
+              await clickTile(step.x, step.y);
+              await sleep(140);
+              if (origin) {
+                // Undo Move: takes the unit back to where its turn started, then the move is re-issued.
+                undoTested = true;
+                const undoEnabled = await cdp.eval(`!document.querySelector('#btn-undo').disabled`);
+                if (!undoEnabled) throw new Error('Undo button should be enabled after moving');
+                await cdp.eval(`document.querySelector('#btn-undo').click()`);
+                await sleep(180);
+                const back = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return { x: u.x, y: u.y, moved: u.moved, undoDisabled: document.querySelector('#btn-undo').disabled }; })()`);
+                if (back.x !== origin[0] || back.y !== origin[1] || back.moved || !back.undoDisabled) {
+                  throw new Error(`Undo did not restore the unit: ${JSON.stringify({ origin, back })}`);
+                }
+                log('   undo move: restored to ' + origin.join(',') + ' and button disabled again');
+                await clickTile(step.x, step.y);
+                await sleep(160);
+              }
+              const mv = await snap();
+              if (!mv.units.includes(`${plan.uid}:`)) throw new Error('unit vanished while moving');
+              const pos = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return [u.x, u.y]; })()`);
+              if (pos[0] !== step.x || pos[1] !== step.y) throw new Error(`move click did not move ${plan.name}: wanted ${step.x},${step.y} got ${pos}`);
+            } else if (step.type === 'attack') {
+              const t = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const t = R.getUnit(app.battle, '${step.targetUid}'); return t ? [t.x, t.y] : null; })()`);
+              if (!t) throw new Error('attack target vanished');
+              if (!previewShot) {
+                previewShot = true;
+                await cdp.eval(`document.querySelector('#btn-attack').click()`);
+                await sleep(160);
+                await hoverTile(t[0], t[1]);
+                await sleep(240);
+                await shot('06-targeting-preview');
+                await pressEsc();
+                await sleep(140);
+                const mode = await snap();
+                if (mode.mode !== 'idle') throw new Error(`Escape did not cancel targeting (mode=${mode.mode})`);
+              }
+              const hpBefore = await cdp.eval(`window.__conquest.rules.getUnit(window.__conquest.app.battle, '${step.targetUid}')?.hp ?? 0`);
+              await clickTile(t[0], t[1]);
+              await sleep(220);
+              const hpAfter = await cdp.eval(`(() => { const t = window.__conquest.rules.getUnit(window.__conquest.app.battle, '${step.targetUid}'); return t ? t.hp : -1; })()`);
+              if (!(hpAfter < hpBefore)) throw new Error(`attack click did not damage ${step.targetUid} (${hpBefore} -> ${hpAfter})`);
+            } else if (step.type === 'skill') {
+              await cdp.eval(`document.querySelector('#btn-skill').click()`);
+              await sleep(180);
+              const mid = await snap();
+              if (!mid.none && mid.mode === 'skill') {
+                if (!previewShot) {
+                  previewShot = true;
+                  await hoverTile(step.x, step.y);
+                  await sleep(260);
+                  await shot('06-skill-preview');
+                }
+                await clickTile(step.x, step.y);
+                await sleep(240);
+              }
+            } else if (step.type === 'end') {
+              await cdp.eval(`document.querySelector('#btn-end').click()`);
+              break;
+            }
+          }
+          await sleep(160);
+        }
+        if (iterations >= 700 && !battleResult) throw new Error('battle did not finish within the iteration budget');
+
+        await checkPortraits('result overlay', 2);
+        await shot(`07-result-${bi + 1}-${battleResult}`);
+        const overlay = await cdp.eval(`(() => { const el = document.querySelector('#result'); return el ? el.innerText.replace(/\\s+/g, ' ').trim() : ''; })()`);
+        log(`   result: ${battleResult} | overlay: ${overlay.slice(0, 160)}`);
+
+        if (battleResult === 'win') {
+          battleWon = true;
+          if (bi < actBattles.length - 1) {
+            await cdp.eval(`document.querySelector('#result .result-actions a.primary').click()`);
+            await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 4000, 'map after skirmish');
+            await sleep(350);
+            await cdp.eval(`document.querySelector('.stage-card .btn.primary').click()`);
+            await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'next battle picker');
+            await sleep(300);
+          }
+        } else {
+          await cdp.eval(`document.querySelector('#result .result-actions a.primary').click()`);
+          await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'squad screen after defeat');
+          await sleep(200);
+          if (battleNo === 1) await shot('08-defeat-retry');
+        }
       }
-      if (iterations >= 700 && !finalResult) throw new Error('battle did not finish within the iteration budget');
-
-      await checkPortraits('result overlay', 2);
-      await shot(`07-result-${finalResult}`);
-      const overlay = await cdp.eval(`(() => { const el = document.querySelector('#result'); return el ? el.innerText.replace(/\\s+/g, ' ').trim() : ''; })()`);
-      log(`   result: ${finalResult} | overlay: ${overlay.slice(0, 160)}`);
-
-      if (finalResult === 'win') break;
-      // Defeat: go back to the picker and try again.
-      await cdp.eval(`document.querySelector('#result .result-actions a.primary').click()`);
-      await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'squad screen after defeat');
-      await sleep(200);
-      if (battleNo === 1) await shot('08-defeat-retry');
+      if (!battleWon) throw new Error(`could not clear ${actBattles[bi]}`);
     }
+    finalResult = 'win';
 
     if (!finalResult) throw new Error('no battle result');
 
@@ -552,28 +564,28 @@ async function main() {
       }
       log('   field recruit: Flamewaker joined at Link 10%');
       const rosterAfterAct1 = Object.keys(saved.roster).length;
-      if (saved.renown !== 4 || saved.buildings?.forge !== 0) {
-        throw new Error(`Renown should be 4 after a first clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
+      if (saved.renown !== 6 || saved.buildings?.forge !== 0) {
+        throw new Error(`Renown should be 6 after two skirmishes + Act 1 clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
       }
       // Spend Renown on the Forge and confirm it persists.
       await cdp.eval(`document.querySelector('[data-upgrade="forge"]').click()`);
       await sleep(220);
       const upgraded = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
-      if (upgraded.renown !== 1 || upgraded.buildings?.forge !== 1) {
+      if (upgraded.renown !== 3 || upgraded.buildings?.forge !== 1) {
         throw new Error(`Forge upgrade failed: ${JSON.stringify({ renown: upgraded.renown, buildings: upgraded.buildings })}`);
       }
-      log('   realm upgrade: Forge Lv 1 bought for 3 Renown (Renown 4 -> 1)');
+      log('   realm upgrade: Forge Lv 1 bought for 3 Renown (Renown 6 -> 3)');
 
       // Economy, farming & levelling: victory spoils, then Market & Training.
       const econ0 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
-      if (econ0.gold !== 25 || econ0.produce !== 0 || econ0.farm !== 0 || econ0.xp?.patchwerk !== 15 || econ0.energy?.patchwerk !== 4) {
+      if (econ0.gold !== 45 || econ0.produce !== 0 || econ0.farm !== 0 || econ0.xp?.patchwerk !== 35 || econ0.energy?.patchwerk !== 2) {
         throw new Error(`victory spoils wrong: ${JSON.stringify({ gold: econ0.gold, produce: econ0.produce, farm: econ0.farm, xp: econ0.xp, energy: econ0.energy })}`);
       }
       await cdp.eval(`document.querySelector('[data-market]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length })`);
-      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1) {
+      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1) {
         throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
       }
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
@@ -581,22 +593,22 @@ async function main() {
       await cdp.eval(`document.querySelector('[data-train="patchwerk"]').click()`);
       await sleep(220);
       const econ1 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
-      if (econ1.gold !== 10 || econ1.produce !== 0 || econ1.xp?.patchwerk !== 30) {
+      if (econ1.gold !== 30 || econ1.produce !== 0 || econ1.xp?.patchwerk !== 50) {
         throw new Error(`market/training transactions wrong: ${JSON.stringify({ gold: econ1.gold, produce: econ1.produce, xp: econ1.xp })}`);
       }
-      // Rest Patchwerk: 10 Gold -> +2 Energy (4 -> 5 capped).
+      // Rest Patchwerk: 10 Gold -> +2 Energy (2 -> 4).
       await cdp.eval(`document.querySelector('[data-rest="patchwerk"]').click()`);
       await sleep(220);
       const econ2 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
-      if (econ2.gold !== 0 || econ2.energy?.patchwerk !== 5) {
+      if (econ2.gold !== 20 || econ2.energy?.patchwerk !== 4) {
         throw new Error(`rest transaction wrong: ${JSON.stringify({ gold: econ2.gold, energy: econ2.energy })}`);
       }
       await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
       await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'market modal close');
       await sleep(160);
       const lvlTag = await cdp.eval(`document.querySelector('.roster-strip .roster-card .lvl-tag')?.innerText || ''`);
-      if (lvlTag !== 'Lv 2') throw new Error(`trained boss should show Lv 2 on the map: ${lvlTag}`);
-      log('   market & training: Produce -> Lv 2 Patchwerk, rested Energy 4 -> 5');
+      if (lvlTag !== 'Lv 3') throw new Error(`trained boss should show Lv 3 on the map: ${lvlTag}`);
+      log('   market & training: Produce -> Lv 3 Patchwerk, rested Energy 2 -> 4');
       // Kingdom facility: one cleared act can commission Bank.
       const facilitySelects = await cdp.eval(`document.querySelectorAll('[data-realm-facility]').length`);
       if (facilitySelects !== 1) throw new Error(`expected 1 facility select after Act 1, got ${facilitySelects}`);
@@ -611,14 +623,14 @@ async function main() {
       const unlocked = await cdp.eval(`document.querySelectorAll('.stage-card:not(.locked)').length`);
       if (unlocked !== 2) throw new Error(`Expected 2 unlocked stages, got ${unlocked}`);
 
-      log('6. Next act picker (4 bosses)');
+      log('6. Next act picker (prefight)');
       await cdp.eval(`document.querySelectorAll('.stage-card .btn.primary')[1].click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'act 2 squad screen');
       await sleep(400);
       await shot('10-squad-act2');
       const info2 = await cdp.eval(`({ cards: document.querySelectorAll('.roster-card.pick').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enemies: document.querySelectorAll('.enemy-list li').length, relicSelects: document.querySelectorAll('select[data-relic]').length, relicOptions: [...document.querySelectorAll('select[data-relic] option')].map(o => o.value) })`);
       log('  ', JSON.stringify(info2));
-      if (info2.cards !== expectRoster || info2.picked !== 4 || info2.enemies !== 4) throw new Error(`Act 2 picker wrong: ${JSON.stringify(info2)}`);
+      if (info2.cards !== expectRoster || info2.picked !== 4 || info2.enemies !== 3) throw new Error(`Act 2 picker wrong: ${JSON.stringify(info2)}`);
       if (info2.relicSelects !== 4 || !info2.relicOptions.includes('warsong')) throw new Error(`Act 2 should offer the unlocked relic: ${JSON.stringify(info2)}`);
       log('   relics: warsong select shown on selected cards');
       const perfectUi = await cdp.eval(`({ notes: document.querySelectorAll('.perfect-note').length, tags: document.querySelectorAll('.perfect-tag').length })`);
@@ -627,11 +639,11 @@ async function main() {
 
       // Reload on the squad route: deep link should still work and keep saved progress.
       log('7. Reload / deep-link check');
-      await cdp.send('Page.navigate', { url: `${BASE}/#/squad/icecrown` });
+      await cdp.send('Page.navigate', { url: `${BASE}/#/squad/icecrown-1` });
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'deep link squad');
       const deep = await cdp.eval(`({ title: document.querySelector('.stage-head h1')?.textContent, cards: document.querySelectorAll('.roster-card.pick').length })`);
       log('  ', JSON.stringify(deep));
-      if (deep.title !== 'Icecrown Citadel' || deep.cards !== expectRoster) throw new Error(`Deep link failed: ${JSON.stringify(deep)}`);
+      if (deep.title !== 'Frozen Ramparts' || deep.cards !== expectRoster) throw new Error(`Deep link failed: ${JSON.stringify(deep)}`);
 
       // Mobile viewport screenshot of the picker for a quick responsive sanity check.
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
@@ -646,6 +658,7 @@ async function main() {
       const seeded = {
         roster: { patchwerk: 100, sindragosa: 48, alakir: 48, ragnaros: 46, lichking: 58, illidan: 58, cthun: 34, thunderaan: 34, yogg: 34, kiljaeden: 22, deathwing: 10 },
         cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell'],
+        prefights: ['molten-core-1', 'molten-core-2', 'icecrown-1', 'icecrown-2', 'black-temple-1', 'black-temple-2', 'ahnqiraj-1', 'ahnqiraj-2', 'four-winds-1', 'four-winds-2', 'ulduar-1', 'ulduar-2', 'sunwell-1', 'sunwell-2'],
         helpSeen: true, fast: true,
         items: { potion: 1, guard: 0, booster: 0 },
         itemEquip: {},
@@ -770,6 +783,18 @@ async function main() {
     } else {
       log('5. Battle lost in all attempts — skipping progression checks');
     }
+
+    // -----------------------------------------------------------------------
+    log('9. Console progress reset (testing helper)');
+    const resetReturn = await cdp.eval(`(() => { const r = window.__conquestReset && window.__conquestReset(); const s = JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}'); return { returned: !!r, cleared: s.cleared?.length, prefights: s.prefights?.length, roster: Object.keys(s.roster || {}).length }; })()`);
+    if (!resetReturn.returned || resetReturn.cleared !== 0 || resetReturn.prefights !== 0 || resetReturn.roster !== 3) {
+      throw new Error(`console reset failed: ${JSON.stringify(resetReturn)}`);
+    }
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 4000, 'map after reset');
+    await sleep(250);
+    const resetUi = await cdp.eval(`({ roster: document.querySelectorAll('.roster-strip .roster-card').length, cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length })`);
+    if (resetUi.roster !== 3 || resetUi.cards !== 8 || resetUi.locked !== 7) throw new Error(`map after reset looks wrong: ${JSON.stringify(resetUi)}`);
+    log('   __conquestReset(): wiped active slot and returned to a fresh war map');
 
     log('\nErrors captured:', errors.length ? '\n  ' + errors.join('\n  ') : 'none');
     if (errors.length) throw new Error(`${errors.length} console/runtime error(s) captured`);

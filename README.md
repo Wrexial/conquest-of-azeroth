@@ -25,9 +25,9 @@ learn the cycle and the eight realms fall in order.
 - **Deep status play** — Slowed, **Burning** (damage over time; Fire bosses are immune),
   **Silenced** (no skills), **Vulnerable** (+25% damage taken), Shields, Rally and Windstep,
   all shown with remaining turns on the unit cards.
-- **Hand-drawn portraits for every unit** — 15 original SVG illustrations (one per boss
-  and minion), drawn as element-tinted circular tokens on the war map, in the warband
-  picker, on the battle board and in the turn order.
+- **Hand-drawn portraits for every unit** — 31 original SVG illustrations (bosses,
+  pre-fight commanders and minions), drawn as element-tinted circular tokens on the war
+  map, in the warband picker, on the battle board and in the turn order.
 - **Quality of life** — **↩ Undo** takes back a move before you act, a **Speed** toggle
   makes enemy turns and animations 2.5× faster (remembered between sessions), an enemy
   **Threat** overlay shows every tile foes can hit next turn, full **keyboard play**
@@ -49,10 +49,12 @@ learn the cycle and the eight realms fall in order.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
-- **8 acts** with hand-built maps, escalating power and a two-phase "slay Deathwing" finale
-  (the Destroyer rises as **Deathwing, the Worldbreaker** with summoned brood) — the campaign
-  teaches every element: Molten Core, Icecrown Citadel, Black Temple, Ahn'Qiraj, Throne of
-  the Four Winds, Ulduar, Sunwell Plateau, Dragon Soul.
+- **8 acts, 24 battles** — every act has **two pre-fight skirmishes** against new enemy
+  commanders before its boss (clear both to unlock the boss), then the act's hand-built boss
+  battle; escalating power and a two-phase "slay Deathwing" finale (the Destroyer rises as
+  **Deathwing, the Worldbreaker** with summoned brood) — the campaign teaches every element:
+  Molten Core, Icecrown Citadel, Black Temple, Ahn'Qiraj, Throne of the Four Winds, Ulduar,
+  Sunwell Plateau, Dragon Soul.
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
 - **3 save slots** — each slot keeps its own bosses, Link, Renown, relics, upgrades and
@@ -71,7 +73,8 @@ learn the cycle and the eight realms fall in order.
 - **Chronicle & story prologues** — every act opens with a short character vignette
   (visible on the warband picker) and the war-map **Chronicle** archives all 8 chapters,
   revealing cleared outcomes as you progress.
-- **Boss Codex** — open it from the war map to browse all 15 units: stats (with Link,
+- **Boss Codex** — open it from the war map to browse all 31 units (15 recruitable + 16
+  enemy pre-fight commanders): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
 - **Perfect Link & Evolution** — champions have elemental affinities; pairing a champion
@@ -159,7 +162,7 @@ rules refresher lives behind the **How to play** button.
 |---|---|---|
 | ![Warband](docs/screenshots/warband.png) | ![Ulduar](docs/screenshots/ulduar.png) | ![Victory](docs/screenshots/victory.png) |
 
-The whole unit roster (15 original SVG portraits):
+The whole unit roster (31 original SVG portraits):
 
 ![Portraits](docs/screenshots/portraits.png)
 
@@ -183,9 +186,9 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 107 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 110 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
-| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the difficulty toggle, the keyboard cursor, the Threat overlay and enemy intent), then seeds a full roster and checks the Ulduar act, relic equip + battle effect, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
+| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays all three Act 1 battles (two new pre-fights + Ragnaros) with real mouse clicks (including Undo, Speed, keyboard cursor, Threat overlay, enemy intent and Sound), then seeds a full roster and checks Ulduar, relics, items, trials/gauntlet pickers, Yogg's cone targeting, and finally exercises `__conquestReset()`. Verifies saves, unlocks, deep links, mobile layout and every portrait; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
 The smoke test needs Chrome or Edge installed (override the path with `CHROME_PATH`).
 
@@ -206,7 +209,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        15 original SVG boss portraits (ragnaros.svg, lichking.svg, yogg.svg, …)
+assets/portraits/        31 original SVG portraits (bosses, pre-fight commanders, minions)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -216,7 +219,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    107 tests (data integrity, chart, turns, moves, LOS, skills, statuses, story, objectives, terrain, cracked walls, waves, events, enemy champions, affinity/evolution, champion evolution, held items/triggers/summon, minion/field recruitment, two-phase boss, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, save slots + import/export, audio/sound, AI, previews, portraits)
+tests/engine.test.mjs    110 tests (data integrity, chart, turns, moves, LOS, skills, statuses, story, objectives, terrain, cracked walls, waves, events, enemy champions, affinity/evolution, champion evolution, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, save slots + import/export, audio/sound, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -227,13 +230,15 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.27. The full design document — pillars, systems spec,
+The current build is v0.28. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
 
 ## Notes
 
+- **Testing reset:** open the browser console and run `__conquestReset()` to wipe the active
+  save slot, or `__conquestResetAll()` to wipe all three slots and return to a fresh map.
 - **Save data** lives under `conquest-of-azeroth.save.v1` in `localStorage`. *How to play →
   Erase saved progress* resets it; *How to play → Export / Import progress* copies your
   save as text and restores it (imports are always sanitised).

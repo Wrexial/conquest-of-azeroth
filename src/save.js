@@ -2,7 +2,7 @@
 // save falls back to a fresh profile instead of crashing the game.
 
 import {
-  STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY, RELICS, RELIC_BY_ID,
+  STAGES, STAGE_BY_ID, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY, RELICS, RELIC_BY_ID,
   BUILDING_BY_ID, BUILDINGS, RENOWN_REWARDS, LINK_MAX, TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
@@ -10,6 +10,7 @@ import {
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
+  PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
@@ -47,6 +48,7 @@ export function freshSave() {
     roster, cleared: [], helpSeen: false, fast: false, sound: false, difficulty: DEFAULT_DIFFICULTY,
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
+    prefights: [],
     items: freshItems(), itemEquip: {},
     energy: {},
     realmFacilities: {},
@@ -145,6 +147,9 @@ export function sanitise(data) {
       realmFacilities[stageId] = facilityId;
     }
   }
+  const prefights = Array.isArray(data.prefights)
+    ? [...new Set(data.prefights.filter(id => PREFIGHT_BY_ID[id]))]
+    : [];
   const energy = {};
   if (data.energy && typeof data.energy === 'object') {
     for (const [bossId, raw] of Object.entries(data.energy)) {
@@ -183,6 +188,7 @@ export function sanitise(data) {
     produce,
     farm,
     xp,
+    prefights,
     items,
     itemEquip,
     energy,
@@ -293,10 +299,41 @@ export function upgradeBuilding(save, id) {
   return true;
 }
 
+export function isActUnlocked(save, stageId) {
+  const idx = STAGES.findIndex(s => s.id === stageId);
+  if (idx < 0) return false;
+  if (idx === 0) return true;
+  return save.cleared.includes(STAGES[idx - 1].id);
+}
+
+export function isPrefightCleared(save, prefightId) {
+  return Array.isArray(save.prefights) && save.prefights.includes(prefightId);
+}
+
+export function isPrefightUnlocked(save, prefightId) {
+  const pf = PREFIGHT_BY_ID[prefightId];
+  if (!pf) return false;
+  if (!isActUnlocked(save, pf.actId)) return false;
+  return prefightsForAct(pf.actId)
+    .filter(p => p.order < pf.order)
+    .every(p => isPrefightCleared(save, p.id));
+}
+
+export function prefightsClearedForAct(save, actId) {
+  return prefightsForAct(actId).filter(p => isPrefightCleared(save, p.id)).length;
+}
+
+export function allPrefightsCleared(save, actId) {
+  const pfs = prefightsForAct(actId);
+  return pfs.length > 0 && pfs.every(p => isPrefightCleared(save, p.id));
+}
+
+// Boss battle unlocked when the act is unlocked and all its skirmishes are cleared.
 export function isStageUnlocked(save, stageId) {
   const idx = STAGES.findIndex(s => s.id === stageId);
-  if (idx <= 0) return idx === 0;
-  return save.cleared.includes(STAGES[idx - 1].id);
+  if (idx < 0) return false;
+  if (!isActUnlocked(save, stageId)) return false;
+  return allPrefightsCleared(save, stageId);
 }
 
 export function isStageCleared(save, stageId) {
@@ -397,6 +434,7 @@ export function beginNewGamePlus(save) {
   if (!canBeginNewGamePlus(save)) return false;
   save.ngPlus = (save.ngPlus || 0) + 1;
   save.cleared = [];
+  save.prefights = [];
   save.realmFacilities = {};
   persistSave(save);
   return true;
@@ -690,6 +728,44 @@ export function applyVictory(save, stageId, squad, opts = {}) {
 export function markHelpSeen(save) {
   save.helpSeen = true;
   persistSave(save);
+}
+
+// Pre-fight skirmish rewards: Link, Gold, XP and Produce for the squad, plus a
+// small Renown bonus on first clear. Marks the skirmish cleared (no act clear,
+// no boss recruit).
+export function applyPrefightVictory(save, prefightId, squad, opts = {}) {
+  const pf = PREFIGHT_BY_ID[prefightId];
+  if (!pf) return null;
+  const act = STAGE_BY_ID[pf.actId];
+  const firstClear = !isPrefightCleared(save, prefightId);
+  const realm = realmFacilityTotals(save);
+  const baseLink = PREFIGHT_REWARDS.link + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per + realm.link;
+  const linkGains = [];
+  const seen = new Set();
+  for (const pick of squad) {
+    if (!pick || seen.has(pick.bossId)) continue;
+    seen.add(pick.bossId);
+    if (!(pick.bossId in save.roster)) continue;
+    const champ = pick.championId ? CHAMPION_BY_ID[pick.championId] : null;
+    const perfect = !!(champ && champ.type === BOSSES[pick.bossId].type);
+    const gain = baseLink + (perfect ? PERFECT_LINK.linkBonus : 0);
+    const before = save.roster[pick.bossId];
+    const after = Math.min(LINK_MAX, before + gain);
+    save.roster[pick.bossId] = after;
+    linkGains.push({ bossId: pick.bossId, before, after, perfect });
+  }
+  const heroic = opts.difficulty === 'heroic';
+  const renownGain = firstClear ? PREFIGHT_REWARDS.renownFirst + (heroic ? 1 : 0) : 0;
+  if (renownGain) save.renown = (save.renown || 0) + renownGain;
+  const goldGain = PREFIGHT_REWARDS.gold + (heroic ? PREFIGHT_REWARDS.goldHeroic : 0) + realm.gold;
+  const xpGain = PREFIGHT_REWARDS.xpBase + (act ? act.index : 1) * PREFIGHT_REWARDS.xpPerAct
+    + (heroic ? PREFIGHT_REWARDS.xpHeroic : 0) + realm.xp;
+  const spoils = awardSpoils(save, squad, { goldGain, xpGain });
+  const rested = recoverBenchedEnergy(save, squad);
+  if (!Array.isArray(save.prefights)) save.prefights = [];
+  if (firstClear && !save.prefights.includes(prefightId)) save.prefights.push(prefightId);
+  persistSave(save);
+  return { prefight: true, prefightId, actId: pf.actId, firstClear, renownGain, linkGains, rested, ...spoils };
 }
 
 // Side-trial rewards: Link for the squad (including Shrine bonus), Renown for

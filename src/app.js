@@ -10,7 +10,7 @@ import {
   MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
   EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, REST_COST, REST_AMOUNT,
-  REALM_FACILITIES,
+  REALM_FACILITIES, PREFIGHT_BY_ID, prefightsForAct,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -175,7 +175,7 @@ function openHelp() {
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
-      <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing — but the Destroyer rises once more as the <b>Worldbreaker</b> when first defeated, with renewed strength and two summoned Flamewakers. Finish both phases to win. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add two more objectives: <b>escape</b> (get every surviving boss onto a gate tile) and <b>protect</b> (keep the marked AI ally alive for the required rounds). If your whole warband falls, the act is lost.</li>
+      <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle. Most acts are won by routing every enemy; the finale is won by slaying Deathwing — but the Destroyer rises once more as the <b>Worldbreaker</b> when first defeated, with renewed strength and two summoned Flamewakers. Finish both phases to win. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add two more objectives: <b>escape</b> (get every surviving boss onto a gate tile) and <b>protect</b> (keep the marked AI ally alive for the required rounds). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP.</li>
@@ -235,7 +235,7 @@ function openHelp() {
     </div>
     <div class="help-footer">
       <button class="btn danger" type="button" id="help-reset">Erase this slot</button>
-      <span class="muted small">Progress is stored in this browser only. Each slot has its own bosses, Link, Renown, relics and upgrades.</span>
+      <span class="muted small">Progress is stored in this browser only. Each slot has its own bosses, Link, Renown, relics and upgrades. For testing, open the console and run <b>__conquestReset()</b> (active slot) or <b>__conquestResetAll()</b>.</span>
     </div>
   </div>`;
   modal.classList.add('open');
@@ -314,7 +314,7 @@ function openChronicle() {
   if (!modal) return;
   const save = app.save;
   const cards = STAGES.map((stage) => {
-    const unlocked = Save.isStageUnlocked(save, stage.id) || Save.isStageCleared(save, stage.id);
+    const unlocked = Save.isActUnlocked(save, stage.id) || Save.isStageCleared(save, stage.id);
     const cleared = Save.isStageCleared(save, stage.id);
     const prev = STAGES[stage.index - 2];
     const status = cleared
@@ -364,6 +364,8 @@ function openCodex() {
       status = '<span class="codex-status">Starter</span>';
     } else if (rewardStage) {
       status = `<span class="codex-status locked">Claim in ${esc(rewardStage.name)}</span>`;
+    } else if (b.enemyOnly) {
+      status = '<span class="codex-status locked">Enemy commander</span>';
     } else {
       status = '<span class="codex-status locked">Enemy minion</span>';
     }
@@ -417,9 +419,10 @@ function router() {
   closeModal();
   const { route, arg } = parseHash();
 
-  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || arg === GAUNTLET_ID)) {
+  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID)) {
     let unlocked;
     if (STAGE_BY_ID[arg]) unlocked = Save.isStageUnlocked(app.save, arg);
+    else if (PREFIGHT_BY_ID[arg]) unlocked = Save.isPrefightUnlocked(app.save, arg);
     else if (TRIAL_BY_ID[arg]) unlocked = Save.isTrialUnlocked(app.save, arg);
     else unlocked = Save.isGauntletUnlocked(app.save);
     if (!unlocked) { navigate('#/map'); return; }
@@ -474,18 +477,40 @@ function mapRosterCard(bossId) {
 // ---------------------------------------------------------------------------
 function stageCard(stage) {
   const save = app.save;
-  const unlocked = Save.isStageUnlocked(save, stage.id);
+  const actUnlocked = Save.isActUnlocked(save, stage.id);
   const cleared = Save.isStageCleared(save, stage.id);
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const bossDef = BOSSES[bossEntry.boss];
   const reward = BOSSES[stage.reward];
   const tc = TYPES[bossDef.type].color;
+  const pfs = prefightsForAct(stage.id);
+  const doneCount = pfs.filter((p) => Save.isPrefightCleared(save, p.id)).length;
+  const allDone = pfs.length > 0 && doneCount === pfs.length;
+  const nextPf = pfs.find((p) => !Save.isPrefightCleared(save, p.id));
   const status = cleared
     ? '<span class="badge done">Cleared</span>'
-    : unlocked ? '<span class="badge open">Open</span>' : '<span class="badge locked">Locked</span>';
+    : !actUnlocked
+      ? '<span class="badge locked">Locked</span>'
+      : allDone ? '<span class="badge open">Boss ready</span>' : `<span class="badge open">Skirmish ${doneCount}/${pfs.length}</span>`;
   const obj = objectiveShort(stage.objective);
+  const pfHtml = pfs.map((pf) => {
+    const done = Save.isPrefightCleared(save, pf.id);
+    const unlocked = Save.isPrefightUnlocked(save, pf.id);
+    const cls = done ? 'done' : unlocked ? 'open' : 'locked';
+    const boss = pf.enemies.find((e) => e.isBoss);
+    const title = `${pf.name} · ${boss ? BOSSES[boss.boss].name : ''}`;
+    const label = `${done ? '✓' : pf.order + '.'} ${esc(pf.name)}`;
+    return unlocked
+      ? `<a class="pf-pill ${cls}" href="#/squad/${pf.id}" title="${esc(title)}">${label}</a>`
+      : `<span class="pf-pill ${cls}" title="${esc(title)}">${label}</span>`;
+  }).join('');
+  let cta;
+  if (!actUnlocked) cta = `<span class="locked-note">Clear Act ${stage.index - 1} to unlock</span>`;
+  else if (cleared) cta = `<a class="btn primary stretch" href="#/squad/${stage.id}">Battle again</a>`;
+  else if (allDone) cta = `<a class="btn primary stretch" href="#/squad/${stage.id}">Challenge ${esc(bossDef.name)} →</a>`;
+  else cta = `<a class="btn primary stretch" href="#/squad/${nextPf ? nextPf.id : stage.id}">Skirmish ${nextPf ? nextPf.order : ''}: ${esc(nextPf ? nextPf.name : bossDef.name)} →</a>`;
   return `
-  <article class="stage-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}" style="--tc:${tc}">
+  <article class="stage-card ${actUnlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}" style="--tc:${tc}">
     <div class="stage-top"><span class="stage-num">Act ${stage.index}</span>${status}</div>
     <h3>${esc(stage.name)}</h3>
     <p class="region">${esc(stage.region)}</p>
@@ -497,21 +522,34 @@ function stageCard(stage) {
         <div class="row-gap">${typeChip(bossDef.type)}<span class="muted small">${stage.enemies.length} enemies</span></div>
       </div>
     </div>
+    <div class="stage-prefights">${pfHtml}<span class="pf-pill boss">${cleared ? '✓' : ''}Boss</span></div>
     <div class="stage-facts">
       <span><b>Objective</b> ${obj}</span>
       <span><b>Reward</b> ${esc(reward.name)}</span>
     </div>
-    ${unlocked
-      ? `<a class="btn primary stretch" href="#/squad/${stage.id}">${cleared ? 'Battle again' : 'March on ' + esc(stage.name)}</a>`
-      : `<span class="locked-note">Clear Act ${stage.index - 1} to unlock</span>`}
+    ${cta}
   </article>`;
 }
 
 function showMap() {
   const save = app.save;
   const clearedCount = save.cleared.length;
-  const nextStage = STAGES.find((s) => Save.isStageUnlocked(save, s.id) && !Save.isStageCleared(save, s.id));
+  const nextStage = STAGES.find((s) => Save.isActUnlocked(save, s.id) && !Save.isStageCleared(save, s.id));
   const complete = Save.isCampaignComplete(save);
+  let nextHref = null;
+  let nextLabel = null;
+  if (nextStage) {
+    const pfs = prefightsForAct(nextStage.id);
+    const nextPf = pfs.find((p) => !Save.isPrefightCleared(save, p.id));
+    const nextBoss = BOSSES[nextStage.enemies.find((e) => e.isBoss).boss];
+    if (nextPf) {
+      nextHref = `#/squad/${nextPf.id}`;
+      nextLabel = `${clearedCount === 0 ? 'Begin' : 'Continue'} Act ${nextStage.index} · Skirmish ${nextPf.order}`;
+    } else {
+      nextHref = `#/squad/${nextStage.id}`;
+      nextLabel = `Challenge ${nextBoss.name}`;
+    }
+  }
   const rosterIds = Save.rosterIds(save);
   const diff = difficultyDef(save.difficulty);
   const daily = dailyChallenge(todayKey());
@@ -532,7 +570,7 @@ function showMap() {
       <p class="lede">You are a commander who has learned to bind raid bosses to your banner. Defeat each realm's master, break their bond, and press them into your own warband. Every boss has one element, one signature skill, and one weakness — learn the cycle and the realms fall in order.</p>
       <div class="hero-actions">
         ${nextStage
-          ? `<a class="btn primary big" href="#/squad/${nextStage.id}">${clearedCount === 0 ? 'Begin the campaign' : 'Continue the campaign'} →</a>`
+          ? `<a class="btn primary big" href="${nextHref}">${esc(nextLabel)} →</a>`
           : (Save.canBeginNewGamePlus(save)
             ? `<button class="btn primary big" type="button" data-ngplus>Begin New Game+ ${ngPlus + 1} →</button><span class="complete-pill">All ${STAGES.length} acts cleared</span>`
             : `<span class="complete-pill">All ${STAGES.length} acts cleared · NG+${ngPlus} max</span>`)}
@@ -671,8 +709,8 @@ function showMap() {
   return null;
 }
 
-const BOSSES_COUNT_TOTAL = () => Object.keys(BOSSES).length; // 11 bosses + 4 recruitable minions
-const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null);
+const BOSSES_COUNT_TOTAL = () => STARTER_BOSSES.length + STAGES.length + 4; // 3 starters + 8 act rewards + 4 recruitable minions
+const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || PREFIGHT_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null);
 const levelMapFor = () => {
   const out = {};
   for (const id of Save.rosterIds(app.save)) out[id] = Save.levelOf(app.save, id);
@@ -860,7 +898,9 @@ function showSquad(stageId) {
   const diff = difficultyDef(app.save.difficulty);
   const ngPlus = app.save.ngPlus || 0;
   const scale = stage.scale * diff.mult * Save.ngPlusMult(app.save) * (stage.gauntlet ? gauntletWave(1).scale : 1);
-  const modeLabel = stage.gauntlet ? 'Endless Gauntlet' : stage.index ? `Act ${stage.index}` : 'Side Trial';
+  const modeLabel = stage.gauntlet ? 'Endless Gauntlet'
+    : stage.prefight ? `Act ${STAGE_BY_ID[stage.actId].index} · Skirmish ${stage.order}`
+      : stage.index ? `Act ${stage.index}` : 'Side Trial';
 
   // Only advertise element advantages the player can actually field right now.
   const enemyTypes = [...new Set(stage.enemies.map((e) => BOSSES[e.boss].type))];
@@ -984,6 +1024,10 @@ function startBattle(stageId) {
   if (TRIAL_BY_ID[stageId]) {
     app.battle.isTrial = true;
     app.battle.trialId = stageId;
+  }
+  if (PREFIGHT_BY_ID[stageId]) {
+    app.battle.isPrefight = true;
+    app.battle.prefightId = stageId;
   }
   if (stageId === GAUNTLET_ID) app.battle.isGauntlet = true;
   app.ui = null;
@@ -1637,6 +1681,8 @@ function finishBattle() {
       squad: app.squad,
       difficulty: st.difficulty || app.save.difficulty,
     });
+  } else if (st.isPrefight) {
+    if (result === 'win') summary = Save.applyPrefightVictory(app.save, st.prefightId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   } else if (st.isTrial) {
     if (result === 'win') summary = Save.applyTrialVictory(app.save, st.trialId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   } else if (result === 'win') {
@@ -1672,6 +1718,7 @@ function renderResult(result, summary, st) {
   const stage = st.stage;
   const dailyRun = !!(summary && summary.daily);
   const trialDef = st.isTrial ? TRIAL_BY_ID[st.trialId] : null;
+  const prefightDef = st.isPrefight ? PREFIGHT_BY_ID[st.prefightId] : null;
   el.classList.remove('hidden');
   if (result === 'win' && dailyRun) {
     el.innerHTML = `
@@ -1684,6 +1731,22 @@ function renderResult(result, summary, st) {
           : '<p class="muted small">Today\'s daily Renown was already claimed.</p>'}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
+        </div>
+      </div>`;
+    return;
+  }
+  if (result === 'win' && prefightDef) {
+    const gains = (summary && summary.linkGains ? summary.linkGains : []).map((g) => linkGainHtml(g, summary)).join('');
+    el.innerHTML = `
+      <div class="result-inner win">
+        <p class="kicker">Act ${STAGE_BY_ID[prefightDef.actId].index} · Skirmish ${prefightDef.order} cleared</p>
+        <h2>Victory</h2>
+        <p class="result-line">${esc(prefightDef.name)} is taken. The way deeper into ${esc(STAGE_BY_ID[prefightDef.actId].name)} is open.</p>
+        ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
+        <div class="result-actions">
+          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn" href="#/squad/${prefightDef.id}">Replay skirmish</a>
         </div>
       </div>`;
     return;
@@ -1749,6 +1812,19 @@ function renderResult(result, summary, st) {
           <div class="result-actions">
             <a class="btn primary" href="#/map">Return to the war map</a>
             <a class="btn" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet again</a>
+          </div>
+        </div>`;
+      return;
+    }
+    if (prefightDef) {
+      el.innerHTML = `
+        <div class="result-inner lose">
+          <p class="kicker">Act ${STAGE_BY_ID[prefightDef.actId].index} · Skirmish ${prefightDef.order} failed</p>
+          <h2>${stalemate ? 'The skirmish stalls' : 'The skirmish is lost'}</h2>
+          <p class="result-line">${esc(prefightDef.name)} still bars the way. Reform the warband and try again.</p>
+          <div class="result-actions">
+            <a class="btn primary" href="#/squad/${prefightDef.id}">Reform the warband</a>
+            <a class="btn" href="#/map">Return to the war map</a>
           </div>
         </div>`;
       return;
@@ -2068,10 +2144,37 @@ export function initApp() {
   router();
 }
 
+// Testing helper exposed on the console: wipes the active save slot (or all
+// slots with { all: true }) and returns to a fresh war map.
+export function resetSaveForTesting(opts = {}) {
+  if (opts && opts.all) {
+    for (let i = 0; i < Save.SAVE_SLOTS; i++) Save.resetSave(i);
+    Save.setActiveSlot(0);
+  } else {
+    Save.resetSave();
+  }
+  if (app.teardown) {
+    try { app.teardown(); } catch { /* ignore */ }
+    app.teardown = null;
+  }
+  closeModal();
+  app.save = Save.loadSave();
+  Save.persistSave(app.save);
+  app.squad = [];
+  app.squadStageId = null;
+  app.battle = null;
+  app.ui = null;
+  app.battleEls = null;
+  setSoundEnabled(app.save.sound);
+  if (window.location.hash === '#/map' || !window.location.hash) showMap();
+  else navigate('#/map');
+  return { slot: Save.activeSlot(), save: app.save };
+}
+
 // Handles used by the automated browser smoke test (scripts/smoke.mjs).
 export function getApp() {
   return app;
 }
 export function getDebugApi() {
-  return { app, rules: R, ai: AI };
+  return { app, rules: R, ai: AI, resetProgress: resetSaveForTesting };
 }

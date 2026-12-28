@@ -1943,3 +1943,24 @@ code {
   color: #2b0c06;
   background: linear-gradient(180deg, #ffc2b0, #ff7c5e);
 }
+
+/* --- pre-fight skirmishes --------------------------------------------------------- */
+.stage-prefights { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 2px; }
+.pf-pill {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  background: rgba(0, 0, 0, 0.22);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--dim);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.pf-pill.open { color: #ffe7a6; border-color: rgba(240, 200, 96, 0.45); background: rgba(240, 200, 96, 0.08); }
+.pf-pill.done { color: #c8efc0; border-color: rgba(111, 207, 111, 0.42); background: rgba(111, 207, 111, 0.1); }
+.pf-pill.locked { opacity: 0.55; }
+.pf-pill.boss { color: #ffd4c8; border-color: rgba(226, 88, 74, 0.4); background: rgba(226, 88, 74, 0.08); }
+a.pf-pill:hover { border-color: var(--gold); color: var(--gold-2); }

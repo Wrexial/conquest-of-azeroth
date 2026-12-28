@@ -6,7 +6,7 @@ import {
   typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDING_BY_ID,
   TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL, NEW_GAME_PLUS,
   EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, FULL_RESTORE_HEAL, REVIVE_HP_PCT,
-  GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF, HORN_MINION,
+  GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF, HORN_MINION, PREFIGHT_BY_ID,
 } from './data.js';
 import { GAUNTLET_STAGE, GAUNTLET_ID, gauntletWave } from './gauntlet.js';
 
@@ -196,7 +196,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
 }
 
 export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0 }) {
-  const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null);
+  const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || PREFIGHT_BY_ID[stageId] || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null);
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
   const diff = difficultyDef(difficulty);

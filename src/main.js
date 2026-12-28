@@ -1,4 +1,4 @@
-import { initApp, getDebugApi } from './app.js';
+import { initApp, getDebugApi, resetSaveForTesting } from './app.js';
 
 window.__CONQUEST_BOOTED__ = false;
 
@@ -6,6 +6,9 @@ try {
   initApp();
   window.__CONQUEST_BOOTED__ = true;
   window.__conquest = getDebugApi();
+  // Console commands for testing: wipe the active slot or all save slots.
+  window.__conquestReset = (opts) => resetSaveForTesting(opts);
+  window.__conquestResetAll = () => resetSaveForTesting({ all: true });
 } catch (err) {
   console.error('[Conquest] failed to start', err);
   const boot = document.getElementById('boot');

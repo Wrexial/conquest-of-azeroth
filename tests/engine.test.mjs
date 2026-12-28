@@ -12,6 +12,7 @@ import {
   POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
   FULL_RESTORE_HEAL, REVIVE_HP_PCT,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
+  PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
 } from '../src/data.js';
@@ -29,6 +30,8 @@ import {
   isGauntletUnlocked, applyGauntletResult,
   energyOf, setEnergy, spendEnergy, restBoss,
   realmFacilityTotals, canSetRealmFacility, setRealmFacility,
+  isActUnlocked, isStageUnlocked, isStageCleared, isPrefightCleared, isPrefightUnlocked, prefightsClearedForAct,
+  allPrefightsCleared, applyPrefightVictory,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
@@ -1349,7 +1352,7 @@ test('new campaign coverage: 8 acts, every element appears as an enemy, and each
   // Every non-minion boss is either a starter or a campaign reward.
   const minions = ['flamewaker', 'cultist', 'ghoul', 'stormcaller'];
   for (const id of Object.keys(BOSSES)) {
-    if (minions.includes(id)) continue;
+    if (minions.includes(id) || BOSSES[id].enemyOnly) continue;
     assert.ok(owned.includes(id), `${id} is never obtainable`);
   }
   // The campaign now mixes rout, assassinate, survive and capture objectives.
@@ -3381,4 +3384,148 @@ test('sound: saved toggle defaults off, sanitises, and audio helpers stay safe h
   setSoundEnabled(false);
   assert.equal(soundEnabled(), false);
   assert.doesNotThrow(() => playSfx('victory'));
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.28: pre-fight skirmishes & new enemy commanders
+// ---------------------------------------------------------------------------
+test('pre-fight skirmishes: two per act, 16 new enemy commanders, valid maps/spawns/enemies', () => {
+  assert.equal(PREFIGHTS.length, 16);
+  assert.equal(PREFIGHT_REWARDS.link > 0 && PREFIGHT_REWARDS.gold > 0 && PREFIGHT_REWARDS.xpBase > 0, true);
+  const ids = new Set();
+  const commanders = new Set();
+  for (const act of STAGES) {
+    const pfs = prefightsForAct(act.id);
+    assert.equal(pfs.length, 2, `${act.id}: needs two skirmishes`);
+    assert.deepEqual(pfs.map(p => p.order), [1, 2]);
+    for (const pf of pfs) {
+      assert.ok(!ids.has(pf.id), `duplicate prefight ${pf.id}`);
+      ids.add(pf.id);
+      assert.equal(PREFIGHT_BY_ID[pf.id], pf);
+      assert.equal(pf.prefight, true);
+      assert.equal(pf.actId, act.id);
+      assert.ok(pf.name && pf.intro && pf.region);
+      assert.equal(pf.objective.type, 'rout');
+      assert.ok(pf.scale > 0 && pf.scale <= 2);
+      assert.equal(pf.terrain.length, MAP_H, `${pf.id}: row count`);
+      pf.terrain.forEach((row, y) => {
+        assert.equal(row.length, MAP_W, `${pf.id}: row ${y} width`);
+        for (const ch of row) assert.ok('. # ~ % w ^ x'.includes(ch), `${pf.id}: bad char ${ch}`);
+      });
+      const walkable = (x, y) => !'#wx'.includes(pf.terrain[y][x]);
+      const occupied = new Set();
+      assert.equal(pf.playerSpawns.length, 4, `${pf.id}: four player spawns`);
+      for (const [x, y] of pf.playerSpawns) {
+        assert.ok(walkable(x, y), `${pf.id}: spawn walkable`);
+        const k = `${x},${y}`;
+        assert.ok(!occupied.has(k), `${pf.id}: spawn duplicate`);
+        occupied.add(k);
+      }
+      let bosses = 0;
+      for (const e of pf.enemies) {
+        assert.ok(BOSSES[e.boss], `${pf.id}: enemy exists ${e.boss}`);
+        assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${pf.id}: enemy in bounds`);
+        assert.ok(walkable(e.x, e.y), `${pf.id}: enemy walkable`);
+        const k = `${e.x},${e.y}`;
+        assert.ok(!occupied.has(k), `${pf.id}: enemy overlap ${k}`);
+        occupied.add(k);
+        if (e.isBoss) { bosses += 1; commanders.add(e.boss); }
+      }
+      assert.equal(bosses, 1, `${pf.id}: exactly one commander boss`);
+    }
+  }
+  assert.equal(commanders.size, 16, 'all 16 new commanders lead a skirmish');
+  for (const id of commanders) {
+    const b = BOSSES[id];
+    assert.ok(b.enemyOnly, `${id}: enemyOnly flag`);
+    assert.ok(!STARTER_BOSSES.includes(id));
+    assert.ok(!STAGES.some(s => s.reward === id), `${id}: not an act reward`);
+    assert.ok(!MINION_RECRUIT_BY_ID[id], `${id}: not a recruitable minion`);
+  }
+});
+
+test('pre-fight progression: skirmishes gate the act boss, grant rewards, and reset on NG+', () => {
+  const save = freshSave();
+  assert.deepEqual(save.prefights, []);
+  assert.equal(isActUnlocked(save, 'molten-core'), true);
+  assert.equal(isStageUnlocked(save, 'molten-core'), false, 'act boss is gated behind both skirmishes');
+  assert.equal(isActUnlocked(save, 'icecrown'), false);
+  assert.equal(isPrefightUnlocked(save, 'molten-core-1'), true);
+  assert.equal(isPrefightUnlocked(save, 'molten-core-2'), false);
+  assert.equal(isPrefightUnlocked(save, 'icecrown-1'), false);
+  assert.equal(isPrefightUnlocked(save, 'bogus'), false);
+
+  const squad = [{ bossId: 'patchwerk', championId: null }, { bossId: 'sindragosa', championId: null }];
+  const r1 = applyPrefightVictory(save, 'molten-core-1', squad, { difficulty: 'normal' });
+  assert.equal(r1.prefight, true);
+  assert.equal(r1.firstClear, true);
+  assert.ok(isPrefightCleared(save, 'molten-core-1'));
+  assert.equal(prefightsClearedForAct(save, 'molten-core'), 1);
+  assert.equal(isPrefightUnlocked(save, 'molten-core-2'), true);
+  assert.equal(isStageUnlocked(save, 'molten-core'), false);
+  assert.equal(r1.goldGain, PREFIGHT_REWARDS.gold);
+  assert.equal(r1.xpGains[0].xpGain, PREFIGHT_REWARDS.xpBase + 1 * PREFIGHT_REWARDS.xpPerAct);
+  assert.equal(r1.linkGains[0].after, PREFIGHT_REWARDS.link);
+  assert.equal(r1.renownGain, PREFIGHT_REWARDS.renownFirst);
+
+  const r2 = applyPrefightVictory(save, 'molten-core-2', squad, { difficulty: 'heroic' });
+  assert.equal(r2.goldGain, PREFIGHT_REWARDS.gold + PREFIGHT_REWARDS.goldHeroic);
+  assert.equal(r2.renownGain, PREFIGHT_REWARDS.renownFirst + 1);
+  assert.ok(allPrefightsCleared(save, 'molten-core'));
+  assert.equal(isStageUnlocked(save, 'molten-core'), true, 'boss unlocked once both skirmishes clear');
+  const r3 = applyPrefightVictory(save, 'molten-core-1', squad, { difficulty: 'normal' });
+  assert.equal(r3.firstClear, false);
+  assert.equal(r3.renownGain, 0);
+
+  applyVictory(save, 'molten-core', squad, { difficulty: 'normal' });
+  assert.ok(save.cleared.includes('molten-core'));
+  assert.equal(isActUnlocked(save, 'icecrown'), true);
+  assert.equal(isPrefightUnlocked(save, 'icecrown-1'), true);
+  assert.equal(isPrefightUnlocked(save, 'icecrown-2'), false);
+  assert.equal(isStageUnlocked(save, 'icecrown'), false);
+  assert.equal(isStageUnlocked(save, 'icecrown-1'), false, 'prefight ids are not act stages');
+
+  const clean = sanitise({ prefights: ['molten-core-1', 'bogus', 'molten-core-1'] });
+  assert.deepEqual(clean.prefights, ['molten-core-1']);
+  const ng = freshSave();
+  ng.cleared = STAGES.map(s => s.id);
+  ng.prefights = PREFIGHTS.map(p => p.id);
+  assert.equal(beginNewGamePlus(ng), true);
+  assert.deepEqual(ng.prefights, []);
+});
+
+
+test('pre-fight balance: every skirmish is winnable with the intended roster and accumulates progression', () => {
+  const preferred = {
+    'molten-core': ['patchwerk', 'sindragosa', 'alakir'],
+    'icecrown': ['ragnaros', 'patchwerk', 'alakir', 'sindragosa'],
+    'black-temple': ['patchwerk', 'ragnaros', 'lichking', 'alakir'],
+    'ahnqiraj': ['illidan', 'patchwerk', 'lichking', 'ragnaros'],
+    'four-winds': ['lichking', 'sindragosa', 'alakir', 'illidan'],
+    'ulduar': ['illidan', 'thunderaan', 'lichking', 'sindragosa'],
+    'sunwell': ['patchwerk', 'illidan', 'cthun', 'yogg'],
+    'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
+  };
+  const save = freshSave();
+  for (const stage of STAGES) {
+    const owned = Object.keys(save.roster);
+    const ids = preferred[stage.id].filter((id) => owned.includes(id)).slice(0, 4);
+    // top up with highest current Link bosses (mirrors the balance script)
+    const pool = owned.filter((id) => !ids.includes(id)).sort((a, b) => (save.roster[b] || 0) - (save.roster[a] || 0));
+    while (ids.length < Math.min(4, owned.length) && pool.length) ids.push(pool.shift());
+    const squad = ids.map((bossId, i) => ({ bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id }));
+    for (const pf of prefightsForAct(stage.id)) {
+      const levels = {};
+      for (const id of Object.keys(save.roster)) levels[id] = levelOf(save, id);
+      const s = R.createBattle({ stageId: pf.id, squad, linkMap: { ...save.roster }, upgrades: save.buildings, levels });
+      simulateBattle(s);
+      assert.equal(s.result, 'win', `${pf.id} should be winnable (round ${s.round})`);
+      assert.notEqual(s.result, 'draw');
+      applyPrefightVictory(save, pf.id, squad, { difficulty: 'normal' });
+    }
+    applyVictory(save, stage.id, squad, { difficulty: 'normal' });
+    assert.ok(isStageCleared(save, stage.id), `${stage.id} cleared`);
+  }
+  assert.equal(Object.keys(save.roster).length, 11, 'prefight commanders are not recruited');
 });
