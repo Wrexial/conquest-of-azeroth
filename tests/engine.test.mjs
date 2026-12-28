@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   BOSSES, CHAMPIONS, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, STARTER_BOSSES,
   TYPES, TYPE_ORDER, MAP_W, MAP_H, typeMult, objectiveText, DIFFICULTIES,
-  RELICS, RELIC_BY_ID, BUILDINGS, RENOWN_REWARDS,
+  RELICS, RELIC_BY_ID, BUILDINGS, RENOWN_REWARDS, STATUS_LABELS, STATUS_INFO,
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
@@ -3841,4 +3841,16 @@ test('visual events: skill casts expose affected tiles and kills carry portrait 
   assert.equal(kill.bossId, 'ragnaros');
   assert.equal(kill.team, 'enemy');
   assert.equal(kill.unitType, 'fire');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.34: selected/inspected unit information helpers
+// ---------------------------------------------------------------------------
+test('status metadata: every status label has a description for the inspect panel', () => {
+  for (const key of Object.keys(STATUS_LABELS)) {
+    assert.ok(STATUS_LABELS[key], `${key}: label`);
+    assert.ok(STATUS_INFO[key] && STATUS_INFO[key].length > 8, `${key}: description`);
+  }
+  for (const key of Object.keys(STATUS_INFO)) assert.ok(key in STATUS_LABELS, `${key}: has a label`);
 });

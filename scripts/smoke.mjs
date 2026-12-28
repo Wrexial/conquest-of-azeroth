@@ -412,6 +412,23 @@ async function main() {
           }
           log('   sound toggle: off -> on -> off (persisted)');
 
+          // Rich active-unit panel: meta, tile info, matchups, skill shape/power.
+          const richActive = await cdp.eval(`({ meta: !!document.querySelector('.active-card .unit-meta'), tile: !!document.querySelector('.active-card .tile-info'), matchup: !!document.querySelector('.active-card .matchup-row'), skillMeta: !!document.querySelector('.active-card .skill-meta') })`);
+          if (!richActive.meta || !richActive.tile || !richActive.matchup || !richActive.skillMeta) {
+            throw new Error(`active card missing rich info: ${JSON.stringify(richActive)}`);
+          }
+          log('   unit panel: active card shows meta, tile info, matchups and skill breakdown');
+
+          // Clicking a friendly unit keeps it selected in the Inspecting card.
+          const friendly = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const st = app.battle; const a = R.activeUnit(st); const u = st.units.find(x => x.alive && x.team === 'player' && x.uid !== a.uid); return u ? { x: u.x, y: u.y, name: u.name } : null; })()`);
+          if (friendly) {
+            await clickTile(friendly.x, friendly.y);
+            await sleep(180);
+            const selected = await cdp.eval(`({ has: document.querySelector('#inspect-card')?.classList.contains('has-unit'), name: document.querySelector('#inspect-card .ct-name')?.innerText || '' })`);
+            if (!selected.has || !selected.name.includes(friendly.name)) throw new Error(`click-to-inspect failed: ${JSON.stringify({ friendly, selected })}`);
+            log(`   unit panel: clicked ${friendly.name} -> inspecting card selected`);
+          }
+
           // Inspecting an enemy predicts its next-turn intent.
           const enemyPos = await cdp.eval(`(() => { const { app } = window.__conquest; const e = app.battle.units.find(u => u.team === 'enemy' && u.alive); return e ? [e.x, e.y] : null; })()`);
           if (enemyPos) {
@@ -419,6 +436,11 @@ async function main() {
             await sleep(160);
             const intent = await cdp.eval(`document.querySelector('.intent-line')?.innerText || ''`);
             if (!/next turn/i.test(intent)) throw new Error(`enemy intent missing from inspect card: ${intent}`);
+          const richEnemy = await cdp.eval(`({ tile: !!document.querySelector('#inspect-card .tile-info'), matchup: !!document.querySelector('#inspect-card .matchup-row'), vs: !!document.querySelector('#inspect-card .matchup-vs'), skillMeta: !!document.querySelector('#inspect-card .skill-meta') })`);
+          if (!richEnemy.tile || !richEnemy.matchup || !richEnemy.vs || !richEnemy.skillMeta) {
+            throw new Error(`inspected enemy missing rich info: ${JSON.stringify(richEnemy)}`);
+          }
+          log('   enemy panel: tile, matchups vs active, and skill breakdown shown');
             log(`   enemy intent: ${intent.replace(/\s+/g, ' ').slice(0, 70)}`);
           }
         }

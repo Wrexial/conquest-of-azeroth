@@ -55,6 +55,16 @@ export const STATUS_LABELS = {
   haste: 'Windstep',
   shield: 'Shield',
 };
+export const STATUS_INFO = {
+  slow: '−2 movement on its next turn.',
+  burn: 'Takes burn damage at the end of each of its own turns. Fire units are immune.',
+  silence: 'Cannot use Boss Skills or Champion Skills.',
+  vulnerable: 'Takes +25% damage from every source.',
+  root: 'Cannot move on its next turn, but can still act.',
+  atkUp: 'Rally: +30% ATK for a limited time.',
+  haste: 'Windstep: bonus movement for a limited time.',
+  shield: 'Absorbs damage before HP is lost, until broken.',
+};
 
 // ---------------------------------------------------------------------------
 // Bosses. Each boss is a unit: stats + one signature skill on a cooldown.

@@ -839,6 +839,23 @@ export class BattleView {
     if (!hl) return;
     const pulse = 0.5 + 0.5 * Math.sin(now / 320);
 
+    // Inspected-unit range preview (allies blue, enemies orange).
+    for (const k in hl.inspect || {}) {
+      const [x, y] = k.split(',').map(Number);
+      const px = x * TILE, py = y * TILE;
+      const ally = hl.inspect[k] === 'ally';
+      const rgb = ally ? '120,200,255' : '255,170,110';
+      ctx.fillStyle = `rgba(${rgb},.10)`;
+      roundRect(ctx, px + 4, py + 4, TILE - 8, TILE - 8, 5);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${rgb},.42)`;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([3, 4]);
+      roundRect(ctx, px + 4.5, py + 4.5, TILE - 9, TILE - 9, 5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     // Threat overlay (optional): every tile an enemy could hit next turn.
     for (const k in hl.threat || {}) {
       const [x, y] = k.split(',').map(Number);

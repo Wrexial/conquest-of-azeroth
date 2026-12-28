@@ -3,8 +3,8 @@
 // engine, the AI and the canvas presentation layer.
 
 import {
-  STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
-  SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
+  STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER, typeMult,
+  SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS, STATUS_INFO,
   DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS, STARTER_BOSSES,
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
@@ -1252,63 +1252,144 @@ function statusTagsHtml(u) {
   const out = [];
   const left = (s) => (typeof s.turns === 'number' ? ` · ${s.turns}` : '');
   const get = (kind) => R.statusOf(u, kind);
+  const tag = (cls, kind, label) => `<span class="stag ${cls}" title="${esc(STATUS_INFO[kind] || '')}">${label}</span>`;
   const slow = get('slow');
-  if (slow) out.push(`<span class="stag slow">${STATUS_LABELS.slow}${left(slow)}</span>`);
+  if (slow) out.push(tag('slow', 'slow', `${STATUS_LABELS.slow}${left(slow)}`));
   const root = get('root');
-  if (root) out.push(`<span class="stag root">${STATUS_LABELS.root}${left(root)}</span>`);
+  if (root) out.push(tag('root', 'root', `${STATUS_LABELS.root}${left(root)}`));
   const burn = get('burn');
-  if (burn) out.push(`<span class="stag burn">${STATUS_LABELS.burn} ${burn.dmg}${left(burn)}</span>`);
+  if (burn) out.push(tag('burn', 'burn', `${STATUS_LABELS.burn} ${burn.dmg}${left(burn)}`));
   const silence = get('silence');
-  if (silence) out.push(`<span class="stag silence">${STATUS_LABELS.silence}${left(silence)}</span>`);
+  if (silence) out.push(tag('silence', 'silence', `${STATUS_LABELS.silence}${left(silence)}`));
   const vuln = get('vulnerable');
-  if (vuln) out.push(`<span class="stag vuln">${STATUS_LABELS.vulnerable} +${vuln.pct}%${left(vuln)}</span>`);
+  if (vuln) out.push(tag('vuln', 'vulnerable', `${STATUS_LABELS.vulnerable} +${vuln.pct}%${left(vuln)}`));
   const atkUp = get('atkUp');
-  if (atkUp) out.push(`<span class="stag buff">+${atkUp.pct}% ATK${left(atkUp)}</span>`);
+  if (atkUp) out.push(tag('buff', 'atkUp', `+${atkUp.pct}% ATK${left(atkUp)}`));
   const haste = get('haste');
-  if (haste) out.push(`<span class="stag buff">+${haste.add} Move${left(haste)}</span>`);
-  if (R.shieldOf(u) > 0) out.push(`<span class="stag shield">Shield ${R.shieldOf(u)}</span>`);
+  if (haste) out.push(tag('buff', 'haste', `+${haste.add} Move${left(haste)}`));
+  if (R.shieldOf(u) > 0) out.push(tag('shield', 'shield', `Shield ${R.shieldOf(u)}`));
   return out;
 }
 
-function unitCardHtml(u) {
+function statusNotesHtml(u) {
+  const kinds = [];
+  for (const s of u.statuses) if (!kinds.includes(s.kind)) kinds.push(s.kind);
+  if (kinds.length === 0) return '';
+  const lines = kinds.map((kind) => {
+    const label = STATUS_LABELS[kind] || kind;
+    const info = STATUS_INFO[kind];
+    return info ? `<li><b>${esc(label)}</b> — ${esc(info)}</li>` : '';
+  }).join('');
+  return `<ul class="status-notes">${lines}</ul>`;
+}
+
+function skillShapeText(skill) {
+  if (skill.shape === 'single') return `Single target · range ${skill.range}`;
+  if (skill.shape === 'burst') return `Plus blast · range ${skill.range}, radius ${skill.radius}`;
+  if (skill.shape === 'self') return `Self aura · radius ${skill.radius}`;
+  if (skill.shape === 'line') return `Piercing line · length ${skill.length}`;
+  if (skill.shape === 'cone') return `Cone · length ${skill.length}`;
+  return String(skill.shape);
+}
+
+function tileInfoHtml(st, u) {
+  if (!st) return '';
+  const t = R.terrainAt(st, u.x, u.y);
+  const info = {
+    floor: { label: 'Open floor', desc: 'No special effect.', cls: '' },
+    high: { label: 'High ground', desc: '+25% damage dealt while standing here.', cls: 'good' },
+    lava: {
+      label: 'Lava',
+      desc: u.type === 'fire' ? 'Fire unit: heals 3 HP at the end of its turn.' : '5 damage at the end of its turn (costs 2 movement to enter).',
+      cls: u.type === 'fire' ? 'good' : 'bad',
+    },
+    rough: { label: 'Rubble', desc: 'Costs 2 movement to enter.', cls: '' },
+    water: { label: 'Water', desc: 'Impassable; line of sight passes over it.', cls: '' },
+    wall: { label: 'Wall', desc: 'Blocks movement and line of sight.', cls: '' },
+    cracked: { label: 'Cracked wall', desc: 'Blocks movement and line of sight until shattered.', cls: '' },
+  }[t] || { label: t, desc: '', cls: '' };
+  return `<div class="tile-info ${info.cls}"><b>${esc(info.label)}</b> · tile (${u.x + 1}, ${u.y + 1}) — ${esc(info.desc)}</div>`;
+}
+
+function matchupHtml(st, u) {
+  const tt = TYPES[u.type];
+  const beats = TYPES[tt.beats];
+  const loses = TYPES[tt.losesTo];
+  let vs = '';
+  const active = st ? R.activeUnit(st) : null;
+  if (st && active && active.uid !== u.uid && active.team !== u.team) {
+    const out = typeMult(active.type, u.type);
+    const inc = typeMult(u.type, active.type);
+    const fmt = (m) => (m > 1 ? `+${Math.round((m - 1) * 100)}%` : m < 1 ? `−${Math.round((1 - m) * 100)}%` : 'neutral');
+    const cls = (m) => (m > 1 ? 'eff-up' : m < 1 ? 'eff-down' : '');
+    vs = `<div class="matchup-vs"><b>Vs ${esc(active.name)}:</b> ${esc(active.name)} deals <span class="${cls(out)}">${fmt(out)}</span> to ${esc(u.name)} · ${esc(u.name)} deals <span class="${cls(inc)}">${fmt(inc)}</span> back.</div>`;
+  }
+  return `<div class="matchup-box">
+    <div class="matchup-row"><span>Strong vs ${typeChip(tt.beats)} <em class="eff-up">+50%</em></span><span>Weak to ${typeChip(tt.losesTo)} <em class="eff-down">−33%</em></span></div>
+    ${vs}
+  </div>`;
+}
+
+function unitCardHtml(u, st = null) {
   const b = BOSSES[u.bossId];
   const champ = u.championId ? CHAMPION_BY_ID[u.championId] : null;
   const skill = b.skill;
   const cdText = u.skillCd > 0 ? `Cooling down · ${u.skillCd} turn${u.skillCd > 1 ? 's' : ''}` : 'Ready';
   const statusTags = statusTagsHtml(u);
+  const statusNotes = statusNotesHtml(u);
   const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
+  const shield = R.shieldOf(u);
   const relic = u.relicId ? RELIC_BY_ID[u.relicId] : null;
   const item = u.itemId ? ITEM_BY_ID[u.itemId] : null;
   const champEff = R.championSkillFor(u);
+  const isPlayer = u.team === 'player';
+  const energy = isPlayer && !u.npc ? Save.energyOf(app.save, u.bossId) : null;
+  const champInfo = isPlayer && u.championId ? Save.championRankInfo(app.save, u.championId) : null;
+  const high = st ? R.terrainDamageMult(st, u) > 1 : false;
+  const rooted = R.hasStatus(u, 'root');
+  const phase2 = BOSSES[u.bossId].phase2;
   return `
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
     ${medallion(u.bossId, `md${u.evolved ? ' evolved' : ''}`, !!u.ascended)}
     <div class="card-title">
       <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.championEvolved ? ' <span class="perfect-tag">★ Evolved Champion</span>' : ''}${u.phase > 1 ? ' <span class="phase-tag">PHASE 2</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.recruitTarget ? ' <span class="recruit-tag">RECRUIT</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
-      <div class="ct-sub">${esc(b.epithet)}</div>
-      <div class="ct-tags">${typeChip(b.type)}<span class="${u.team === 'player' ? 't-player' : 't-enemy'}">${u.team === 'player' ? 'Your warband' : 'Enemy'}</span></div>
+      <div class="ct-sub">${esc(u.phase > 1 && u.phaseName ? u.phaseName : b.epithet)}</div>
+      <div class="ct-tags">${typeChip(b.type)}<span class="${isPlayer ? 't-player' : 't-enemy'}">${isPlayer ? 'Your warband' : 'Enemy'}</span></div>
     </div>
   </div>
-  <div class="hpbar ${hpClass(pct)}"><span style="width:${pct}%"></span><b>${u.hp} / ${u.maxHp} HP</b></div>
-  ${statusTags.length ? `<div class="status-row">${statusTags.join('')}</div>` : ''}
+  <div class="unit-meta">
+    ${isPlayer ? `<span class="link-tag">Link ${u.link || 0}%</span>` : '<span class="muted small">Enemy commander</span>'}
+    ${isPlayer ? `<span class="lvl-tag">Lv ${u.level || 1}</span>` : ''}
+    ${energy !== null ? `<span class="energy-tag${energy <= 0 ? ' empty' : ''}">⚡ ${energy}/${ENERGY_MAX}</span>` : ''}
+    <span class="muted small">ATK ${Math.round(u.atk)}${high ? ' (+25% high ground)' : ''}</span>
+  </div>
+  <div class="hpbar ${hpClass(pct)}"><span style="width:${pct}%"></span><b>${u.hp} / ${u.maxHp} HP${shield > 0 ? ` · Shield ${shield}` : ''}</b></div>
+  ${statusTags.length ? `<div class="status-row">${statusTags.join('')}</div>${statusNotes}` : ''}
   <div class="stat-row">
-    <span>ATK <b>${Math.round(R.effAtk(u))}</b></span>
+    <span title="Effective ATK including buffs">ATK <b>${Math.round(R.effAtk(u))}</b>${high ? ' ▲' : ''}</span>
     <span>DEF <b>${u.def}</b></span>
     <span>SPD <b>${u.spd}</b></span>
-    <span>MOVE <b>${R.moveRange(u)}</b></span>
+    <span>MOVE <b>${R.moveRange(u)}</b>${rooted ? ' (rooted)' : ''}</span>
     <span>RNG <b>${u.range}</b></span>
   </div>
+  ${tileInfoHtml(st, u)}
+  ${matchupHtml(st, u)}
   <div class="skill-block">
     <div class="sk-head"><b>${esc(skill.name)}</b><span class="cd ${u.skillCd > 0 ? 'cool' : 'ready'}">${cdText}</span></div>
+    <div class="skill-meta">${esc(skillShapeText(skill))} · ${Math.round(skill.power * 100)}% ATK${u.ascended ? ' (×1.15)' : ''} · CD ${u.skillCdMax || skill.cd}${skillEffectsText(skill)}</div>
     <p>${esc(skill.desc)}</p>
   </div>
+  ${phase2 && u.team === 'enemy' ? `<div class="phase-note${u.phase > 1 ? ' active' : ''}">${u.phase > 1 ? `Phase 2: ${esc(u.phaseName)} — powered up and brood summoned.` : `Two-phase boss — rises once as ${esc(phase2.name)} with a summoned brood.`}</div>` : ''}
+  ${u.recruitTarget ? `<div class="recruit-note">Defeat this unit during a victorious battle to recruit ${esc(b.name)} for free.</div>` : ''}
+  ${u.protected ? `<div class="protect-note">Protect this ally — if they fall, the trial is lost.</div>` : ''}
   ${relic ? `<div class="relic-block"><b>${esc(relic.name)}</b> — ${esc(relic.desc)}</div>` : ''}
   ${item ? `<div class="item-block"><b>${esc(item.name)}${u.itemUsed ? ' (used)' : ''}</b> — ${esc(item.desc)}</div>` : ''}
   ${u.perfectLink ? `<div class="perfect-block"><b>★ Perfect Link</b> — champion matches element (+${PERFECT_LINK.linkBonus} Link per victory).</div>` : ''}
   ${u.ascended ? `<div class="ascend-block"><b>★ Ascended</b> — +10% HP/ATK, +15% Boss Skill power, −1 cooldown.</div>` : u.evolved ? `<div class="ascend-block"><b>✦ Evolved</b> — +8% HP/ATK at Link 50.</div>` : ''}
   ${champ ? `<div class="skill-block champ">
-    <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}${u.championEvolved ? ' ★' : ''}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : u.championEvolved ? 'Evolved · once per battle' : 'Once per battle'}</span></div>
+    <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}${u.championEvolved ? ' ★' : ''}${(u.championRank || 1) > 1 ? ` · Rank ${u.championRank}` : ''}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : u.championEvolved ? 'Evolved · once per battle' : 'Once per battle'}</span></div>
     <p>${esc(champEff ? champEff.desc : champ.skill.desc)}${(u.championRank || 1) > 1 ? ` <span class="muted small">Champion Rank ${u.championRank} (+${Math.round(((u.championRank || 1) - 1) * 2)}% HP/ATK).</span>` : ''}</p>
+    ${champInfo ? `<div class="champ-xp-line">${xpBar(champInfo)}<span class="muted small">${champInfo.maxed ? 'Max rank' : `Champion XP ${champInfo.xp} / ${champInfo.next}`} · ${esc(TYPES[champ.type].name)} affinity${champ.perfectBoss === u.bossId ? ' · perfect boss' : ''}</span></div>` : ''}
   </div>` : ''}`;
 }
 
@@ -1478,7 +1559,11 @@ function computeHighlights() {
   const st = app.battle, ui = app.ui;
   if (!st || !ui) return;
   const u = R.activeUnit(st);
-  const hl = { move: {}, targets: {}, threat: {} };
+  const hl = { move: {}, targets: {}, threat: {}, inspect: {} };
+  const ins = ui.inspectUid ? R.getUnit(st, ui.inspectUid) : null;
+  if (ins && ins.alive && !st.result && (!u || ins.uid !== u.uid)) {
+    for (const k of R.threatTiles(st, ins)) hl.inspect[k] = ins.team === 'player' ? 'ally' : 'foe';
+  }
   if (ui.showThreat && !st.result) {
     for (const e of R.aliveUnits(st, 'enemy')) {
       for (const k of R.threatTiles(st, e)) hl.threat[k] = true;
@@ -1542,14 +1627,14 @@ function refresh() {
     if (el.objProgress.textContent !== prog) el.objProgress.textContent = prog;
   }
 
-  el.activeCard.innerHTML = u ? unitCardHtml(u) : '';
+  el.activeCard.innerHTML = u ? unitCardHtml(u, st) : '';
   el.activeCard.classList.toggle('enemy', !!(u && u.team === 'enemy'));
   el.activeCard.classList.toggle('hidden', !u);
 
   const ins = ui.inspectUid ? R.getUnit(st, ui.inspectUid) : null;
   if (ins && ins.alive && (!u || ins.uid !== u.uid)) {
     const intent = ins.team === 'enemy' && !ui.busy && !st.result ? intentHtml(st, ins) : '';
-    el.inspectCard.innerHTML = `<h3 class="card-h">Inspecting</h3>${unitCardHtml(ins)}${intent}`;
+    el.inspectCard.innerHTML = `<h3 class="card-h">Inspecting</h3>${unitCardHtml(ins, st)}${intent}<div class="inspect-hint">Range overlay shows every tile this unit can hit next turn.${ins.team === 'player' ? '' : ''}</div>`;
     el.inspectCard.classList.add('has-unit');
   } else {
     el.inspectCard.innerHTML = '<h3 class="card-h">Inspecting</h3><p class="muted small">Hover any unit on the field to read its stats and skills.</p>';
@@ -2029,6 +2114,9 @@ function handleTileClick(tile) {
     const wall = R.obstacleTargetsFrom(st, u, u.x, u.y).find((o) => o.x === tile.x && o.y === tile.y);
     if (wall) { performPlayerAction(() => R.attackObstacle(st, u.uid, tile.x, tile.y)); return; }
   }
+  // Idle click on any unit keeps it selected in the Inspecting card.
+  const occ = R.unitAt(st, tile.x, tile.y);
+  if (occ) { ui.inspectUid = occ.uid; refresh(); }
 }
 
 // --- keyboard controls ---------------------------------------------------------
