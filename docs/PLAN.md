@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **17 Acts / 51 battles** in v0.44 |
+| 17 kingdoms | **21 Acts / 63 battles** in v0.45 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -208,14 +208,14 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.44 — shipped)
+## 5. Scope (v0.45 — shipped)
 
 **In**
-- 17 acts / 51 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
+- 21 acts / 63 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
   distinct enemy compositions, escalating power and all objectives (rout, assassinate,
   survive, capture, plus trial escape/protect). Every element appears on the enemy side,
   and every act after the first ships with an owned counter to its host (enforced by tests).
-- 24 recruitable bosses (3 starters + 17 act rewards + 4 minions) plus enemy-only
+- 28 recruitable bosses (3 starters + 21 act rewards + 4 minions) plus enemy-only
   commanders, 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
   self, line, cone), 7 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
   Brand, Dawn), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
@@ -241,7 +241,7 @@ reproducible and testable.
 - War map, warband picker (boss + champion, unique champions), battle screen with
   canvas board, targeting overlays, AoE preview, damage floaties, hover inspection,
   turn-order queue and battle log, victory/defeat overlays with rewards.
-- **Original SVG portraits for all 44 units**, used in every medallion across the UI and
+- **Original SVG portraits for all 48 units**, used in every medallion across the UI and
   as clipped circular tokens on the battle canvas (with an initial-letter fallback).
 - **Undo move** before acting, and a persistent **Speed (2.5×)** toggle for enemy turns.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
@@ -336,6 +336,19 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.45 — Book II complete: 21 acts, 3 per element**
+- **Acts 18–21**: **Assembly of Iron** (Steelbreaker — Iron), **Sanctum of Light** (Tirion
+  Fordring — Holy), **Halls of Lightning** (Loken — Storm) and the campaign finale
+  **Hellfire Citadel** (Archimonde — Fel, assassinate objective), with new themes
+  (`assembly`, `sanctum`, `lightning`, `hellfire`), 4 SVG portraits, 8 new pre-fight
+  skirmishes and events.
+- Campaign reaches **21 acts / 63 battles** with exactly **3 acts of each of the 7
+  elements**: Fire 3, Frost 3, Storm 3, Iron 3, Holy 3, Fel 3, Shadow 3. 48 units
+  (28 recruitable + 20 enemy-only commanders), 48 portraits.
+- Balance: sequential AI campaign wins **21/21**; every act has an owned counter and a
+  threatened defender; fresh-roster probe loses Sunwell/Dragon Soul at Link 0 and wins the
+  rest. Tests 125/125, smoke green (21 cards, 21 facilities, 48 codex entries).
 
 **Shipped in v0.44 — Book II continues**
 - **Acts 14–17**: **The Iron Crucible** (Oregorger — Iron), **Halls of Valor** (Odyn —
@@ -830,12 +843,12 @@ netlify.toml            publish = "." + security/cache headers
   first — so it underestimates human performance but reliably flags unwinnable acts
   and stalemates. Act 1 is set to 85% enemy power after the AI player lost 10 of 16 test
   lineups at 100%; at 85% it wins 15 of 16.
-- **v0.44 balance**: the sequential campaign run (Link and recruits accumulating the way
-  they do for a player) wins **17/17 acts** for the AI-controlled player; Book II acts use
-  scales 1.15–1.30. The fresh-roster probe loses Sunwell/Dragon Soul at Link 0, which is
-  intended — those assume Link levels. Heroic multiplies enemy scale by 1.15 and is not
-  used by the campaign test. Enemy power by act: 0.85, 1.0, 1.05, 1.1, 1.1, 1.15, 1.2, 0.95,
-  1.25, 1.3, 1.15, 1.18, 1.2, 1.22, 1.25, 1.28, 1.3.
+- **v0.45 balance**: the sequential campaign run (Link and recruits accumulating the way
+  they do for a player) wins **21/21 acts** for the AI-controlled player; Book II acts use
+  scales 1.15–1.40. The fresh-roster probe loses Sunwell/Dragon Soul at Link 0 and wins the
+  rest, which is intended — those two assume Link levels. Heroic multiplies enemy scale by
+  1.15 and is not used by the campaign test. Enemy power by act: 0.85, 1.0, 1.05, 1.1, 1.1,
+  1.15, 1.2, 0.95, 1.25, 1.3, 1.15, 1.18, 1.2, 1.22, 1.25, 1.28, 1.3, 1.32, 1.35, 1.38, 1.4.
 - **New-mechanic coverage**: cone targeting/hits, knockback (incl. blockers and diagonal
   targets), pull, drain, cleanse, Burn (tick timing, expiry, Fire immunity), Silence
   (skills, champion skills, AI planning, expiry), Vulnerable (damage formula, preview,
@@ -844,8 +857,8 @@ netlify.toml            publish = "." + security/cache headers
   timing), reinforcement waves (timing, once-only, occupancy fallback, unique uids), AI
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
-  least one enemy. A balance test fails if the AI campaign ever stops being 17/17 winnable.
-- **Known limitations of v0.44**: leaving/refreshing a battle is guarded but a fight in
+  least one enemy. A balance test fails if the AI campaign ever stops being 21/21 winnable.
+- **Known limitations of v0.45**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

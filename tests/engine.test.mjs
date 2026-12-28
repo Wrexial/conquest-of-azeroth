@@ -894,6 +894,10 @@ test('AI: plans are valid and every step executes for all stages', () => {
     ['patchwerk', 'blackhand', 'oregorger', 'sapphiron'],
     ['ragnaros', 'deathwing', 'halion', 'sapphiron'],
     ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
+    ['thunderaan', 'lichking', 'malygos', 'sapphiron'],
+    ['patchwerk', 'blackhand', 'oregorger', 'steelbreaker'],
+    ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
+    ['tirion', 'odyn', 'whitemane', 'sapphiron'],
   ];
   const champs = ['brenna', 'kaelen', 'sable', 'oren'];
   STAGES.forEach((stage, i) => {
@@ -920,7 +924,7 @@ test('AI: plans are valid and every step executes for all stages', () => {
   });
 });
 
-test('AI vs AI sequential campaign: full 17-act run is winnable with Link accumulation', () => {
+test('AI vs AI sequential campaign: full 21-act run is winnable with Link accumulation', () => {
   // The lineup each act is designed around; unknown bosses are skipped and the
   // squad is topped up with the highest-Link bosses owned.
   const preferred = {
@@ -941,6 +945,10 @@ test('AI vs AI sequential campaign: full 17-act run is winnable with Link accumu
     'halls-of-valor': ['patchwerk', 'blackhand', 'oregorger', 'sapphiron'],
     'the-nexus': ['ragnaros', 'deathwing', 'halion', 'sapphiron'],
     'throne-of-thunder': ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
+    'assembly-of-iron': ['thunderaan', 'lichking', 'malygos', 'sapphiron'],
+    'sanctum-of-light': ['patchwerk', 'blackhand', 'oregorger', 'steelbreaker'],
+    'halls-of-lightning': ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
+    'hellfire-citadel': ['tirion', 'odyn', 'whitemane', 'sapphiron'],
   };
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
@@ -1354,8 +1362,8 @@ test('undo move: takes back the move until the unit acts', () => {
   assert.equal(R.getUnit(s, 'p0').moved, false);
 });
 
-test('new campaign coverage: 17 acts, every element appears as an enemy, and each act has an owned counter', () => {
-  assert.equal(STAGES.length, 17);
+test('new campaign coverage: 21 acts with 3 per element, and each act has an owned counter', () => {
+  assert.equal(STAGES.length, 21);
   const enemyTypes = new Set(STAGES.flatMap(st => st.enemies.map(e => BOSSES[e.boss].type)));
   for (const t of TYPE_ORDER) assert.ok(enemyTypes.has(t), `no enemy uses the ${t} element`);
 
@@ -3547,6 +3555,10 @@ test('pre-fight balance: every skirmish is winnable with the intended roster and
     'halls-of-valor': ['patchwerk', 'blackhand', 'oregorger', 'sapphiron'],
     'the-nexus': ['ragnaros', 'deathwing', 'halion', 'sapphiron'],
     'throne-of-thunder': ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
+    'assembly-of-iron': ['thunderaan', 'lichking', 'malygos', 'sapphiron'],
+    'sanctum-of-light': ['patchwerk', 'blackhand', 'oregorger', 'steelbreaker'],
+    'halls-of-lightning': ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
+    'hellfire-citadel': ['tirion', 'odyn', 'whitemane', 'sapphiron'],
   };
   const save = freshSave();
   for (const stage of STAGES) {
@@ -3803,7 +3815,7 @@ test('7-element cycle: Iron breaks Holy, Holy banishes Fel, Fel devours Shadow',
   const counts = {};
   for (const t of TYPE_ORDER) counts[t] = 0;
   for (const st of STAGES) counts[BOSSES[st.enemies.find(e => e.isBoss).boss].type] += 1;
-  assert.deepEqual(counts, { fire: 3, frost: 3, storm: 2, iron: 2, holy: 2, fel: 2, shadow: 3 });
+  assert.deepEqual(counts, { fire: 3, frost: 3, storm: 3, iron: 3, holy: 3, fel: 3, shadow: 3 });
 });
 
 test('Aurelia: Dawn heals allies and Silences nearby enemies; evolved heals more', () => {

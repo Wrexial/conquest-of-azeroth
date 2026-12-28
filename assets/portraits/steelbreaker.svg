@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Steelbreaker">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#3c4048"/>
+      <stop offset="1" stop-color="#12141a"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="55%" r="50%">
+      <stop offset="0" stop-color="#d8e2ee" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#d8e2ee" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <ellipse cx="50" cy="50" rx="48" ry="48" fill="url(#glow)"/>
+  <g stroke="#120b08" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M10 94 C20 70 32 62 50 62 C68 62 80 70 90 94 Z" fill="#596170" stroke="#10131a" stroke-width="2"/>
+  <path d="M24 78 C34 68 42 64 50 64 C58 64 66 68 76 78" fill="none" stroke="#aeb9c9" stroke-width="3"/>
+  <path d="M34 50 C34 32 40 20 50 20 C60 20 66 32 66 50 C66 66 60 72 50 72 C40 72 34 66 34 50 Z" fill="#aeb6c2"/>
+  <path d="M28 42 C28 22 38 12 50 12 C62 12 72 22 72 42 L64 36 C58 28 54 26 50 26 C46 26 42 28 36 36 Z" fill="#2a2f3a"/>
+  <path d="M38 42 L50 20 L62 42" fill="none" stroke="#d8e2ee" stroke-width="3"/>
+  <path d="M40 50 L46 50 M54 50 L60 50" stroke="#e8f3ff" stroke-width="3" stroke-linecap="round"/>
+  <path d="M42 64 L50 60 L58 64 L54 72 L46 72 Z" fill="#1c2028"/>
+  <path d="M50 0 L50 12" stroke="#d8e2ee" stroke-width="2"/>
+  <circle cx="50" cy="50" r="32" fill="none" stroke="#d8e2ee" stroke-opacity=".3" stroke-width="1.5"/>
+  <path d="M82 20 L88 28 L80 34 L88 42" fill="none" stroke="#9fe8ff" stroke-width="2" opacity=".8"/>
+  </g>
+</svg>

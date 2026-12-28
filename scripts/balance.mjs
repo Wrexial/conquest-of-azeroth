@@ -33,6 +33,10 @@ const PROGRESSION = {
   'halls-of-valor': ['patchwerk', 'blackhand', 'oregorger', 'sapphiron'],
   'the-nexus': ['ragnaros', 'deathwing', 'halion', 'sapphiron'],
   'throne-of-thunder': ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
+  'assembly-of-iron': ['thunderaan', 'lichking', 'malygos', 'sapphiron'],
+  'sanctum-of-light': ['patchwerk', 'blackhand', 'oregorger', 'steelbreaker'],
+  'halls-of-lightning': ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
+  'hellfire-citadel': ['tirion', 'odyn', 'whitemane', 'sapphiron'],
 };
 
 const W = (s, n) => String(s).padEnd(n);
