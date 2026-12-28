@@ -124,6 +124,9 @@ export class BattleView {
 
     this.floaties = [];
     this.particles = [];
+    this.trails = [];
+    this.visPos = new Map();
+    this.lastFrame = 0;
     this.flashes = new Map();
     this.shakeUntil = 0;
     this.shakeMag = 0;
@@ -214,6 +217,14 @@ export class BattleView {
       if (e.type === 'damage') {
         burst(cx, cy, e.mult > 1 ? '255,190,90' : '255,230,200', e.mult > 1 ? 10 : 5);
         if (e.mult > 1) shake(2.4, 150);
+        if (e.fromUid && typeof e.fromX === 'number' && typeof e.fromY === 'number' && e.fromType) {
+          this.trails.push({
+            x1: (e.fromX + 0.5) * TILE, y1: (e.fromY + 0.5) * TILE - 3,
+            x2: (e.x + 0.5) * TILE, y2: (e.y + 0.5) * TILE - 3,
+            color: TYPES[e.fromType] ? TYPES[e.fromType].color : '#ffe9c2',
+            strong: e.mult > 1, t0: now,
+          });
+        }
       } else if (e.type === 'heal') {
         burst(cx, cy, '143,224,143', 7, 38);
       } else if (e.type === 'kill') {
@@ -299,14 +310,67 @@ export class BattleView {
       this.shakeMag = 0;
     }
 
+    this.updateVisualPositions(state, now);
     this.drawTerrain(state, now);
     this.drawAmbient(state, now);
     this.drawObjectives(state, now);
     this.drawHighlights(state, ui, now);
     this.drawUnits(state, ui, now);
+    this.drawTrails(now);
     this.drawParticles(now);
     this.drawFloaties(now);
     this.drawCursor(ui);
+  }
+
+  // Smoothly interpolate unit positions between tiles so moves, pushes, pulls
+  // and summons glide instead of teleporting.
+  updateVisualPositions(state, now) {
+    const dt = Math.min(60, Math.max(0, now - (this.lastFrame || now)));
+    this.lastFrame = now;
+    const k = 1 - Math.exp(-dt / 55);
+    for (const u of state.units) {
+      if (!u.alive) { this.visPos.delete(u.uid); continue; }
+      const tx = (u.x + 0.5) * TILE;
+      const ty = (u.y + 0.5) * TILE - 3;
+      let p = this.visPos.get(u.uid);
+      if (!p) { p = { x: tx, y: ty }; this.visPos.set(u.uid, p); continue; }
+      p.x += (tx - p.x) * k;
+      p.y += (ty - p.y) * k;
+      if (Math.abs(tx - p.x) < 0.25) p.x = tx;
+      if (Math.abs(ty - p.y) < 0.25) p.y = ty;
+    }
+  }
+
+  drawTrails(now) {
+    if (!this.trails.length) return;
+    const ctx = this.ctx;
+    const alive = [];
+    for (const tr of this.trails) {
+      const age = now - tr.t0;
+      const dur = tr.strong ? 300 : 230;
+      if (age >= dur) continue;
+      alive.push(tr);
+      const t = age / dur;
+      const px = tr.x1 + (tr.x2 - tr.x1) * Math.min(1, t * 1.15);
+      const py = tr.y1 + (tr.y2 - tr.y1) * Math.min(1, t * 1.15);
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.8;
+      ctx.strokeStyle = tr.color;
+      ctx.lineWidth = tr.strong ? 3 : 2;
+      ctx.setLineDash([6, 7]);
+      ctx.beginPath();
+      ctx.moveTo(tr.x1, tr.y1);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1 - t * 0.7;
+      ctx.fillStyle = tr.color;
+      ctx.beginPath();
+      ctx.arc(px, py, tr.strong ? 5 : 3.6, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+    this.trails = alive;
   }
 
   // Per-region ambient particles drawn over the terrain and under the units.
@@ -724,17 +788,21 @@ export class BattleView {
     const ctx = this.ctx;
     for (const u of state.units) {
       if (!u.alive) continue;
-      const cx = (u.x + 0.5) * TILE;
-      const cy = (u.y + 0.5) * TILE - 3;
+      const vp = this.visPos.get(u.uid) || { x: (u.x + 0.5) * TILE, y: (u.y + 0.5) * TILE - 3 };
+      const phase = [...u.uid].reduce((a, c) => a + c.charCodeAt(0), 0);
+      const bob = Math.sin(now / 520 + phase) * 1.2;
+      const cx = vp.x;
+      const cy = vp.y + bob;
+      const shadowY = vp.y + 22;
       const tc = TYPES[u.type].color;
       const isActive = state.activeUid === u.uid;
       const isEnemy = u.team === 'enemy';
 
       ctx.save();
-      // ground shadow
+      // ground shadow (stays on the tile while the token bobs)
       ctx.fillStyle = 'rgba(0,0,0,.45)';
       ctx.beginPath();
-      ctx.ellipse(cx, cy + 22, 18, 6.5, 0, 0, TAU);
+      ctx.ellipse(cx, shadowY, 18, 6.5, 0, 0, TAU);
       ctx.fill();
 
       // active marker

@@ -921,7 +921,11 @@ function damageUnit(state, attacker, target, power, events) {
   const { amount, mult } = calcDamage(attacker, target, power, terrainDamageMult(state, attacker));
   const toHp = absorbShield(target, amount);
   target.hp = Math.max(0, target.hp - toHp);
-  events.push({ type: 'damage', uid: target.uid, x: target.x, y: target.y, amount, toHp, mult, high: terrainDamageMult(state, attacker) > 1 });
+  events.push({
+    type: 'damage', uid: target.uid, x: target.x, y: target.y, amount, toHp, mult,
+    high: terrainDamageMult(state, attacker) > 1,
+    fromUid: attacker.uid, fromType: attacker.type, fromX: attacker.x, fromY: attacker.y,
+  });
   // Held healing items: auto-trigger once when the holder falls to half HP or below.
   if (target.hp > 0 && target.alive && !target.itemUsed
       && (target.itemId === 'potion' || target.itemId === 'fullheal')

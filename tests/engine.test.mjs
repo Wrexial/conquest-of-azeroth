@@ -3617,3 +3617,29 @@ test('battlefield themes: every stage, trial, pre-fight and gauntlet has a valid
   assert.equal(new Set(ordered).size, 8, 'all 8 acts have distinct region themes');
   assert.equal(PREFIGHT_BY_ID['icecrown-1'].theme, 'icecrown', 'prefights inherit their act theme');
 });
+
+
+// ---------------------------------------------------------------------------
+// v0.31: animation event payloads
+// ---------------------------------------------------------------------------
+test('damage events carry attacker origin and element so the canvas can draw trails', () => {
+  const s = fresh('molten-core', [{ bossId: 'ragnaros', championId: null }]);
+  noStatuses(s);
+  place(s, 'p0', 4, 8);
+  place(s, 'e0', 5, 8);
+  R._debugSetActive(s, 'p0');
+  const ev = R.performAttack(s, 'p0', 'e0');
+  const dmg = ev.find(e => e.type === 'damage');
+  assert.ok(dmg);
+  assert.equal(dmg.fromUid, 'p0');
+  assert.equal(dmg.fromType, 'fire');
+  assert.equal(dmg.fromX, 4);
+  assert.equal(dmg.fromY, 8);
+  // Skill hits carry the same trail origin.
+  R._debugSetActive(s, 'p0');
+  const sk = R.useBossSkill(s, 'p0', { x: 5, y: 8 });
+  const sd = sk.find(e => e.type === 'damage' && e.uid === 'e0');
+  assert.ok(sd);
+  assert.equal(sd.fromUid, 'p0');
+  assert.equal(sd.fromType, 'fire');
+});
