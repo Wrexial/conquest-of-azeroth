@@ -4,6 +4,7 @@
 import {
   BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
   typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDING_BY_ID,
+  TRIAL_BY_ID,
 } from './data.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -49,6 +50,8 @@ export const HIGH_GROUND_BONUS = 1.25;
 export const terrainDamageMult = (state, u) => (terrainAt(state, u.x, u.y) === 'high' ? HIGH_GROUND_BONUS : 1);
 export const unitAt = (state, x, y) => state.units.find(u => u.alive && u.x === x && u.y === y) || null;
 export const objectiveBoss = (state) => state.units.find(u => u.team === 'enemy' && u.isBoss) || null;
+export const isGateTile = (state, x, y) => (state.gates || []).some(g => g.x === x && g.y === y);
+export const protectedAlly = (state) => state.units.find(u => u.team === 'player' && u.protected) || null;
 
 export function hasStatus(u, kind) {
   return u.statuses.some(s => s.kind === kind);
@@ -157,13 +160,14 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, team,
     turnX: x, turnY: y, // where this turn started (for undo move)
     skillCd: 0, skillCdMax,
     championUsed: false,
+    npc: false, protected: false,
     statuses: [],
     alive: true,
   };
 }
 
 export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null }) {
-  const stage = STAGE_BY_ID[stageId];
+  const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId];
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
   const diff = difficultyDef(difficulty);
@@ -191,11 +195,22 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     }));
   });
 
+  // NPC allies (protect objectives): player-team units auto-played by the AI.
+  (stage.allies || []).forEach((a, i) => {
+    const ally = makeUnit({
+      uid: `a${i}`, bossId: a.boss, team: 'player', x: a.x, y: a.y, link: 0,
+    });
+    ally.npc = true;
+    ally.protected = !!a.protected;
+    units.push(ally);
+  });
+
   const state = {
     stageId, stage, w: MAP_W, h: MAP_H, terrain, units,
     round: 1, order: [], turnIdx: 0, activeUid: null,
     objective: stage.objective, result: null, log: [],
     runes: (stage.runes || []).map(([x, y]) => ({ x, y })),
+    gates: (stage.gates || []).map(([x, y]) => ({ x, y })),
     progress: 0,
     obstacles,
     waves: (stage.waves || []).map(w => ({ ...w, spawned: false })),
@@ -365,6 +380,11 @@ export function checkResult(state) {
   const players = aliveUnits(state, 'player');
   const enemies = aliveUnits(state, 'enemy');
   if (players.length === 0) state.result = 'lose';
+  else if (state.objective.type === 'protect') {
+    const ward = protectedAlly(state);
+    if (!ward || !ward.alive) state.result = 'lose';
+    else if (enemies.length === 0 || state.round > state.objective.rounds) state.result = 'win';
+  }
   else if (enemies.length === 0) state.result = 'win';
   else if (state.objective.type === 'assassinate') {
     const boss = objectiveBoss(state);
@@ -373,6 +393,8 @@ export function checkResult(state) {
     if (state.round > state.objective.rounds) state.result = 'win';
   } else if (state.objective.type === 'capture') {
     if ((state.progress || 0) >= state.objective.need) state.result = 'win';
+  } else if (state.objective.type === 'escape') {
+    if (players.length > 0 && players.every(u => isGateTile(state, u.x, u.y))) state.result = 'win';
   }
   return state.result;
 }

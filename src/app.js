@@ -6,6 +6,7 @@ import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
   SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
   DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS, STARTER_BOSSES,
+  TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -72,7 +73,7 @@ function openHelp() {
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
-      <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. If your whole warband falls, the act is lost.</li>
+      <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add two more objectives: <b>escape</b> (get every surviving boss onto a gate tile) and <b>protect</b> (keep the marked AI ally alive for the required rounds). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
@@ -266,8 +267,9 @@ function router() {
   closeModal();
   const { route, arg } = parseHash();
 
-  if (route === 'squad' && STAGE_BY_ID[arg]) {
-    if (!Save.isStageUnlocked(app.save, arg)) { navigate('#/map'); return; }
+  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg])) {
+    const unlocked = STAGE_BY_ID[arg] ? Save.isStageUnlocked(app.save, arg) : Save.isTrialUnlocked(app.save, arg);
+    if (!unlocked) { navigate('#/map'); return; }
     app.teardown = showSquad(arg);
     return;
   }
@@ -397,6 +399,23 @@ function showMap() {
       </div>
     </section>
 
+    <h2 class="section-title">Side trials <span class="muted">— special objectives, unlocked by campaign acts</span></h2>
+    <div class="trial-grid">${TRIALS.map((t) => {
+      const unlocked = Save.isTrialUnlocked(save, t.id);
+      const cleared = Save.isTrialCleared(save, t.id);
+      const bossEntry = t.enemies.find((e) => e.isBoss) || t.enemies[0];
+      const tc = TYPES[BOSSES[bossEntry.boss].type].color;
+      return `<article class="trial-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}" style="--tc:${tc}">
+        <div class="trial-top"><span class="stage-num">Trial</span>${cleared ? '<span class="badge done">Cleared</span>' : unlocked ? '<span class="badge open">Open</span>' : '<span class="badge locked">Locked</span>'}</div>
+        <h3>${esc(t.name)}</h3>
+        <p class="region">${esc(t.region)}</p>
+        <div class="trial-facts"><span><b>Objective</b> ${esc(objectiveShort(t.objective))}</span><span><b>Reward</b> +${TRIAL_REWARDS.firstClear} Renown</span></div>
+        ${unlocked
+          ? `<a class="btn small ${cleared ? '' : 'primary'}" href="#/squad/${t.id}">${cleared ? 'Run again' : 'Take the trial →'}</a>`
+          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[t.unlockedBy].name)} to unlock</span>`}
+      </article>`;
+    }).join('')}</div>
+
     <h2 class="section-title">Realm upgrades <span class="muted">— spend Renown earned in battle</span></h2>
     <div class="building-grid">${BUILDINGS.map((b) => {
       const lvl = save.buildings ? (save.buildings[b.id] || 0) : 0;
@@ -446,6 +465,7 @@ function showMap() {
 }
 
 const BOSSES_COUNT_TOTAL = () => STAGES.length + 3; // 3 starters + one reward per act
+const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id];
 
 // ---------------------------------------------------------------------------
 // Screen: warband picker
@@ -588,9 +608,9 @@ function showSquad(stageId) {
       .map((bossId, i) => ({ bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id }));
   }
 
-  const stage = STAGE_BY_ID[stageId];
+  const stage = stageFor(stageId);
   const bossEntry = stage.enemies.find((e) => e.isBoss);
-  const bossDef = BOSSES[bossEntry.boss];
+  const bossDef = bossEntry ? BOSSES[bossEntry.boss] : null;
   const diff = difficultyDef(app.save.difficulty);
   const scale = stage.scale * diff.mult;
 
@@ -615,10 +635,10 @@ function showSquad(stageId) {
     <a class="back" href="#/map">← War map</a>
     <div class="stage-head">
       <div class="stage-head-main">
-        <p class="kicker">Act ${stage.index} · ${esc(stage.region)}${diff.id !== 'normal' ? ` · ${esc(diff.name)}` : ''}</p>
+        <p class="kicker">${stage.index ? `Act ${stage.index}` : 'Side Trial'} · ${esc(stage.region)}${diff.id !== 'normal' ? ` · ${esc(diff.name)}` : ''}</p>
         <h1>${esc(stage.name)}</h1>
         <p class="lede">${esc(stage.intro)}</p>
-        <p class="objective-line"><b>Objective</b> ${esc(objectiveText(stage.objective, bossDef.name))}</p>
+        <p class="objective-line"><b>Objective</b> ${esc(objectiveText(stage.objective, bossDef ? bossDef.name : ''))}</p>
         ${exploitHtml}
       </div>
       <div class="enemy-panel">
@@ -701,6 +721,10 @@ function startBattle(stageId) {
     difficulty: app.save.difficulty,
     upgrades: app.save.buildings,
   });
+  if (TRIAL_BY_ID[stageId]) {
+    app.battle.isTrial = true;
+    app.battle.trialId = stageId;
+  }
   app.ui = null;
   navigate(`#/battle/${stageId}`);
 }
@@ -862,7 +886,7 @@ function unitCardHtml(u) {
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
     ${medallion(u.bossId, 'md', !!u.ascended)}
     <div class="card-title">
-      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
       <div class="ct-sub">${esc(b.epithet)}</div>
       <div class="ct-tags">${typeChip(b.type)}<span class="${u.team === 'player' ? 't-player' : 't-enemy'}">${u.team === 'player' ? 'Your warband' : 'Enemy'}</span></div>
     </div>
@@ -1099,8 +1123,14 @@ function refresh() {
     let prog = '';
     if (st.objective.type === 'survive') {
       prog = st.result === 'win' ? 'Survived' : `Round ${Math.min(st.round, st.objective.rounds)} / ${st.objective.rounds}`;
+    } else if (st.objective.type === 'protect') {
+      prog = st.result === 'win' ? 'Ally saved' : `Hold ${Math.min(st.round, st.objective.rounds)} / ${st.objective.rounds}`;
     } else if (st.objective.type === 'capture') {
       prog = `Runes ${Math.min(st.progress || 0, st.objective.need)} / ${st.objective.need}`;
+    } else if (st.objective.type === 'escape') {
+      const players = R.aliveUnits(st, 'player');
+      const atGates = players.filter((p) => R.isGateTile(st, p.x, p.y)).length;
+      prog = `Gate ${atGates} / ${players.length}`;
     }
     if (el.objProgress.textContent !== prog) el.objProgress.textContent = prog;
   }
@@ -1122,7 +1152,7 @@ function refresh() {
   el.queueCard.innerHTML = queueHtml(st);
   el.logCard.innerHTML = logHtml(st);
 
-  const isPlayerTurn = !!u && u.team === 'player' && !st.result && !ui.busy;
+  const isPlayerTurn = !!u && u.team === 'player' && !u.npc && !st.result && !ui.busy;
   const canAct = isPlayerTurn && !u.acted;
   const skill = u ? BOSSES[u.bossId].skill : null;
   const attackOk = canAct && (R.attackTargets(st, u.uid).length > 0 || R.obstacleTargetsFrom(st, u, u.x, u.y).length > 0);
@@ -1170,9 +1200,9 @@ function afterTurnStart() {
   ui.hover = null;
   ui.aoe = [];
 
-  if (u.team === 'enemy') {
+  if (u.team === 'enemy' || u.npc) {
     ui.busy = true;
-    setBanner(`Enemy turn · ${u.name}`, 'enemy');
+    setBanner(`${u.team === 'enemy' ? 'Enemy' : 'Ally'} turn · ${u.name}`, u.team === 'enemy' ? 'enemy' : 'player');
     refresh();
     later(() => runEnemyTurn(u.uid), 480);
   } else {
@@ -1282,6 +1312,8 @@ function finishBattle() {
       rounds: st.round,
       survivors: st.units.filter((u) => u.team === 'player' && u.alive).length,
     });
+  } else if (st.isTrial) {
+    if (result === 'win') summary = Save.applyTrialVictory(app.save, st.trialId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   } else if (result === 'win') {
     summary = Save.applyVictory(app.save, st.stageId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   }
@@ -1298,6 +1330,7 @@ function renderResult(result, summary, st) {
   if (!el) return;
   const stage = st.stage;
   const dailyRun = !!(summary && summary.daily);
+  const trialDef = st.isTrial ? TRIAL_BY_ID[st.trialId] : null;
   el.classList.remove('hidden');
   if (result === 'win' && dailyRun) {
     el.innerHTML = `
@@ -1310,6 +1343,27 @@ function renderResult(result, summary, st) {
           : '<p class="muted small">Today\'s daily Renown was already claimed.</p>'}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
+        </div>
+      </div>`;
+    return;
+  }
+  if (result === 'win' && trialDef) {
+    const gains = (summary && summary.linkGains ? summary.linkGains : []).map((g) => {
+      const b = BOSSES[g.bossId];
+      const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
+      const up = justAscended ? 'ASCENDED ★' : g.after > g.before ? `+${g.after - g.before}` : 'max';
+      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm', g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em></span></li>`;
+    }).join('');
+    el.innerHTML = `
+      <div class="result-inner win">
+        <p class="kicker">Side Trial cleared</p>
+        <h2>Victory</h2>
+        <p class="result-line">${esc(trialDef.name)} is complete.</p>
+        ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${summary ? `<p class="renown-note">+${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
+        <div class="result-actions">
+          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn" href="#/squad/${trialDef.id}">Run the trial again</a>
         </div>
       </div>`;
     return;
@@ -1355,6 +1409,19 @@ function renderResult(result, summary, st) {
           <p class="result-line">Try again — the daily warband and map are fixed for the whole day.</p>
           <div class="result-actions">
             <a class="btn primary" href="#/map">Return to the war map</a>
+          </div>
+        </div>`;
+      return;
+    }
+    if (trialDef) {
+      el.innerHTML = `
+        <div class="result-inner lose">
+          <p class="kicker">Side Trial failed</p>
+          <h2>${stalemate ? 'The trial stalls' : 'The trial is lost'}</h2>
+          <p class="result-line">${esc(trialDef.name)} remains open. Reform the warband and try again.</p>
+          <div class="result-actions">
+            <a class="btn primary" href="#/squad/${trialDef.id}">Reform the warband</a>
+            <a class="btn" href="#/map">Return to the war map</a>
           </div>
         </div>`;
       return;

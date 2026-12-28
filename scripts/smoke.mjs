@@ -254,6 +254,9 @@ async function main() {
       throw new Error(`daily trial banner wrong: ${JSON.stringify(dailyInfo)}`);
     }
     log('   daily trial: ' + dailyInfo.title.replace(/\s+/g, ' ').slice(0, 60));
+    const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.trial-card').length, locked: document.querySelectorAll('.trial-card.locked').length })`);
+    if (trialsInfo.cards !== 2 || trialsInfo.locked !== 2) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
+    log('   side trials: 2 cards shown, both locked on a fresh save');
     await shot('01-map');
 
     // Help modal from the map
@@ -563,6 +566,12 @@ async function main() {
       // Reload so the app boots from the seeded save, then route in-app.
       await cdp.send('Page.reload');
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen, .squad-screen')`), 8000, 'reload with seeded save');
+      // Side trials unlocked by the seeded clears should open in the shared warband picker.
+      await cdp.eval(`location.hash = '#/squad/trial-escape'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Frozen Escape'`), 5000, 'escape trial picker');
+      const trialObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
+      if (!/gate/i.test(trialObj.obj) || !/Side Trial/i.test(trialObj.kicker)) throw new Error(`escape trial picker wrong: ${JSON.stringify(trialObj)}`);
+      log('   side trial picker: The Frozen Escape unlocked, escape objective shown');
       await cdp.eval(`location.hash = '#/squad/ulduar'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'Ulduar picker');
       await sleep(400);

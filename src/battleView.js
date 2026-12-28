@@ -256,38 +256,67 @@ export class BattleView {
   // Rune tiles for capture objectives: glowing sigils that light up in the
   // controlling team's colour (blue = player, red = enemy, dim = neutral).
   drawObjectives(state, now) {
-    if (!state.runes || state.runes.length === 0) return;
+    const hasRunes = !!(state.runes && state.runes.length);
+    const hasGates = !!(state.gates && state.gates.length);
+    if (!hasRunes && !hasGates) return;
     const ctx = this.ctx;
     const pulse = 0.5 + 0.5 * Math.sin(now / 380);
-    for (const rune of state.runes) {
-      const occ = state.units.filter(u => u.alive && u.x === rune.x && u.y === rune.y);
-      const p = occ.some(u => u.team === 'player');
-      const e = occ.some(u => u.team === 'enemy');
-      const holder = p && !e ? 'player' : e && !p ? 'enemy' : p && e ? 'contested' : 'neutral';
-      const col = holder === 'player' ? '120,196,255' : holder === 'enemy' ? '255,110,96' : holder === 'contested' ? '240,200,110' : '180,140,240';
-      const cx = (rune.x + 0.5) * TILE, cy = (rune.y + 0.5) * TILE;
-      ctx.save();
-      ctx.fillStyle = `rgba(${col},${0.12 + 0.08 * pulse})`;
-      roundRect(ctx, rune.x * TILE + 3, rune.y * TILE + 3, TILE - 6, TILE - 6, 5);
-      ctx.fill();
-      ctx.strokeStyle = `rgba(${col},${0.65 + 0.3 * pulse})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 19 + pulse * 1.5, 0, TAU);
-      ctx.stroke();
-      // diamond sigil
-      ctx.fillStyle = `rgba(${col},${0.35 + 0.25 * pulse})`;
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 12);
-      ctx.lineTo(cx + 12, cy);
-      ctx.lineTo(cx, cy + 12);
-      ctx.lineTo(cx - 12, cy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.55)';
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.restore();
+    if (hasRunes) {
+      for (const rune of state.runes) {
+        const occ = state.units.filter(u => u.alive && u.x === rune.x && u.y === rune.y);
+        const p = occ.some(u => u.team === 'player');
+        const e = occ.some(u => u.team === 'enemy');
+        const holder = p && !e ? 'player' : e && !p ? 'enemy' : p && e ? 'contested' : 'neutral';
+        const col = holder === 'player' ? '120,196,255' : holder === 'enemy' ? '255,110,96' : holder === 'contested' ? '240,200,110' : '180,140,240';
+        const cx = (rune.x + 0.5) * TILE, cy = (rune.y + 0.5) * TILE;
+        ctx.save();
+        ctx.fillStyle = `rgba(${col},${0.12 + 0.08 * pulse})`;
+        roundRect(ctx, rune.x * TILE + 3, rune.y * TILE + 3, TILE - 6, TILE - 6, 5);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${col},${0.65 + 0.3 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 19 + pulse * 1.5, 0, TAU);
+        ctx.stroke();
+        // diamond sigil
+        ctx.fillStyle = `rgba(${col},${0.35 + 0.25 * pulse})`;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 12);
+        ctx.lineTo(cx + 12, cy);
+        ctx.lineTo(cx, cy + 12);
+        ctx.lineTo(cx - 12, cy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    if (hasGates) {
+      for (const gate of state.gates) {
+        const occ = state.units.some(u => u.alive && u.team === 'player' && u.x === gate.x && u.y === gate.y);
+        const col = occ ? '130,240,180' : '120,200,255';
+        const cx = (gate.x + 0.5) * TILE, cy = (gate.y + 0.5) * TILE;
+        ctx.save();
+        ctx.fillStyle = `rgba(${col},${0.14 + 0.08 * pulse})`;
+        roundRect(ctx, gate.x * TILE + 3, gate.y * TILE + 3, TILE - 6, TILE - 6, 5);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${col},${0.68 + 0.28 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18 + pulse * 1.5, 0, TAU);
+        ctx.stroke();
+        // swirling portal arcs
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 10, now / 500, now / 500 + Math.PI * 1.25);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5, -now / 420, -now / 420 + Math.PI * 1.25);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 
@@ -591,6 +620,22 @@ export class BattleView {
         ctx.lineTo(cx, cy - 30);
         ctx.closePath();
         ctx.fill();
+      }
+
+      // protected ally marker
+      if (u.protected) {
+        ctx.strokeStyle = `rgba(120,220,255,${0.55 + 0.3 * Math.sin(now / 300)})`;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 27, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(120,220,255,.95)';
+        ctx.font = "700 11px Georgia, 'Times New Roman', serif";
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ALLY', cx, cy + 33);
       }
 
       // spent units fade back

@@ -3,7 +3,7 @@
 
 import {
   STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY, RELICS, RELIC_BY_ID,
-  BUILDING_BY_ID, BUILDINGS, RENOWN_REWARDS, LINK_MAX,
+  BUILDING_BY_ID, BUILDINGS, RENOWN_REWARDS, LINK_MAX, TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 
@@ -39,7 +39,7 @@ export function freshSave() {
   return {
     roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY,
     equipment: {}, renown: 0, buildings: freshBuildings(),
-    daily: freshDaily(), version: 1,
+    daily: freshDaily(), trials: [], version: 1,
   };
 }
 
@@ -109,6 +109,7 @@ export function sanitise(data) {
     renown,
     buildings,
     daily,
+    trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
     version: 1,
   };
 }
@@ -221,6 +222,15 @@ export function isStageCleared(save, stageId) {
   return save.cleared.includes(stageId);
 }
 
+export function isTrialUnlocked(save, trialId) {
+  const trial = TRIAL_BY_ID[trialId];
+  return !!trial && save.cleared.includes(trial.unlockedBy);
+}
+
+export function isTrialCleared(save, trialId) {
+  return Array.isArray(save.trials) && save.trials.includes(trialId);
+}
+
 export function isCampaignComplete(save) {
   return STAGES.every(s => save.cleared.includes(s.id));
 }
@@ -263,6 +273,34 @@ export function applyVictory(save, stageId, squad, opts = {}) {
 export function markHelpSeen(save) {
   save.helpSeen = true;
   persistSave(save);
+}
+
+// Side-trial rewards: Link for the squad (including Shrine bonus), Renown for
+// the first clear (less on replay, +bonus on Heroic) and a permanent clear mark.
+// Trials never touch campaign act clears or recruit new bosses.
+export function applyTrialVictory(save, trialId, squad, opts = {}) {
+  const trial = TRIAL_BY_ID[trialId];
+  if (!trial) return null;
+  const firstClear = !isTrialCleared(save, trialId);
+  const linkGain = LINK_PER_WIN + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per;
+  const linkGains = [];
+  const seen = new Set();
+  for (const pick of squad) {
+    if (!pick || seen.has(pick.bossId)) continue;
+    seen.add(pick.bossId);
+    if (!(pick.bossId in save.roster)) continue;
+    const before = save.roster[pick.bossId];
+    const after = Math.min(LINK_MAX, before + linkGain);
+    save.roster[pick.bossId] = after;
+    linkGains.push({ bossId: pick.bossId, before, after });
+  }
+  const renownGain = (firstClear ? TRIAL_REWARDS.firstClear : TRIAL_REWARDS.replay)
+    + (opts.difficulty === 'heroic' ? TRIAL_REWARDS.heroicBonus : 0);
+  save.renown = (save.renown || 0) + renownGain;
+  if (!Array.isArray(save.trials)) save.trials = [];
+  if (!save.trials.includes(trialId)) save.trials.push(trialId);
+  persistSave(save);
+  return { linkGains, renownGain, firstClear, trialId };
 }
 
 // Records a Daily Trial attempt. The first win for `dateKey` awards Renown once;

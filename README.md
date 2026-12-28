@@ -39,9 +39,12 @@ learn the cycle and the eight realms fall in order.
   rubble slows you down, deep **water** blocks movement and knockback while beams and
   ranged attacks still fly across it, **high ground** gives +25% damage, and **cracked
   walls** (20 HP) block movement and LOS until you smash them with an attack or a blast.
-- **Four objective types** — rout the enemy, assassinate the boss, **survive** a set number
-  of rounds (with **reinforcement waves**), or **charge binding runes** by holding them at
-  the end of each round.
+- **Six objective types** — rout the enemy, assassinate the boss, **survive** a set number
+  of rounds (with **reinforcement waves**), **charge binding runes**, and two side-trial
+  missions: **escape** (get every survivor to a gate portal) and **protect** (keep a
+  marked, AI-controlled ally alive for the required rounds).
+- **Side Trials** — two unlockable fixed missions on the war map (**The Frozen Escape**,
+  **Hold the Skywall**) with their own objectives, Renown + Link rewards and cleared marks.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
@@ -143,7 +146,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 83 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 87 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the difficulty toggle, the keyboard cursor, the Threat overlay and enemy intent), then seeds a full roster and checks the Ulduar act, relic equip + battle effect, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -176,7 +179,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    83 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, relics, ascension, realm upgrades, daily trial, save slots + import/export, AI, previews, portraits)
+tests/engine.test.mjs    87 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, relics, ascension, realm upgrades, daily trial, side trials, save slots + import/export, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -187,7 +190,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.14. The full design document — pillars, systems spec,
+The current build is v0.15. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

@@ -5,6 +5,7 @@ import {
   BOSSES, CHAMPIONS, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, STARTER_BOSSES,
   TYPES, TYPE_ORDER, MAP_W, MAP_H, typeMult, objectiveText, DIFFICULTIES,
   RELICS, RELIC_BY_ID, BUILDINGS, RENOWN_REWARDS,
+  TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
@@ -12,6 +13,7 @@ import {
   freshSave, sanitise, unlockedRelics, equippedRelic, exportSaveText, importSaveText,
   LINK_PER_WIN, buildingLevel, buildingCost, canUpgradeBuilding, upgradeBuilding, applyVictory, recordDaily,
   activeSlot, setActiveSlot, loadSave, persistSave, resetSave, slotInfo, SLOT_KEYS,
+  isTrialUnlocked, isTrialCleared, applyTrialVictory,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 
@@ -2375,4 +2377,156 @@ test('save slots: slot 0 keeps the legacy key, slots are independent, and switch
     if (prev === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = prev;
   }
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.15: side trials — escape & protect objectives
+// ---------------------------------------------------------------------------
+test('trials data: two valid side trials with escape/protect setups and unlock acts', () => {
+  assert.equal(TRIALS.length, 2);
+  const ids = new Set();
+  for (const t of TRIALS) {
+    assert.ok(!ids.has(t.id), `duplicate trial ${t.id}`);
+    ids.add(t.id);
+    assert.ok(STAGE_BY_ID[t.unlockedBy], `${t.id}: unlock act exists`);
+    assert.equal(t.terrain.length, MAP_H, `${t.id}: row count`);
+    t.terrain.forEach((row, y) => {
+      assert.equal(row.length, MAP_W, `${t.id}: row ${y} width`);
+      for (const ch of row) assert.ok('. # ~ % w ^ x'.includes(ch), `${t.id}: bad char ${ch}`);
+    });
+    const walkable = (x, y) => !'#wx'.includes(t.terrain[y][x]);
+    const occupied = new Set();
+    assert.equal(t.playerSpawns.length, 4, `${t.id}: 4 player spawns`);
+    for (const [x, y] of t.playerSpawns) {
+      assert.ok(walkable(x, y), `${t.id}: spawn walkable`);
+      const k = `${x},${y}`;
+      assert.ok(!occupied.has(k), `${t.id}: spawn unique`);
+      occupied.add(k);
+    }
+    let bosses = 0;
+    for (const e of t.enemies) {
+      assert.ok(BOSSES[e.boss], `${t.id}: enemy boss ${e.boss}`);
+      assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${t.id}: enemy in bounds`);
+      assert.ok(walkable(e.x, e.y), `${t.id}: enemy walkable`);
+      const k = `${e.x},${e.y}`;
+      assert.ok(!occupied.has(k), `${t.id}: enemy unique ${k}`);
+      occupied.add(k);
+      if (e.isBoss) bosses += 1;
+    }
+    assert.equal(bosses, 1, `${t.id}: one crown boss for the UI`);
+    if (t.objective.type === 'escape') {
+      assert.ok(Array.isArray(t.gates) && t.gates.length >= 1, `${t.id}: needs gates`);
+      for (const [gx, gy] of t.gates) {
+        assert.ok(gx >= 0 && gx < MAP_W && gy >= 0 && gy < MAP_H, `${t.id}: gate in bounds`);
+        assert.ok(walkable(gx, gy), `${t.id}: gate walkable`);
+        assert.ok(!occupied.has(`${gx},${gy}`), `${t.id}: gate is not occupied at start`);
+      }
+    } else if (t.objective.type === 'protect') {
+      assert.ok(t.objective.rounds >= 1, `${t.id}: protect needs rounds`);
+      assert.ok(Array.isArray(t.allies) && t.allies.length >= 1, `${t.id}: needs allies`);
+      for (const a of t.allies) {
+        assert.ok(BOSSES[a.boss], `${t.id}: ally boss ${a.boss}`);
+        assert.ok(walkable(a.x, a.y), `${t.id}: ally walkable`);
+        const k = `${a.x},${a.y}`;
+        assert.ok(!occupied.has(k), `${t.id}: ally unique ${k}`);
+        occupied.add(k);
+      }
+      assert.ok(t.allies.some(a => a.protected), `${t.id}: one ally must be protected`);
+    } else {
+      assert.fail(`${t.id}: unexpected objective ${t.objective.type}`);
+    }
+    assert.ok(t.scale > 0 && t.scale <= 2);
+    assert.ok(t.intro && t.name && t.region);
+  }
+  assert.equal(TRIAL_BY_ID['trial-escape'].objective.type, 'escape');
+  assert.equal(TRIAL_BY_ID['trial-protect'].objective.type, 'protect');
+});
+
+test('escape trial: every survivor must reach a gate tile; AI heads for the gate', () => {
+  const s = R.createBattle({
+    stageId: 'trial-escape',
+    squad: [{ bossId: 'patchwerk', championId: null }, { bossId: 'sindragosa', championId: null }],
+  });
+  assert.equal(s.objective.type, 'escape');
+  assert.equal(s.gates.length, 4);
+  assert.equal(R.checkResult(s), null);
+  const players = R.aliveUnits(s, 'player');
+  assert.equal(players.length, 2);
+  players[0].x = s.gates[0].x; players[0].y = s.gates[0].y;
+  assert.equal(R.checkResult(s), null, 'one unit on a gate is not enough');
+  players[1].x = s.gates[1].x; players[1].y = s.gates[1].y;
+  assert.equal(R.checkResult(s), 'win');
+  assert.ok(R.isGateTile(s, players[0].x, players[0].y));
+
+  const s2 = R.createBattle({ stageId: 'trial-escape', squad: [{ bossId: 'sindragosa', championId: null }] });
+  noStatuses(s2);
+  const p = R.getUnit(s2, 'p0');
+  p.x = 0; p.y = 4;
+  R._debugSetActive(s2, 'p0');
+  const steps = planAiTurn(s2, 'p0');
+  const mv = steps.find(st => st.type === 'move');
+  assert.ok(mv, 'AI moves toward a gate when nothing is in range');
+  const dist = (x, y) => Math.min(...s2.gates.map(g => Math.abs(g.x - x) + Math.abs(g.y - y)));
+  assert.ok(dist(mv.x, mv.y) < dist(0, 4), 'the move closes on the nearest gate');
+});
+
+test('protect trial: protected AI ally joins the player team; their death loses, holding out or routing wins', () => {
+  const s = R.createBattle({
+    stageId: 'trial-protect',
+    squad: [{ bossId: 'patchwerk', championId: null }, { bossId: 'sindragosa', championId: null }],
+  });
+  assert.equal(s.objective.type, 'protect');
+  const ward = R.protectedAlly(s);
+  assert.ok(ward);
+  assert.equal(ward.team, 'player');
+  assert.equal(ward.npc, true);
+  assert.equal(ward.protected, true);
+  assert.equal(R.checkResult(s), null);
+
+  const s2 = R.createBattle({ stageId: 'trial-protect', squad: [{ bossId: 'patchwerk', championId: null }] });
+  const ward2 = R.protectedAlly(s2);
+  ward2.alive = false; ward2.hp = 0;
+  assert.equal(R.checkResult(s2), 'lose', 'the ally dying loses the trial even with bosses alive');
+
+  const s3 = R.createBattle({ stageId: 'trial-protect', squad: [{ bossId: 'patchwerk', championId: null }] });
+  noStatuses(s3);
+  for (let i = 0; i < 5; i++) {
+    endRound(s3);
+    if (i < 4) assert.equal(s3.result, null, `still protecting after round ${i + 1}`);
+  }
+  assert.equal(s3.result, 'win');
+  assert.equal(s3.round, 6);
+
+  const s4 = R.createBattle({ stageId: 'trial-protect', squad: [{ bossId: 'patchwerk', championId: null }] });
+  for (const e of s4.units.filter(u => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+  assert.equal(R.checkResult(s4), 'win', 'routing the enemy host also wins');
+});
+
+test('trials save: unlock/clear bookkeeping, Link + Renown rewards and sanitising', () => {
+  const save = freshSave();
+  assert.deepEqual(save.trials, []);
+  const trial = TRIAL_BY_ID['trial-escape'];
+  assert.equal(isTrialUnlocked(save, trial.id), false);
+  assert.equal(isTrialUnlocked(save, 'trial-protect'), false);
+  save.cleared = ['icecrown'];
+  assert.equal(isTrialUnlocked(save, trial.id), true);
+  assert.equal(isTrialCleared(save, trial.id), false);
+
+  const squad = [{ bossId: 'patchwerk', championId: null }, { bossId: 'sindragosa', championId: null }];
+  const r1 = applyTrialVictory(save, trial.id, squad, { difficulty: 'normal' });
+  assert.equal(r1.firstClear, true);
+  assert.equal(r1.renownGain, TRIAL_REWARDS.firstClear);
+  assert.ok(isTrialCleared(save, trial.id));
+  assert.ok(!save.cleared.includes(trial.id), 'trials never pollute campaign clears');
+  assert.equal(save.roster.patchwerk, LINK_PER_WIN);
+
+  const r2 = applyTrialVictory(save, trial.id, squad, { difficulty: 'heroic' });
+  assert.equal(r2.firstClear, false);
+  assert.equal(r2.renownGain, TRIAL_REWARDS.replay + TRIAL_REWARDS.heroicBonus);
+  assert.equal(save.roster.patchwerk, LINK_PER_WIN * 2);
+  assert.equal(save.renown, TRIAL_REWARDS.firstClear + TRIAL_REWARDS.replay + TRIAL_REWARDS.heroicBonus);
+
+  const clean = sanitise({ trials: ['trial-escape', 'bogus', 'trial-escape'], cleared: [] });
+  assert.deepEqual(clean.trials, ['trial-escape']);
 });

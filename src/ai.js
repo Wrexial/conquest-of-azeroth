@@ -93,7 +93,11 @@ export function planAiTurn(state, uid) {
   const objectiveMode = objective.type === 'assassinate';
   const boss = objectiveMode ? objectiveBoss(state) : null;
   let goals;
-  if (objective.type === 'capture' && (state.runes || []).length) {
+  if (objective.type === 'escape' && (state.gates || []).length) {
+    const free = state.gates.filter(g => !state.units.some(a =>
+      a.alive && a.team === u.team && a.uid !== u.uid && a.x === g.x && a.y === g.y));
+    goals = (free.length ? free : state.gates).map(g => ({ x: g.x, y: g.y }));
+  } else if (objective.type === 'capture' && (state.runes || []).length) {
     // Spread across runes: prefer runes no living teammate is already standing on.
     const free = state.runes.filter(r => !state.units.some(a =>
       a.alive && a.team === u.team && a.uid !== u.uid && a.x === r.x && a.y === r.y));

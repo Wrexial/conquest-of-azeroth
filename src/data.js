@@ -505,10 +505,77 @@ export const STAGES = [
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
 
+// ---------------------------------------------------------------------------
+// Side Trials: optional fixed missions unlocked by clearing a campaign act.
+// They use the same battle engine and have their own objectives:
+//   escape  — get every surviving player unit onto a gate tile (or rout).
+//   protect — keep the protected AI ally alive for `rounds` rounds (or rout).
+// ---------------------------------------------------------------------------
+export const TRIAL_REWARDS = { firstClear: 5, replay: 2, heroicBonus: 2 };
+export const TRIALS = [
+  {
+    id: 'trial-escape', name: 'The Frozen Escape', region: 'Icecrown Citadel', trial: true,
+    unlockedBy: 'icecrown',
+    intro: 'The citadel is collapsing. Get every surviving boss to the portal in the far corner — the Scourge will try to cut you off.',
+    objective: { type: 'escape' },
+    scale: 1.0,
+    gates: [[8, 0], [9, 0], [8, 1], [9, 1]],
+    terrain: [
+      '..........',
+      '...#...#..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '...#...#..',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'lichking', x: 6, y: 4, isBoss: true },
+      { boss: 'ghoul', x: 5, y: 2 },
+      { boss: 'ghoul', x: 5, y: 6 },
+      { boss: 'cultist', x: 6, y: 1 },
+      { boss: 'cultist', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'trial-protect', name: 'Hold the Skywall', region: 'Throne of the Four Winds', trial: true,
+    unlockedBy: 'four-winds',
+    intro: 'A Stormcaller has defected to your banner and is sealing the rift. Keep them alive for 5 rounds — or defeat the whole host.',
+    objective: { type: 'protect', rounds: 5, ally: 'Stormcaller' },
+    scale: 1.05,
+    terrain: [
+      '..........',
+      '..........',
+      '..~....~..',
+      '..........',
+      '....##....',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..........',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    allies: [{ boss: 'stormcaller', x: 2, y: 8, protected: true }],
+    enemies: [
+      { boss: 'thunderaan', x: 8, y: 1, isBoss: true },
+      { boss: 'stormcaller', x: 6, y: 1 },
+      { boss: 'stormcaller', x: 8, y: 3 },
+      { boss: 'ghoul', x: 9, y: 3 },
+      { boss: 'cultist', x: 7, y: 5 },
+    ],
+  },
+];
+export const TRIAL_BY_ID = Object.fromEntries(TRIALS.map(t => [t.id, t]));
+
 export function objectiveText(objective, bossName) {
   if (objective.type === 'assassinate') return `Slay ${bossName || 'the boss'} — the rest of his host does not matter.`;
   if (objective.type === 'survive') return `Hold out for ${objective.rounds} rounds — or defeat every enemy.`;
   if (objective.type === 'capture') return `Charge the binding runes: control runes at the end of rounds until ${objective.need} charge is reached.`;
+  if (objective.type === 'escape') return 'Get every surviving unit onto a gate tile — or defeat every enemy.';
+  if (objective.type === 'protect') return `Keep ${objective.ally || 'the ally'} alive for ${objective.rounds} rounds — or defeat every enemy.`;
   return 'Defeat every enemy on the field.';
 }
 
@@ -516,6 +583,8 @@ export function objectiveShort(objective) {
   if (objective.type === 'assassinate') return 'Slay the boss';
   if (objective.type === 'survive') return `Survive ${objective.rounds} rounds`;
   if (objective.type === 'capture') return `Bind runes (${objective.need})`;
+  if (objective.type === 'escape') return 'Reach the gate';
+  if (objective.type === 'protect') return `Protect ${objective.ally || 'ally'}`;
   return 'Rout the enemy';
 }
 
