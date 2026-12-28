@@ -1,7 +1,7 @@
 // Canvas presentation for a battle. Reads state from callbacks every frame and
 // reports pointer input back to the app. No game rules live here.
 
-import { TYPES, MAP_W, MAP_H, initialOf, STATUS_LABELS } from './data.js';
+import { TYPES, MAP_W, MAP_H, initialOf, STATUS_LABELS, THEMES } from './data.js';
 import { portraitImage } from './portraits.js';
 
 export const TILE = 64;
@@ -42,6 +42,10 @@ function roundRect(ctx, x, y, w, h, r) {
 
 function shieldOf(u) {
   return u.statuses.reduce((n, s) => (s.kind === 'shield' ? n + s.amount : n), 0);
+}
+
+function themeFor(state) {
+  return (state.stage && state.stage.theme && THEMES[state.stage.theme]) || THEMES.arena;
 }
 
 // Tiny elemental sigils drawn inside the type badge on each unit medallion.
@@ -119,7 +123,10 @@ export class BattleView {
     canvas.height = H * TILE * this.dpr;
 
     this.floaties = [];
+    this.particles = [];
     this.flashes = new Map();
+    this.shakeUntil = 0;
+    this.shakeMag = 0;
     this.running = false;
     this.raf = 0;
     this.lastHover = null;
@@ -185,11 +192,45 @@ export class BattleView {
   addEvents(events) {
     const now = performance.now();
     let n = 0;
+    const burst = (cx, cy, color, count, speed = 55) => {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = speed * (0.35 + Math.random() * 0.8);
+        this.particles.push({
+          cx, cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 18,
+          life: 360 + Math.random() * 220, t0: now, size: 1.6 + Math.random() * 2.4, color,
+        });
+      }
+    };
+    const shake = (mag, ms = 160) => {
+      this.shakeUntil = now + ms;
+      this.shakeMag = Math.max(this.shakeMag || 0, mag);
+    };
     for (const e of events) {
       if (typeof e.x !== 'number' || typeof e.y !== 'number') continue;
       const cx = (e.x + 0.5) * TILE + (n % 2 === 0 ? -6 : 6);
       const cy = (e.y + 0.5) * TILE;
       n += 1;
+      if (e.type === 'damage') {
+        burst(cx, cy, e.mult > 1 ? '255,190,90' : '255,230,200', e.mult > 1 ? 10 : 5);
+        if (e.mult > 1) shake(2.4, 150);
+      } else if (e.type === 'heal') {
+        burst(cx, cy, '143,224,143', 7, 38);
+      } else if (e.type === 'kill') {
+        burst(cx, cy, '255,130,110', 12, 75);
+        shake(2.2, 180);
+      } else if (e.type === 'phase') {
+        burst(cx, cy, '255,120,80', 22, 95);
+        shake(4.2, 280);
+      } else if (e.type === 'break' || e.type === 'crack') {
+        burst(cx, cy, '216,199,168', 8, 50);
+      } else if (e.type === 'revive') {
+        burst(cx, cy, '255,226,138', 14, 60);
+      } else if (e.type === 'recruit') {
+        burst(cx, cy, '143,227,192', 12, 55);
+      } else if (e.type === 'status' || e.type === 'slow' || e.type === 'burn' || e.type === 'hazard') {
+        burst(cx, cy, '200,170,255', 4, 30);
+      }
       const add = (text, color, size, dy = 0) => this.floaties.push({
         cx, cy: cy - 18 + dy, text, color, size, t0: now,
       });
@@ -250,13 +291,97 @@ export class BattleView {
     const ctx = this.ctx;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, W * TILE, H * TILE);
+    if (this.shakeUntil > now) {
+      const k = Math.min(1, (this.shakeUntil - now) / 160);
+      const m = (this.shakeMag || 0) * k;
+      ctx.translate((Math.random() * 2 - 1) * m, (Math.random() * 2 - 1) * m);
+    } else {
+      this.shakeMag = 0;
+    }
 
     this.drawTerrain(state, now);
+    this.drawAmbient(state, now);
     this.drawObjectives(state, now);
     this.drawHighlights(state, ui, now);
     this.drawUnits(state, ui, now);
+    this.drawParticles(now);
     this.drawFloaties(now);
     this.drawCursor(ui);
+  }
+
+  // Per-region ambient particles drawn over the terrain and under the units.
+  drawAmbient(state, now) {
+    const theme = themeFor(state);
+    if (!theme || !theme.ambient) return;
+    const ctx = this.ctx;
+    const Wp = W * TILE, Hp = H * TILE;
+    ctx.save();
+    for (let i = 0; i < 20; i++) {
+      const hx = hash(i + 3, 11, 5), hy = hash(i + 5, 17, 9), sp = 0.6 + hash(i, 23, 13) * 0.8;
+      let x = 0, y = 0, alpha = 0.35, r = 1.6;
+      if (theme.ambient === 'snow') {
+        x = (hx * Wp + Math.sin(now / 2400 + i) * 26 + Wp) % Wp;
+        y = (hy * Hp + now * 0.018 * 40 * sp) % Hp;
+        r = 1.4 + sp; alpha = 0.45;
+      } else if (theme.ambient === 'embers') {
+        x = (hx * Wp + Math.sin(now / 800 + i * 2) * 18 + Wp) % Wp;
+        y = (Hp - ((hy * Hp + now * 0.028 * 40 * sp) % Hp));
+        r = 1.2 + sp * 0.7; alpha = 0.35 + 0.25 * Math.sin(now / 300 + i);
+      } else if (theme.ambient === 'sand') {
+        x = (hx * Wp + now * 0.035 * 40 * sp) % Wp;
+        y = (hy * Hp + Math.sin(now / 1300 + i) * 14 + Hp) % Hp;
+        alpha = 0.28;
+      } else if (theme.ambient === 'wind') {
+        x = (hx * Wp + now * 0.05 * 40 * sp) % Wp;
+        y = (hy * Hp + Math.sin(now / 900 + i * 2) * 22 + Hp) % Hp;
+        alpha = 0.3;
+        ctx.strokeStyle = `rgba(${theme.accent},${alpha})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 16 * sp, y + Math.sin(now / 400 + i) * 3);
+        ctx.stroke();
+        continue;
+      } else if (theme.ambient === 'stars') {
+        x = hx * Wp; y = hy * Hp;
+        alpha = 0.15 + 0.5 * Math.abs(Math.sin(now / 900 + i * 1.7));
+        r = 0.9 + sp * 0.9;
+      } else if (theme.ambient === 'fel') {
+        x = (hx * Wp + Math.sin(now / 1100 + i) * 20 + Wp) % Wp;
+        y = (Hp - ((hy * Hp + now * 0.012 * 40 * sp) % Hp));
+        r = 1 + sp; alpha = 0.28 + 0.18 * Math.sin(now / 520 + i);
+      } else { // motes / ash
+        x = (hx * Wp + Math.sin(now / 1500 + i) * 28 + Wp) % Wp;
+        y = (hy * Hp + Math.cos(now / 1900 + i) * 20 + Hp) % Hp;
+        alpha = 0.2 + 0.2 * Math.sin(now / 700 + i);
+        r = 1 + sp;
+      }
+      ctx.fillStyle = `rgba(${theme.accent},${Math.max(0.08, alpha)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  drawParticles(now) {
+    if (!this.particles.length) return;
+    const ctx = this.ctx;
+    const alive = [];
+    for (const p of this.particles) {
+      const age = now - p.t0;
+      if (age >= p.life) continue;
+      alive.push(p);
+      const t = age / p.life;
+      const x = p.cx + p.vx * t;
+      const y = p.cy + p.vy * t + 46 * t * t;
+      const alpha = (1 - t) * 0.9;
+      ctx.fillStyle = `rgba(${p.color},${alpha})`;
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(0.6, p.size * (1 - t * 0.5)), 0, TAU);
+      ctx.fill();
+    }
+    this.particles = alive;
   }
 
   // Rune tiles for capture objectives: glowing sigils that light up in the
@@ -329,6 +454,7 @@ export class BattleView {
   // -------------------------------------------------------------------------
   drawTerrain(state, now) {
     const ctx = this.ctx;
+    const theme = themeFor(state);
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const t = state.terrain[y][x];
@@ -338,9 +464,9 @@ export class BattleView {
           ctx.fillStyle = '#0d0a08';
           ctx.fillRect(px, py, TILE, TILE);
           const g = ctx.createLinearGradient(px, py, px, py + TILE);
-          g.addColorStop(0, '#4d4032');
-          g.addColorStop(0.45, '#3a3026');
-          g.addColorStop(1, '#251e17');
+          g.addColorStop(0, theme.wallTop);
+          g.addColorStop(0.45, theme.wallMid);
+          g.addColorStop(1, theme.wallLow);
           ctx.fillStyle = g;
           roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 5);
           ctx.fill();
@@ -505,7 +631,7 @@ export class BattleView {
 
         // floor / rough
         const n = hash(x, y, 1);
-        const base = t === 'rough' ? [38, 31, 24] : [33, 27, 20];
+        const base = t === 'rough' ? theme.rough : theme.floor;
         const v = Math.round((n - 0.5) * 12);
         ctx.fillStyle = `rgb(${base[0] + v},${base[1] + v},${base[2] + v})`;
         ctx.fillRect(px, py, TILE, TILE);

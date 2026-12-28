@@ -65,6 +65,7 @@ export const GAUNTLET_STAGE = {
   id: GAUNTLET_ID,
   name: 'The Endless Gauntlet',
   region: 'The Maelstrom Arena',
+  theme: 'arena',
   gauntlet: true,
   intro: 'Wave after wave of foes pour into the arena, each stronger than the last. Hold out as long as you can — every cleared wave pays Gold and XP.',
   objective: { type: 'gauntlet' },

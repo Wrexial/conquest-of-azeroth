@@ -12,6 +12,19 @@ export const TYPES = {
 
 export const TYPE_ORDER = ['fire', 'frost', 'storm', 'iron', 'fel', 'shadow'];
 
+// Battlefield visual themes: floor/wall palettes and ambient particle styles.
+export const THEMES = {
+  molten:     { floor: [44, 26, 20], rough: [54, 32, 22], wallTop: '#5c3020', wallMid: '#3d2118', wallLow: '#24110c', accent: '255,125,55', ambient: 'embers' },
+  icecrown:   { floor: [34, 46, 58], rough: [43, 56, 69], wallTop: '#4d687d', wallMid: '#2e4254', wallLow: '#1b2a36', accent: '155,225,255', ambient: 'snow' },
+  blacktemple:{ floor: [30, 40, 32], rough: [39, 51, 39], wallTop: '#41603c', wallMid: '#283a27', wallLow: '#152114', accent: '120,240,130', ambient: 'fel' },
+  ahnqiraj:   { floor: [52, 42, 28], rough: [63, 51, 34], wallTop: '#7d6844', wallMid: '#514229', wallLow: '#2e2516', accent: '214,194,255', ambient: 'sand' },
+  fourwinds:  { floor: [38, 48, 62], rough: [47, 59, 75], wallTop: '#6e7e98', wallMid: '#44526a', wallLow: '#263244', accent: '255,235,140', ambient: 'wind' },
+  ulduar:     { floor: [36, 40, 46], rough: [47, 51, 59], wallTop: '#5c6674', wallMid: '#3a424e', wallLow: '#20262e', accent: '195,210,240', ambient: 'stars' },
+  sunwell:    { floor: [52, 44, 28], rough: [65, 55, 34], wallTop: '#8f7a4c', wallMid: '#5c4d30', wallLow: '#332a18', accent: '255,228,154', ambient: 'motes' },
+  dragonsoul: { floor: [44, 28, 30], rough: [57, 35, 35], wallTop: '#6e454b', wallMid: '#432b30', wallLow: '#28171b', accent: '255,140,90', ambient: 'ash' },
+  arena:      { floor: [36, 34, 42], rough: [47, 43, 53], wallTop: '#5c566c', wallMid: '#3b3646', wallLow: '#211e29', accent: '180,170,255', ambient: 'motes' },
+};
+
 export const SUPER_EFFECTIVE = 1.5;
 export const NOT_EFFECTIVE = 0.67;
 
@@ -757,6 +770,8 @@ export const STAGES = [
 ];
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
+const STAGE_THEME_SEQUENCE = ['molten', 'icecrown', 'blacktemple', 'ahnqiraj', 'fourwinds', 'ulduar', 'sunwell', 'dragonsoul'];
+STAGES.forEach((stage, i) => { stage.theme = STAGE_THEME_SEQUENCE[i] || 'arena'; });
 
 // ---------------------------------------------------------------------------
 // Side Trials: optional fixed missions unlocked by clearing a campaign act.
@@ -1202,6 +1217,10 @@ export const PREFIGHT_BY_ID = Object.fromEntries(PREFIGHTS.map(p => [p.id, p]));
 export function prefightsForAct(actId) {
   return PREFIGHTS.filter(p => p.actId === actId).sort((a, b) => a.order - b.order);
 }
+
+// Theme inheritance for trials and pre-fight skirmishes.
+TRIALS.forEach((t) => { t.theme = t.id === 'trial-escape' ? 'icecrown' : 'fourwinds'; });
+PREFIGHTS.forEach((pf) => { pf.theme = STAGE_BY_ID[pf.actId] ? STAGE_BY_ID[pf.actId].theme : 'arena'; });
 
 // Give each skirmish a short 3-line prologue (intro, commander, objective hint).
 for (const pf of PREFIGHTS) {

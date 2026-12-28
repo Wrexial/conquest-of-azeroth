@@ -13,7 +13,7 @@ import {
   FULL_RESTORE_HEAL, REVIVE_HP_PCT,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
-  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS,
+  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, THEMES,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
 } from '../src/data.js';
@@ -3593,4 +3593,27 @@ test('champion ranks: XP thresholds, sanitise, reward integration and paired-bos
   ng.championXp = { brenna: 50 };
   assert.equal(beginNewGamePlus(ng), true);
   assert.equal(ng.championXp.brenna, 50, 'NG+ keeps champion ranks');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.30: per-region visual themes
+// ---------------------------------------------------------------------------
+test('battlefield themes: every stage, trial, pre-fight and gauntlet has a valid theme palette', () => {
+  const validAmbient = new Set(['embers', 'snow', 'fel', 'sand', 'wind', 'stars', 'motes', 'ash']);
+  const check = (label, stage) => {
+    assert.ok(THEMES[stage.theme], `${label}: theme ${stage.theme} exists`);
+    const t = THEMES[stage.theme];
+    assert.equal(t.floor.length, 3);
+    assert.equal(t.rough.length, 3);
+    assert.ok(t.wallTop && t.wallMid && t.wallLow && t.accent);
+    assert.ok(validAmbient.has(t.ambient), `${label}: ambient ${t.ambient}`);
+  };
+  for (const s of STAGES) check(s.id, s);
+  for (const t of TRIALS) check(t.id, t);
+  for (const pf of PREFIGHTS) check(pf.id, pf);
+  check('gauntlet', GAUNTLET_STAGE);
+  const ordered = STAGES.map(s => s.theme);
+  assert.equal(new Set(ordered).size, 8, 'all 8 acts have distinct region themes');
+  assert.equal(PREFIGHT_BY_ID['icecrown-1'].theme, 'icecrown', 'prefights inherit their act theme');
 });
