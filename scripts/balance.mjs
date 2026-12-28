@@ -1,10 +1,10 @@
 // Balance report: plays AI-vs-AI battles across the campaign and prints the
 // result, length and survivors. Not a proof of human difficulty, but it catches
-// unwinnable stages and stalemates quickly.
+// unwinnable stages, stalemates and power spikes quickly.
 //
 // Usage: node scripts/balance.mjs [stageId] [--log]
 
-import { STAGES, BOSSES, CHAMPIONS, STAGE_BY_ID, TYPES } from '../src/data.js';
+import { STAGES, BOSSES, CHAMPIONS, STARTER_BOSSES, STAGE_BY_ID, TYPES } from '../src/data.js';
 import { createBattle } from '../src/rules.js';
 import { simulateBattle } from '../src/ai.js';
 
@@ -12,69 +12,95 @@ const args = process.argv.slice(2);
 const onlyStage = args.find((a) => !a.startsWith('--'));
 const showLog = args.includes('--log');
 
-// Typical warband at each act: every boss the player could own by then, capped at 4,
-// with champions spread across the squad.
+// A sensible warband for each act, in deployment order, using bosses the player
+// can own by then. Unknown bosses are skipped and the lineup is topped up with
+// the highest-Link bosses available.
 const PROGRESSION = {
   'molten-core': ['patchwerk', 'sindragosa', 'alakir'],
   'icecrown': ['ragnaros', 'patchwerk', 'alakir', 'sindragosa'],
   'black-temple': ['patchwerk', 'ragnaros', 'lichking', 'alakir'],
   'ahnqiraj': ['illidan', 'patchwerk', 'lichking', 'ragnaros'],
-  'dragon-soul': ['cthun', 'illidan', 'lichking', 'patchwerk'],
+  'four-winds': ['lichking', 'sindragosa', 'alakir', 'illidan'],
+  'ulduar': ['illidan', 'thunderaan', 'lichking', 'sindragosa'],
+  'sunwell': ['patchwerk', 'illidan', 'cthun', 'yogg'],
+  'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
 };
 
-function run(stage, bossIds, championIds, links = {}) {
-  const squad = bossIds.map((bossId, i) => ({ bossId, championId: championIds[i] || null }));
-  const state = createBattle({ stageId: stage.id, squad, linkMap: links });
-  simulateBattle(state);
-  const survivors = state.units.filter((u) => u.team === 'player' && u.alive).length;
-  return { state, result: state.result, rounds: state.round, survivors };
-}
-
 const W = (s, n) => String(s).padEnd(n);
+const linkSummary = (links) => Object.entries(links).sort((a, b) => b[1] - a[1]).map(([id, v]) => `${BOSSES[id].name} ${v}`).join(', ');
 
-console.log('\nCampaign progression (AI plays both sides)');
-console.log('-'.repeat(78));
-let wins = 0;
-for (const stage of STAGES) {
-  const ids = PROGRESSION[stage.id];
-  const champs = ids.map((_, i) => CHAMPIONS[i % CHAMPIONS.length].id);
-  const r = run(stage, ids, champs);
-  if (r.result === 'win') wins += 1;
-  console.log(`${W('Act ' + stage.index, 7)} ${W(stage.name, 22)} ${W(r.result, 5)} ${W(r.rounds + ' rounds', 10)} ${r.survivors} survivor(s)   [${ids.join(', ')}]`);
-  if (showLog && (onlyStage ? stage.id === onlyStage : true)) {
-    for (const l of r.state.log) console.log(`      R${l.round}: ${l.text}`);
-  }
-}
-console.log('-'.repeat(78));
-console.log(`${wins}/${STAGES.length} acts won by the AI-controlled player with a fresh roster (no Link levels).`);
-
-// Sensitivity: try each ordering of champions for the requested (or first) stage,
-// and a few roster variations, to see how much the outcome swings.
-const probeStage = STAGE_BY_ID[onlyStage || 'molten-core'] || STAGES[0];
-console.log(`\nProbe: ${probeStage.name}`);
-if (probeStage.id === 'molten-core') {
-  const variants = [
-    ['patchwerk', 'sindragosa', 'alakir'],
-    ['patchwerk', 'alakir', 'sindragosa'],
-    ['alakir', 'sindragosa', 'patchwerk'],
-    ['patchwerk', 'sindragosa'],
-    ['patchwerk', 'alakir'],
-  ];
-  for (const ids of variants) {
-    for (const champOffset of [0, 1, 2, 3]) {
-      const champs = ids.map((_, i) => CHAMPIONS[(i + champOffset) % CHAMPIONS.length].id);
-      const r = run(probeStage, ids, champs);
-      console.log(`  ${W(ids.join(','), 34)} champs[${champOffset}] -> ${W(r.result, 5)} ${W(r.rounds + 'r', 4)} survivors ${r.survivors}`);
+// Sequential campaign: the AI plays both sides; Link and recruits accumulate
+// exactly as they do for a human player (+12 Link per win, reward at Link 10).
+function runCampaign() {
+  const roster = {};
+  for (const id of STARTER_BOSSES) roster[id] = 0;
+  const rows = [];
+  for (const stage of STAGES) {
+    const owned = Object.keys(roster);
+    const ids = PROGRESSION[stage.id].filter((id) => owned.includes(id)).slice(0, 4);
+    const backups = owned.filter((id) => !ids.includes(id)).sort((a, b) => roster[b] - roster[a]);
+    while (ids.length < Math.min(4, owned.length) && backups.length) ids.push(backups.shift());
+    const squad = ids.map((bossId, i) => ({ bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id }));
+    const state = createBattle({ stageId: stage.id, squad, linkMap: { ...roster } });
+    simulateBattle(state);
+    const survivors = state.units.filter((u) => u.team === 'player' && u.alive).length;
+    rows.push({ stage, ids, result: state.result, rounds: state.round, survivors, state, linksBefore: { ...roster } });
+    if (state.result === 'win') {
+      for (const id of ids) roster[id] = Math.min(100, roster[id] + 12);
+      if (!(stage.reward in roster)) roster[stage.reward] = 10;
     }
   }
-} else {
-  const roster = Object.keys(BOSSES).filter((b) => !['flamewaker', 'cultist', 'ghoul'].includes(b));
-  // Try the intended squad and a couple of alternatives.
-  const ids = PROGRESSION[probeStage.id];
-  for (const alt of [ids, [...ids].reverse(), roster.slice(0, 4), roster.slice(-4)]) {
-    const champs = alt.map((_, i) => CHAMPIONS[i % CHAMPIONS.length].id);
-    const r = run(probeStage, alt, champs);
-    console.log(`  ${W(alt.join(','), 52)} -> ${W(r.result, 5)} ${W(r.rounds + 'r', 4)} survivors ${r.survivors}`);
+  return { rows, roster };
+}
+
+console.log('\nSequential campaign — AI plays both sides, Link and recruits accumulate');
+console.log('-'.repeat(96));
+const camp = runCampaign();
+for (const r of camp.rows) {
+  console.log(`Act ${r.stage.index}  ${W(r.stage.name, 26)} ${W(r.result, 5)} ${W(r.rounds + 'r', 4)} ${r.survivors} survivor(s)   [${r.ids.join(', ')}]`);
+  if (showLog && (!onlyStage || r.stage.id === onlyStage)) {
+    const prefix = new Set(r.ids.map((_, i) => `p${i}`));
+    for (const l of r.state.log) console.log(`        R${l.round}: ${l.text}`);
+  }
+}
+const wins = camp.rows.filter((r) => r.result === 'win').length;
+console.log('-'.repeat(96));
+console.log(`${wins}/${STAGES.length} acts won. Roster after the run: ${linkSummary(camp.roster)}`);
+
+// Fresh-roster probe: the same acts, but every act starts from Link 0 with no
+// prior recruits (the previous act's reward is available). Shows how much Link matters.
+console.log('\nEach act with a fresh roster (no Link levels, only bosses owned by then)');
+console.log('-'.repeat(96));
+for (const stage of STAGES) {
+  const r = camp.rows.find((x) => x.stage.id === stage.id);
+  const ids = PROGRESSION[stage.id];
+  const squad = ids.map((bossId, i) => ({ bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id }));
+  const state = createBattle({ stageId: stage.id, squad, linkMap: {} });
+  simulateBattle(state);
+  const survivors = state.units.filter((u) => u.team === 'player' && u.alive).length;
+  console.log(`Act ${stage.index}  ${W(stage.name, 26)} ${W(state.result, 5)} ${W(state.round + 'r', 4)} ${survivors} survivor(s)   [${ids.join(', ')}]`);
+  void r;
+}
+
+// Sensitivity probe for a single act: try several boss orderings and champion rotations.
+const probeStage = STAGE_BY_ID[onlyStage || 'molten-core'] || STAGES[0];
+console.log(`\nProbe: ${probeStage.name} (champion rotations × squad orderings, fresh links)`);
+{
+  const base = PROGRESSION[probeStage.id];
+  const variants = [base, [...base].reverse()];
+  const owned = [...STARTER_BOSSES];
+  for (const s of STAGES) { if (PROGRESSION[s.id]) for (const id of PROGRESSION[s.id]) if (!owned.includes(id)) owned.push(id); if (!owned.includes(s.reward)) owned.push(s.reward); }
+  const extra = owned.filter((id) => !base.includes(id)).slice(0, 3);
+  if (extra.length) variants.push([...base.slice(0, Math.max(1, 4 - extra.length)), ...extra.slice(0, 4 - 1)].slice(0, 4));
+  for (const ids of variants) {
+    const outcomes = [];
+    for (let off = 0; off < CHAMPIONS.length; off++) {
+      const squad = ids.map((bossId, i) => ({ bossId, championId: CHAMPIONS[(i + off) % CHAMPIONS.length].id }));
+      const state = createBattle({ stageId: probeStage.id, squad, linkMap: {} });
+      simulateBattle(state);
+      outcomes.push(`${state.result}/${state.round}r/${state.units.filter((u) => u.team === 'player' && u.alive).length}s`);
+    }
+    console.log(`  ${W(ids.join(','), 50)} ${outcomes.filter((o) => o.startsWith('win')).length}/4 wins  [${outcomes.join(' ')}]`);
   }
 }
 

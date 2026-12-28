@@ -794,6 +794,13 @@ code {
   transition: opacity 0.22s ease, transform 0.22s ease;
 }
 .banner.show { opacity: 1; transform: translate(-50%, 0); }
+.speed-btn { flex: 0 0 auto; padding: 6px 11px; font-size: 12px; border-radius: 10px; letter-spacing: 0.02em; }
+.speed-btn.active {
+  border-color: var(--gold);
+  color: #ffeab4;
+  background: linear-gradient(180deg, #4a3a22, #2c2114);
+  box-shadow: 0 0 0 1px rgba(217, 178, 90, 0.35);
+}
 .banner.player { color: var(--gold-2); border-color: rgba(217, 178, 90, 0.5); }
 .banner.enemy { color: #ffa196; border-color: rgba(226, 88, 74, 0.55); }
 
@@ -943,6 +950,9 @@ code {
   text-transform: uppercase;
 }
 .stag.slow { color: #7fd8ff; background: rgba(127, 216, 255, 0.12); }
+.stag.burn { color: #ff9a6a; background: rgba(255, 106, 58, 0.15); }
+.stag.silence { color: #d9d2ff; background: rgba(217, 210, 255, 0.13); }
+.stag.vuln { color: #ff8fa6; background: rgba(255, 95, 138, 0.15); }
 .stag.buff { color: #ffb07a; background: rgba(255, 154, 90, 0.12); }
 .stag.shield { color: #8fe3ff; background: rgba(143, 227, 255, 0.12); }
 .stat-row {

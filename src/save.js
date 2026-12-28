@@ -10,7 +10,7 @@ export const NEW_BOSS_LINK = 10;
 export function freshSave() {
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
-  return { roster, cleared: [], helpSeen: false, version: 1 };
+  return { roster, cleared: [], helpSeen: false, fast: false, version: 1 };
 }
 
 function sanitise(data) {
@@ -28,7 +28,7 @@ function sanitise(data) {
   const cleared = Array.isArray(data.cleared)
     ? [...new Set(data.cleared.filter(id => STAGES.some(s => s.id === id)))]
     : [];
-  return { roster, cleared, helpSeen: !!data.helpSeen, version: 1 };
+  return { roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast, version: 1 };
 }
 
 export function loadSave() {

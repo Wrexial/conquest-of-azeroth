@@ -50,10 +50,13 @@ export function moveRange(u) {
   return Math.max(1, m);
 }
 
+const REFRESHING = new Set(['slow', 'haste', 'silence', 'vulnerable', 'burn']);
+
 function addStatus(u, status) {
-  if (status.kind === 'slow' || status.kind === 'haste') {
+  if (REFRESHING.has(status.kind)) {
+    // A fresh application replaces the old one, so these statuses never stack.
     u.statuses = u.statuses.filter(s => s.kind !== status.kind);
-    u.statuses.push(status);
+    u.statuses.push({ ...status });
   } else if (status.kind === 'atkUp') {
     const existing = statusOf(u, 'atkUp');
     if (existing) existing.turns = Math.max(existing.turns, status.turns);
@@ -98,6 +101,7 @@ export function makeUnit({ uid, bossId, championId = null, team, x, y, link = 0,
     move: stats.move, range: stats.range,
     link, scale, isBoss,
     moved: false, acted: false,
+    turnX: x, turnY: y, // where this turn started (for undo move)
     skillCd: 0, skillCdMax: b.skill.cd,
     championUsed: false,
     statuses: [],
@@ -159,6 +163,8 @@ function beginTurn(state) {
   state.activeUid = u.uid;
   u.moved = false;
   u.acted = false;
+  u.turnX = u.x;
+  u.turnY = u.y;
   if (u.skillCd > 0) u.skillCd -= 1;
 }
 
@@ -239,6 +245,25 @@ export function moveUnit(state, uid, x, y) {
   return true;
 }
 
+export function canUndoMove(state, uid) {
+  const u = getUnit(state, uid);
+  if (!u || !u.alive || state.result || state.activeUid !== uid) return false;
+  if (!u.moved || u.acted) return false;
+  if (u.x === u.turnX && u.y === u.turnY) return false;
+  if (unitAt(state, u.turnX, u.turnY)) return false;
+  return true;
+}
+
+// Takes back the move made this turn. Only possible before the unit acts.
+export function undoMove(state, uid) {
+  if (!canUndoMove(state, uid)) return false;
+  const u = getUnit(state, uid);
+  u.x = u.turnX;
+  u.y = u.turnY;
+  u.moved = false;
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Line of sight & targeting
 // ---------------------------------------------------------------------------
@@ -268,6 +293,34 @@ export function attackTargets(state, uid) {
   const u = getUnit(state, uid);
   if (!u || !u.alive || u.acted) return [];
   return attackTargetsFrom(state, u, u.x, u.y);
+}
+
+// Tiles of a cone aimed along one cardinal direction: 1 tile wide at distance 1,
+// then 3 tiles wide (perpendicular offset -1, 0, +1) up to `length` tiles away.
+// Each of the three sub-rays stops at walls (and walls never get added).
+export function coneTilesFrom(state, ox, oy, dx, dy, length) {
+  const px = -dy, py = dx; // perpendicular unit vector
+  const tiles = [];
+  const seen = new Set();
+  for (const p of [-1, 0, 1]) {
+    for (let a = (p === 0 ? 1 : 2); a <= length; a++) {
+      const x = ox + dx * a + px * p;
+      const y = oy + dy * a + py * p;
+      if (!inBounds(state, x, y)) break;
+      if (terrainAt(state, x, y) === 'wall') break;
+      const k = key(x, y);
+      if (!seen.has(k)) { seen.add(k); tiles.push({ x, y }); }
+    }
+  }
+  return tiles;
+}
+
+// UI helper: the cone tiles for an aim tile (direction = origin -> aim).
+export function coneTilesFor(state, ox, oy, tile, length) {
+  const dx = Math.sign(tile.x - ox), dy = Math.sign(tile.y - oy);
+  if ((dx !== 0 && dy !== 0) || (dx === 0 && dy === 0)) return [];
+  const reach = Math.min(length, Math.abs(tile.x - ox) + Math.abs(tile.y - oy));
+  return coneTilesFrom(state, ox, oy, dx, dy, reach);
 }
 
 export function skillTargetsFrom(state, u, ox, oy) {
@@ -301,13 +354,29 @@ export function skillTargetsFrom(state, u, ox, oy) {
         if (enemies.some(e => e.x === x && e.y === y)) out.push({ x, y });
       }
     }
+  } else if (s.shape === 'cone') {
+    // One aim tile per direction: the furthest open tile along the centre ray,
+    // offered only if the cone would hit at least one enemy.
+    for (const [dx, dy] of DIRS) {
+      let reach = 0;
+      for (let i = 1; i <= s.length; i++) {
+        const x = ox + dx * i, y = oy + dy * i;
+        if (!inBounds(state, x, y) || terrainAt(state, x, y) === 'wall') break;
+        reach = i;
+      }
+      if (reach === 0) continue;
+      const tiles = coneTilesFrom(state, ox, oy, dx, dy, reach);
+      if (tiles.some(t => enemies.some(e => e.x === t.x && e.y === t.y))) {
+        out.push({ x: ox + dx * reach, y: oy + dy * reach });
+      }
+    }
   }
   return out;
 }
 
 export function skillTargets(state, uid) {
   const u = getUnit(state, uid);
-  if (!u || !u.alive || u.acted || u.skillCd > 0) return [];
+  if (!u || !u.alive || u.acted || u.skillCd > 0 || hasStatus(u, 'silence')) return [];
   return skillTargetsFrom(state, u, u.x, u.y);
 }
 
@@ -337,6 +406,13 @@ export function skillHitsFrom(state, u, ox, oy, tx, ty) {
     }
     return hits;
   }
+  if (s.shape === 'cone') {
+    const dx = Math.sign(tx - ox), dy = Math.sign(ty - oy);
+    if ((dx !== 0 && dy !== 0) || (dx === 0 && dy === 0)) return [];
+    const reach = Math.min(s.length, Math.abs(tx - ox) + Math.abs(ty - oy));
+    const tiles = coneTilesFrom(state, ox, oy, dx, dy, reach);
+    return enemies.filter(e => tiles.some(t => t.x === e.x && t.y === e.y));
+  }
   return [];
 }
 
@@ -345,7 +421,9 @@ export function skillHitsFrom(state, u, ox, oy, tx, ty) {
 // ---------------------------------------------------------------------------
 export function calcDamage(attacker, target, power = 1) {
   const mult = typeMult(attacker.type, target.type);
-  const raw = effAtk(attacker) * power * mult * (1 - target.def / (target.def + 40));
+  const vuln = statusOf(target, 'vulnerable');
+  const vulnMul = vuln ? 1 + vuln.pct / 100 : 1;
+  const raw = effAtk(attacker) * power * mult * (1 - target.def / (target.def + 40)) * vulnMul;
   return { amount: Math.max(1, Math.round(raw)), mult };
 }
 
@@ -403,9 +481,40 @@ export function performAttack(state, uid, targetUid) {
   return events;
 }
 
+// Extra effects a boss skill applies to everything it hits.
+function skillStatuses(skill) {
+  const out = [];
+  if (skill.slow) out.push({ kind: 'slow', turns: 1 });
+  if (skill.silence) out.push({ kind: 'silence', turns: skill.silence });
+  if (skill.vulnerable) out.push({ kind: 'vulnerable', pct: skill.vulnerable.pct, turns: skill.vulnerable.turns });
+  if (skill.burn) out.push({ kind: 'burn', dmg: skill.burn.dmg, turns: skill.burn.turns });
+  return out;
+}
+
+// Knocks a unit `steps` tiles directly away from `origin` (the larger axis wins).
+// Stops early if anything blocks the way. Returns true if the unit moved at all.
+function pushUnit(state, target, origin, steps, events) {
+  const dx = target.x - origin.x, dy = target.y - origin.y;
+  if (dx === 0 && dy === 0) return false;
+  let sx = 0, sy = 0;
+  if (Math.abs(dx) >= Math.abs(dy)) sx = Math.sign(dx); else sy = Math.sign(dy);
+  const fromX = target.x, fromY = target.y;
+  let moved = 0;
+  for (let i = 0; i < steps; i++) {
+    const nx = target.x + sx, ny = target.y + sy;
+    if (!inBounds(state, nx, ny)) break;
+    if (terrainAt(state, nx, ny) === 'wall') break;
+    if (unitAt(state, nx, ny)) break;
+    target.x = nx; target.y = ny; moved += 1;
+  }
+  if (moved === 0) return false;
+  events.push({ type: 'push', uid: target.uid, x: target.x, y: target.y, fromX, fromY });
+  return true;
+}
+
 export function useBossSkill(state, uid, tile) {
   const u = validateTurn(state, uid);
-  if (!u || u.skillCd > 0) return [];
+  if (!u || u.skillCd > 0 || hasStatus(u, 'silence')) return [];
   const skill = BOSSES[u.bossId].skill;
   const valid = skillTargetsFrom(state, u, u.x, u.y).some(t => t.x === tile.x && t.y === tile.y);
   if (!valid) return [];
@@ -413,13 +522,23 @@ export function useBossSkill(state, uid, tile) {
   if (targets.length === 0) return [];
 
   const events = [];
+  const origin = { x: u.x, y: u.y };
+  const statuses = skillStatuses(skill);
   for (const t of targets) {
     const res = damageUnit(u, t, skill.power, events);
-    if (skill.slow && t.alive && !hasStatus(t, 'slow')) {
-      addStatus(t, { kind: 'slow', turns: 1 });
-      events.push({ type: 'slow', uid: t.uid, x: t.x, y: t.y });
-    }
     if (res.killed) log(state, `${t.name} falls.`);
+    if (!t.alive) continue;
+    if (skill.push && pushUnit(state, t, origin, skill.push, events)) {
+      log(state, `${t.name} is thrown back.`);
+    }
+    for (const st of statuses) {
+      if (st.kind === 'burn' && t.type === 'fire') continue; // Fire bosses cannot burn
+      if (st.kind === 'slow' && hasStatus(t, 'slow')) continue;
+      addStatus(t, st);
+      events.push(st.kind === 'slow'
+        ? { type: 'slow', uid: t.uid, x: t.x, y: t.y }
+        : { type: 'status', kind: st.kind, uid: t.uid, x: t.x, y: t.y });
+    }
   }
   log(state, `${u.name} uses ${skill.name} — ${targets.length} target${targets.length > 1 ? 's' : ''} hit.`);
   u.acted = true;
@@ -436,7 +555,7 @@ export function championSkillEffect(state, uid) {
 
 export function useChampionSkill(state, uid) {
   const u = validateTurn(state, uid);
-  if (!u || !u.championId || u.championUsed) return [];
+  if (!u || !u.championId || u.championUsed || hasStatus(u, 'silence')) return [];
   const champ = CHAMPION_BY_ID[u.championId];
   if (!champ) return [];
   const eff = champ.skill;
@@ -471,6 +590,22 @@ export function endTurn(state) {
   const u = activeUnit(state);
   const events = [];
   if (!u || state.result) return events;
+
+  // Damage over time: Burning hurts at the end of the burned unit's own turn.
+  // (Fire units are immune, so a Fire boss never carries the status.)
+  if (u.alive && u.type !== 'fire') {
+    const burn = statusOf(u, 'burn');
+    if (burn) {
+      u.hp = Math.max(0, u.hp - burn.dmg);
+      events.push({ type: 'burn', uid: u.uid, x: u.x, y: u.y, amount: burn.dmg });
+      log(state, `${u.name} burns for ${burn.dmg}.`);
+      if (u.hp === 0) {
+        u.alive = false;
+        events.push({ type: 'kill', uid: u.uid, x: u.x, y: u.y });
+        log(state, `${u.name} falls.`);
+      }
+    }
+  }
 
   // Terrain hazard: lava burns non-Fire units, heals Fire units.
   // (An active unit that was slain earlier in the round simply skips this.)
@@ -570,5 +705,5 @@ export function _debugSetActive(state, uid) {
   state.turnIdx = idx;
   state.activeUid = uid;
   const u = getUnit(state, uid);
-  if (u) { u.moved = false; u.acted = false; }
+  if (u) { u.moved = false; u.acted = false; u.turnX = u.x; u.turnY = u.y; }
 }

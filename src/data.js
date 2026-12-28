@@ -29,6 +29,18 @@ export function effectivenessLabel(mult) {
   return 'Neutral';
 }
 
+// Display names for every status a unit can carry (see rules.js for behaviour).
+export const STATUS_LABELS = {
+  slow: 'Slowed',
+  burn: 'Burning',
+  silence: 'Silenced',
+  vulnerable: 'Vulnerable',
+  root: 'Rooted',
+  atkUp: 'Rallied',
+  haste: 'Windstep',
+  shield: 'Shield',
+};
+
 // ---------------------------------------------------------------------------
 // Bosses. Each boss is a unit: stats + one signature skill on a cooldown.
 // Skill shapes:
@@ -94,7 +106,35 @@ export const BOSSES = {
     skill: { name: 'Cataclysm', cd: 4, shape: 'burst', range: 3, radius: 1, power: 2.1,
       desc: 'Detonates a plus-shaped area within 3 tiles for 210% ATK.' },
   },
+  thunderaan: {
+    id: 'thunderaan', name: 'Thunderaan', epithet: 'Prince of Air', type: 'storm',
+    hp: 44, atk: 16, def: 8, spd: 13, move: 4, range: 2,
+    blurb: 'A living cyclone. Blasts everything around him outward and keeps his distance.',
+    skill: { name: 'Thunderstorm', cd: 3, shape: 'self', radius: 2, power: 1.05, push: 1,
+      desc: 'Batters all enemies within 2 tiles for 105% ATK and throws them 1 tile away.' },
+  },
+  yogg: {
+    id: 'yogg', name: 'Yogg-Saron', epithet: 'The God of Death', type: 'shadow',
+    hp: 40, atk: 17, def: 7, spd: 9, move: 2, range: 3,
+    blurb: 'Its gaze unravels the mind. Anything caught in the cone loses its skills for a turn.',
+    skill: { name: 'Gaze of Madness', cd: 3, shape: 'cone', length: 3, power: 1.3, silence: 1,
+      desc: 'Blasts a 3-tile cone for 130% ATK. Enemies hit are Silenced for 1 turn (no skills).' },
+  },
+  kiljaeden: {
+    id: 'kiljaeden', name: "Kil'jaeden", epithet: 'The Deceiver', type: 'fel',
+    hp: 50, atk: 19, def: 10, spd: 8, move: 2, range: 3,
+    blurb: "The Deceiver's fel fire clings to whatever it touches and keeps burning.",
+    skill: { name: 'Doomfire', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.55, burn: { dmg: 6, turns: 2 },
+      desc: 'Smashes a plus-shaped area within 3 tiles for 155% ATK and sets enemies Burning (6 damage at the end of their turn, 2 turns). Fire bosses cannot burn.' },
+  },
   // --- lesser bosses (campaign enemies) ------------------------------------
+  stormcaller: {
+    id: 'stormcaller', name: 'Stormcaller', epithet: 'Voice of the Wind', type: 'storm',
+    hp: 28, atk: 12, def: 5, spd: 12, move: 3, range: 2,
+    blurb: 'A crackling herald of the Windlord.',
+    skill: { name: 'Chain Lightning', cd: 3, shape: 'line', length: 3, power: 1.25, vulnerable: { pct: 25, turns: 2 },
+      desc: 'Arcs along a line of up to 3 tiles for 125% ATK. Enemies hit become Vulnerable (+25% damage taken) for 2 turns.' },
+  },
   flamewaker: {
     id: 'flamewaker', name: 'Flamewaker', epithet: 'Molten Zealot', type: 'fire',
     hp: 26, atk: 11, def: 4, spd: 11, move: 3, range: 2,
@@ -239,12 +279,12 @@ export const STAGES = [
     ],
   },
   {
-    id: 'ahnqiraj', index: 4, name: 'Ahn\'Qiraj', region: 'The Ruins of the Old Empire',
-    intro: 'C\'Thun\'s eye opens over the sands. His cultists whisper from the rubble — and they fear only fel.',
+    id: 'ahnqiraj', index: 4, name: "Ahn'Qiraj", region: 'The Ruins of the Old Empire',
+    intro: "C'Thun's eye opens over the sands. His cultists whisper from the rubble — and they fear only fel.",
     objective: { type: 'rout' },
     scale: 1.1,
     reward: 'cthun',
-    rewardLine: 'The Old God\'s gaze turns to your cause. Eye Beam answers to you now.',
+    rewardLine: "The Old God's gaze turns to your cause. Eye Beam answers to you now.",
     terrain: [
       '.%%....%%.',
       '..........',
@@ -266,10 +306,91 @@ export const STAGES = [
     ],
   },
   {
-    id: 'dragon-soul', index: 5, name: 'The Dragon Soul', region: 'The Maelstrom',
+    id: 'four-winds', index: 5, name: 'Throne of the Four Winds', region: 'Skywall',
+    intro: 'Thunderaan and his Stormcallers ride the gale above the clouds. Frost stills the storm — and iron grounds it.',
+    objective: { type: 'rout' },
+    scale: 1.1,
+    reward: 'thunderaan',
+    rewardLine: 'Thunderaan yields the storm to you. Thunderstorm answers your call.',
+    terrain: [
+      '..#....#..',
+      '..........',
+      '....##....',
+      '.%..##..%.',
+      '..........',
+      '.%..##..%.',
+      '....##....',
+      '..........',
+      '..#....#..',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    enemies: [
+      { boss: 'thunderaan', x: 8, y: 1, isBoss: true },
+      { boss: 'stormcaller', x: 7, y: 2 },
+      { boss: 'stormcaller', x: 8, y: 4 },
+      { boss: 'ghoul', x: 9, y: 3 },
+      { boss: 'cultist', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'ulduar', index: 6, name: 'Ulduar', region: 'The Prison of Yogg-Saron',
+    intro: "Yogg-Saron stirs in the dark below the keep. Its gaze strips away every skill you have — and fel devours what is left.",
+    objective: { type: 'rout' },
+    scale: 1.15,
+    reward: 'yogg',
+    rewardLine: 'The God of Death turns its many eyes on your enemies. Gaze of Madness is yours.',
+    terrain: [
+      '..........',
+      '.%%....%%.',
+      '..~....~..',
+      '...#..#...',
+      '..........',
+      '...#..#...',
+      '..~....~..',
+      '.%%....%%.',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'yogg', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 6, y: 2 },
+      { boss: 'cultist', x: 6, y: 6 },
+      { boss: 'stormcaller', x: 9, y: 5 },
+      { boss: 'ghoul', x: 9, y: 3 },
+    ],
+  },
+  {
+    id: 'sunwell', index: 7, name: 'The Sunwell Plateau', region: "Quel'Danas",
+    intro: "Kil'jaeden is half-way through the portal, and his doomfire clings to everything it touches. Iron breaks fel; shadow smothers flame.",
+    objective: { type: 'rout' },
+    scale: 1.2,
+    reward: 'kiljaeden',
+    rewardLine: "The Deceiver's doomfire bows to your banner. Doomfire is yours.",
+    terrain: [
+      '.~......~.',
+      '...%%%%...',
+      '..#....#..',
+      '..........',
+      '..~.##.~..',
+      '..........',
+      '..#....#..',
+      '...%%%%...',
+      '.~......~.',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'kiljaeden', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 6, y: 2 },
+      { boss: 'cultist', x: 6, y: 6 },
+      { boss: 'flamewaker', x: 9, y: 1 },
+      { boss: 'flamewaker', x: 9, y: 7 },
+    ],
+  },
+  {
+    id: 'dragon-soul', index: 8, name: 'The Dragon Soul', region: 'The Maelstrom',
     intro: 'Deathwing has come to unmake the world. Cut down the Destroyer himself — his servants do not matter.',
     objective: { type: 'assassinate' },
-    scale: 1.15,
+    scale: 1.25,
     reward: 'deathwing',
     rewardLine: 'The Destroyer is broken and bound. The realms are yours.',
     terrain: [
@@ -288,6 +409,7 @@ export const STAGES = [
       { boss: 'deathwing', x: 8, y: 3, isBoss: true },
       { boss: 'flamewaker', x: 7, y: 2 },
       { boss: 'flamewaker', x: 8, y: 5 },
+      { boss: 'stormcaller', x: 9, y: 4 },
       { boss: 'ghoul', x: 9, y: 6 },
     ],
   },

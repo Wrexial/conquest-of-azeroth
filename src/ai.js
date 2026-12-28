@@ -6,7 +6,7 @@ import { BOSSES } from './data.js';
 import {
   DIRS, key, inBounds, terrainAt, reachableTiles, attackTargetsFrom,
   skillTargetsFrom, skillHitsFrom, calcDamage, shieldOf, moveRange,
-  enemiesOf, getUnit, objectiveBoss, executeStep, dist, alliesOf,
+  enemiesOf, getUnit, objectiveBoss, executeStep, dist, alliesOf, hasStatus,
 } from './rules.js';
 
 function effectiveHp(u) {
@@ -20,7 +20,14 @@ export function hitValue(attacker, target, power, skill) {
   let v = Math.min(amount, ehp);
   if (amount >= ehp) v += 12; // killing blow
   if (target.isBoss) v += 3;
-  if (skill && skill.slow && !target.statuses.some(s => s.kind === 'slow')) v += 3;
+  if (skill) {
+    const has = (kind) => target.statuses.some(s => s.kind === kind);
+    if (skill.slow && !has('slow')) v += 3;
+    if (skill.silence && !has('silence') && (target.skillCd === 0 || target.championId)) v += 2.5;
+    if (skill.vulnerable && !has('vulnerable')) v += 2;
+    if (skill.burn && !has('burn') && target.type !== 'fire') v += skill.burn.dmg * skill.burn.turns * 0.55;
+    if (skill.push) v += 1.2;
+  }
   return v;
 }
 
@@ -74,7 +81,7 @@ export function planAiTurn(state, uid) {
   if (enemies.length === 0) return [{ type: 'end' }];
 
   const skill = BOSSES[u.bossId].skill;
-  const skillReady = u.skillCd === 0 && !u.acted;
+  const skillReady = u.skillCd === 0 && !u.acted && !hasStatus(u, 'silence');
   const objectiveMode = state.objective.type === 'assassinate';
   const boss = objectiveMode ? objectiveBoss(state) : null;
   const goals = objectiveMode && boss ? [{ x: boss.x, y: boss.y }] : enemies.map(e => ({ x: e.x, y: e.y }));
@@ -180,7 +187,7 @@ export function simulateBattle(state) {
 // Simple champion-skill policy used by autoplay and the smoke test: use buffs once
 // most of the squad is in contact with the enemy, and Mend when someone is hurt.
 export function suggestChampionUse(state, u) {
-  if (u.championUsed || u.acted || !u.championId) return null;
+  if (u.championUsed || u.acted || !u.championId || hasStatus(u, 'silence')) return null;
   const allies = alliesOf(state, u);
   const enemies = enemiesOf(state, u);
   const nearEnemies = allies.filter(a => enemies.some(e => dist(a, e) <= e.range + e.move)).length;

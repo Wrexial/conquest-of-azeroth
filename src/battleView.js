@@ -1,7 +1,7 @@
 // Canvas presentation for a battle. Reads state from callbacks every frame and
 // reports pointer input back to the app. No game rules live here.
 
-import { TYPES, MAP_W, MAP_H, initialOf } from './data.js';
+import { TYPES, MAP_W, MAP_H, initialOf, STATUS_LABELS } from './data.js';
 import { portraitImage } from './portraits.js';
 
 export const TILE = 64;
@@ -206,6 +206,15 @@ export class BattleView {
         this.flash(e.uid);
       } else if (e.type === 'slow') {
         add('SLOW', '#7fd8ff', 13, 16);
+      } else if (e.type === 'burn') {
+        add(`-${e.amount} burn`, '#ff8a3d', 17);
+        this.flash(e.uid);
+      } else if (e.type === 'status') {
+        const colors = { burn: '#ff9a6a', silence: '#d9d2ff', vulnerable: '#ff8fa6' };
+        const label = (STATUS_LABELS[e.kind] || e.kind).toUpperCase();
+        add(label, colors[e.kind] || '#f0d68a', 12, 18);
+      } else if (e.type === 'push') {
+        add('THROWN', '#cfe0ff', 12, -4);
       } else if (e.type === 'buff') {
         add(e.text || 'BUFF', '#f0d68a', 14, -4);
         this.flash(e.uid);
@@ -503,9 +512,13 @@ export class BattleView {
         ctx.fill();
         pipX += 9;
       };
-      if (u.statuses.some(s => s.kind === 'slow')) pip('#7fd8ff');
-      if (u.statuses.some(s => s.kind === 'atkUp')) pip('#ff9a5a');
-      if (u.statuses.some(s => s.kind === 'haste')) pip('#f2d24c');
+      const PIP_COLORS = [
+        ['slow', '#7fd8ff'], ['burn', '#ff6a3a'], ['silence', '#d9d2ff'], ['vulnerable', '#ff5f8a'],
+        ['atkUp', '#ff9a5a'], ['haste', '#f2d24c'],
+      ];
+      for (const [kind, color] of PIP_COLORS) {
+        if (u.statuses.some(s => s.kind === kind)) pip(color);
+      }
 
       // boss crown
       if (u.isBoss) {

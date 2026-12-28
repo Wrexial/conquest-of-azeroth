@@ -85,7 +85,13 @@ test('data: bosses and champions are internally consistent', () => {
     assert.ok(TYPES[b.type], `${b.id}: type ${b.type}`);
     assert.ok(b.hp > 0 && b.atk > 0 && b.def >= 0 && b.spd > 0 && b.move >= 1 && b.range >= 1);
     assert.ok(b.skill && b.skill.name && b.skill.desc && b.skill.cd >= 1);
-    assert.ok(['single', 'burst', 'self', 'line'].includes(b.skill.shape));
+    assert.ok(['single', 'burst', 'self', 'line', 'cone'].includes(b.skill.shape));
+    if (b.skill.shape === 'cone') assert.ok(b.skill.length >= 2, `${b.id}: cone needs a length`);
+    if (b.skill.shape === 'burst') assert.ok(b.skill.radius >= 1 && b.skill.range >= 1, `${b.id}: burst needs range and radius`);
+    if (b.skill.shape === 'self') assert.ok(b.skill.radius >= 1, `${b.id}: self skills need a radius`);
+    if (b.skill.burn) assert.ok(b.skill.burn.dmg > 0 && b.skill.burn.turns >= 1, `${b.id}: burn needs dmg and turns`);
+    if (b.skill.push) assert.ok(b.skill.push >= 1, `${b.id}: push must be at least 1`);
+    if (b.skill.silence) assert.ok(b.skill.silence >= 1, `${b.id}: silence needs turns`);
   }
   const champIds = new Set();
   for (const c of CHAMPIONS) {
@@ -786,7 +792,10 @@ test('AI: plans are valid and every step executes for all stages', () => {
     ['ragnaros', 'patchwerk', 'alakir', 'sindragosa'],
     ['patchwerk', 'ragnaros', 'lichking', 'alakir'],
     ['illidan', 'patchwerk', 'lichking', 'ragnaros'],
-    ['cthun', 'illidan', 'lichking', 'patchwerk'],
+    ['lichking', 'sindragosa', 'alakir', 'illidan'],
+    ['illidan', 'thunderaan', 'lichking', 'sindragosa'],
+    ['patchwerk', 'illidan', 'cthun', 'yogg'],
+    ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
   ];
   const champs = ['brenna', 'kaelen', 'sable', 'oren'];
   STAGES.forEach((stage, i) => {
@@ -813,27 +822,46 @@ test('AI: plans are valid and every step executes for all stages', () => {
   });
 });
 
-test('AI vs AI simulation: campaign is winnable and balanced-ish', () => {
-  // Cumulative roster at each stage, strongest available four.
-  const lineups = [
-    ['patchwerk', 'sindragosa', 'alakir'],
-    ['ragnaros', 'patchwerk', 'alakir', 'sindragosa'],
-    ['patchwerk', 'ragnaros', 'lichking', 'alakir'],
-    ['illidan', 'patchwerk', 'lichking', 'ragnaros'],
-    ['cthun', 'illidan', 'lichking', 'patchwerk'],
-  ];
-  const champs = ['brenna', 'kaelen', 'sable', 'oren'];
+test('AI vs AI sequential campaign: full 8-act run is winnable with Link accumulation', () => {
+  // The lineup each act is designed around; unknown bosses are skipped and the
+  // squad is topped up with the highest-Link bosses owned.
+  const preferred = {
+    'molten-core': ['patchwerk', 'sindragosa', 'alakir'],
+    'icecrown': ['ragnaros', 'patchwerk', 'alakir', 'sindragosa'],
+    'black-temple': ['patchwerk', 'ragnaros', 'lichking', 'alakir'],
+    'ahnqiraj': ['illidan', 'patchwerk', 'lichking', 'ragnaros'],
+    'four-winds': ['lichking', 'sindragosa', 'alakir', 'illidan'],
+    'ulduar': ['illidan', 'thunderaan', 'lichking', 'sindragosa'],
+    'sunwell': ['patchwerk', 'illidan', 'cthun', 'yogg'],
+    'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
+  };
+  const roster = {};
+  for (const id of STARTER_BOSSES) roster[id] = 0;
   const report = [];
-  STAGES.forEach((stage, i) => {
-    const squad = lineups[i].map((bossId, j) => ({ bossId, championId: champs[j] }));
-    const s = R.createBattle({ stageId: stage.id, squad, linkMap: {} });
+  let wins = 0;
+  for (const stage of STAGES) {
+    const owned = Object.keys(roster);
+    const ids = preferred[stage.id].filter((id) => owned.includes(id)).slice(0, 4);
+    const backups = owned.filter((id) => !ids.includes(id)).sort((a, b) => roster[b] - roster[a]);
+    while (ids.length < Math.min(4, owned.length) && backups.length) ids.push(backups.shift());
+    const squad = ids.map((bossId, i) => ({ bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id }));
+    const s = R.createBattle({ stageId: stage.id, squad, linkMap: { ...roster } });
     simulateBattle(s);
-    const survivors = s.units.filter(u => u.team === 'player' && u.alive).length;
-    report.push(`${stage.name.padEnd(20)} -> ${String(s.result).padEnd(4)} in ${String(s.round).padStart(2)} rounds, ${survivors} survivor(s)`);
-    assert.ok(s.result === 'win' || s.result === 'lose', `${stage.id} finished: ${s.result}`);
-  });
-  console.log('\n  AI-vs-AI balance report (no link levels, 4 champions):');
+    assert.ok(s.result === 'win' || s.result === 'lose', `${stage.id} terminated cleanly (got ${s.result})`);
+    assert.ok(s.round <= R.MAX_ROUNDS);
+    if (s.result === 'win') {
+      wins += 1;
+      for (const id of ids) roster[id] = Math.min(100, roster[id] + 12);
+      if (!(stage.reward in roster)) roster[stage.reward] = 10;
+    }
+    report.push(`Act ${stage.index} ${stage.name.padEnd(26)} -> ${String(s.result).padEnd(4)} in ${String(s.round).padStart(2)} rounds, ${s.units.filter((u) => u.team === 'player' && u.alive).length} survivor(s)   [${ids.join(', ')}]`);
+  }
+  console.log('\n  AI-vs-AI sequential campaign (Link and recruits accumulate):');
   for (const line of report) console.log('   ', line);
+  assert.equal(wins, STAGES.length, 'the AI-controlled player should be able to clear all acts with the intended lineups');
+  assert.equal(Object.keys(roster).length, 11, '3 starters + 8 recruited bosses');
+  // Every win raised the Link of its participants and the reward joined at 10.
+  assert.ok(roster.patchwerk > 0 && roster.deathwing === 10);
 });
 
 test('previews match what the real action does', () => {
@@ -898,4 +926,398 @@ test('portraits: every boss has an SVG portrait file with valid markup', async (
   }
   // No orphan portraits for bosses that no longer exist.
   for (const f of files) assert.ok(BOSSES[f.replace('.svg', '')], `orphan portrait ${f}`);
+});
+
+// ---------------------------------------------------------------------------
+// v0.3 mechanics: cone, knockback, burn, silence, vulnerable, undo move
+// ---------------------------------------------------------------------------
+test('cone: aims by direction, widens to three tiles, stops at walls and ignores adjacent sides', () => {
+  // Yogg-Saron, cone length 3, at (1,8) aiming east along row 8.
+  const s = fresh('molten-core', [{ bossId: 'yogg', championId: null }]);
+  noStatuses(s);
+  const yogg = place(s, 'p0', 1, 8);
+  const ahead = place(s, 'e0', 2, 8);  // distance 1, straight ahead -> hit
+  const sideIn = place(s, 'e1', 3, 7); // distance 2, offset +1 -> hit (fan is 3 wide from distance 2)
+  const sideOut = place(s, 'e2', 2, 7); // distance 1, offset +1 -> outside the cone
+  for (const u of [ahead, sideIn, sideOut]) { u.maxHp = 80; u.hp = 80; } // survive the hit so we can check the silence
+  R._debugSetActive(s, 'p0');
+
+  const targets = R.skillTargets(s, 'p0');
+  assert.deepEqual(targets, [{ x: 4, y: 8 }], 'one aim tile per direction: the furthest open tile east');
+
+  const hits = R.skillHitsFrom(s, yogg, 1, 8, 4, 8);
+  assert.deepEqual(hits.map(h => h.uid).sort(), ['e0', 'e1'], 'ahead and side-in are hit, side-out is not');
+  assert.ok(!hits.some(h => h.uid === 'e2'));
+
+  const ev = R.useBossSkill(s, 'p0', { x: 4, y: 8 });
+  assert.equal(ev.filter(e => e.type === 'damage').length, 2);
+  assert.equal(sideOut.hp, sideOut.maxHp, 'adjacent side tiles are outside the cone');
+  const sil = ev.filter(e => e.type === 'status' && e.kind === 'silence');
+  assert.equal(sil.length, 2, 'both survivors are Silenced');
+  assert.ok(R.hasStatus(ahead, 'silence'));
+  assert.ok(!R.hasStatus(sideOut, 'silence'));
+  assert.equal(R.statusOf(ahead, 'silence').turns, 1);
+});
+
+test('cone: a wall on the centre ray blocks that direction entirely', () => {
+  const s = fresh('molten-core', [{ bossId: 'yogg', championId: null }]);
+  noStatuses(s);
+  place(s, 'p0', 2, 7);  // row 7: (1,7) is a wall
+  place(s, 'e0', 0, 7);  // enemy on the far side of the wall
+  place(s, 'e1', 8, 0);
+  place(s, 'e2', 9, 0);
+  R._debugSetActive(s, 'p0');
+  const targets = R.skillTargets(s, 'p0');
+  assert.ok(!targets.some(t => t.y === 7 && t.x < 2), 'no aim tile west — the wall blocks the ray');
+  assert.deepEqual(R.skillHitsFrom(s, R.getUnit(s, 'p0'), 2, 7, 0, 7), [], 'the cone cannot reach the enemy behind the wall');
+});
+
+test('silence blocks Boss Skills and Champion Skills, but not basic attacks, and expires', () => {
+  const s = fresh('molten-core', [{ bossId: 'ragnaros', championId: 'kaelen' }]);
+  noStatuses(s);
+  const rag = place(s, 'p0', 4, 8);
+  const target = place(s, 'e0', 5, 8); // adjacent
+  place(s, 'e1', 8, 0);
+  place(s, 'e2', 9, 0);
+  rag.statuses = [{ kind: 'silence', turns: 1 }];
+  R._debugSetActive(s, 'p0');
+
+  assert.deepEqual(R.skillTargets(s, 'p0'), [], 'no boss skill while silenced');
+  assert.deepEqual(R.useBossSkill(s, 'p0', { x: 5, y: 8 }), []);
+  assert.deepEqual(R.useChampionSkill(s, 'p0'), [], 'no champion skill while silenced');
+  assert.equal(rag.acted, false);
+
+  // Basic attacks still work.
+  const hpBefore = target.hp;
+  const ev = R.performAttack(s, 'p0', 'e0');
+  assert.ok(ev.length > 0 && target.hp < hpBefore);
+  assert.equal(rag.acted, true);
+
+  // Silence ticks away at the end of Ragnaros's own turn.
+  R.endTurn(s);
+  assert.equal(R.statusOf(rag, 'silence'), null, 'expired after one of its own turns');
+});
+
+test('silence prevents the AI from using skills and champion skills', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  R.getUnit(s, 'e1').alive = false; R.getUnit(s, 'e2').alive = false;
+  const rag = place(s, 'e0', 4, 8);
+  const patch = place(s, 'p0', 5, 8);
+  rag.statuses = [{ kind: 'silence', turns: 1 }];
+  R._debugSetActive(s, 'e0');
+  const steps = planAiTurn(s, 'e0');
+  assert.ok(!steps.some(st => st.type === 'skill'), 'silenced AI cannot plan a Boss Skill');
+  for (const st of steps) R.executeStep(s, st, 'e0');
+  assert.ok(patch.hp < patch.maxHp, 'it still attacked normally');
+  assert.ok(R.getUnit(s, 'e0').skillCd === 0, 'cooldown untouched');
+  assert.ok(rag.alive);
+});
+
+test('vulnerable: +25% damage from everything, shown in previews, expires after 2 turns', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  const patch = place(s, 'p0', 3, 8);
+  const target = R.getUnit(s, 'e0');
+  target.x = 4; target.y = 8;
+  R.getUnit(s, 'e1').alive = false; R.getUnit(s, 'e2').alive = false;
+  R._debugSetActive(s, 'p0');
+
+  const base = R.calcDamage(patch, target, 1).amount;
+  target.statuses = [{ kind: 'vulnerable', pct: 25, turns: 2 }];
+  const expected = Math.round(R.effAtk(patch) * 1.25 * (1 - target.def / (target.def + 40)));
+  assert.equal(R.calcDamage(patch, target, 1).amount, expected);
+  assert.ok(expected > base, 'vulnerable target takes more damage');
+  assert.equal(R.previewAttack(s, 'p0', 'e0').amount, expected, 'preview includes the vulnerable bonus');
+
+  // Skills and burn-free hits both go through calcDamage, so both are boosted.
+  const powerHit = R.calcDamage(patch, target, 1.5).amount;
+  assert.equal(powerHit, Math.round(R.effAtk(patch) * 1.5 * 1.25 * (1 - target.def / (target.def + 40))));
+
+  // Two of the target's own turns later it is gone.
+  const endUntil = (uid) => {
+    for (let guard = 0; guard < 40; guard++) {
+      R.endTurn(s);
+      if (s.activeUid === uid) return;
+    }
+    throw new Error(`never reached ${uid}`);
+  };
+  R._debugSetActive(s, 'e0');
+  R.endTurn(s); // end of e0's turn: 2 -> 1
+  assert.equal(R.statusOf(target, 'vulnerable').turns, 1);
+  endUntil('e0');
+  R.endTurn(s); // 1 -> 0, removed
+  assert.equal(R.statusOf(target, 'vulnerable'), null);
+});
+
+test('burning: damage at the end of the victim own turn, twice, and Fire is immune', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  R.getUnit(s, 'p1')?.alive;
+  const victim = R.getUnit(s, 'e1'); // Flamewaker (Fire)
+  const target = R.getUnit(s, 'e0'); // Ragnaros (Fire)
+  const victim2 = R.getUnit(s, 'e2'); // Flamewaker
+  // Make a non-fire enemy for the test: use the second Flamewaker slot as a Cultist.
+  victim2.bossId = 'cultist';
+  victim2.name = 'Cultist';
+  victim2.type = 'shadow';
+  victim2.maxHp = 30; victim2.hp = 30;
+  place(s, 'e0', 8, 0); place(s, 'e1', 8, 1); place(s, 'e2', 4, 8);
+  place(s, 'p0', 1, 8);
+  victim2.statuses = [{ kind: 'burn', dmg: 6, turns: 2 }];
+
+  // Not on other units' turns: end Patchwerk's turn, the Cultist is untouched.
+  R._debugSetActive(s, 'p0');
+  R.endTurn(s);
+  assert.equal(victim2.hp, 30, 'burn ticks only at the end of the burned unit own turn');
+
+  // Now end the Cultist's own turn: it burns and the timer drops to 1.
+  const ev = R.endTurn(s); // active is e0 (Ragnaros) — run turns until Cultist (e2)
+  // Find the Cultist's turn and end it.
+  for (let guard = 0; guard < 20 && s.activeUid !== 'e2'; guard++) R.endTurn(s);
+  assert.equal(s.activeUid, 'e2');
+  const ev2 = R.endTurn(s);
+  assert.equal(victim2.hp, 24, 'burn deals 6 at end of its turn');
+  assert.ok(ev2.some(e => e.type === 'burn' && e.uid === 'e2' && e.amount === 6));
+  assert.equal(R.statusOf(victim2, 'burn').turns, 1, 'one turn left');
+
+  // Second tick, then the status expires.
+  for (let guard = 0; guard < 20 && s.activeUid !== 'e2'; guard++) R.endTurn(s);
+  R.endTurn(s);
+  assert.equal(victim2.hp, 18);
+  assert.equal(R.statusOf(victim2, 'burn'), null, 'burn lasts two of the victim own turns');
+
+  // Fire units are never set alight by a skill, and burn never ticks on them.
+  target.statuses = [{ kind: 'burn', dmg: 6, turns: 2 }];
+  R._debugSetActive(s, 'e0');
+  R.endTurn(s);
+  assert.equal(target.hp, target.maxHp, 'Fire bosses do not take burn damage');
+  // (The engine also refuses to apply burn to Fire targets — covered in the Kil'jaeden test.)
+});
+
+test("Kil'jaeden: Doomfire burst sets non-Fire enemies Burning but cannot burn Fire bosses", () => {
+  // Squad of Kil'jaeden + Patchwerk; Ragnaros is Fire, Flamewakers are Fire.
+  const s = fresh('molten-core', [
+    { bossId: 'kiljaeden', championId: null },
+    { bossId: 'patchwerk', championId: null },
+  ]);
+  noStatuses(s);
+  const Kil = place(s, 'p0', 4, 8);
+  const fire = place(s, 'e0', 3, 8);   // Ragnaros (Fire)
+  const nonFire = R.getUnit(s, 'e2');  // second Flamewaker -> converted to a Cultist (Shadow)
+  nonFire.bossId = 'cultist'; nonFire.name = 'Cultist'; nonFire.type = 'shadow';
+  nonFire.maxHp = 90; nonFire.hp = 90; // Fel is strong vs Shadow, so keep it alive to check the burn
+  place(s, 'e2', 5, 8);
+  place(s, 'e1', 9, 0);
+  R._debugSetActive(s, 'p0');
+
+  assert.ok(R.skillTargets(s, 'p0').some(t => t.x === 4 && t.y === 8), 'can aim at its own tile to clip both neighbours');
+  const ev = R.useBossSkill(s, 'p0', { x: 4, y: 8 });
+  assert.equal(ev.filter(e => e.type === 'damage').length, 2);
+  assert.equal(R.statusOf(fire, 'burn'), null, 'Fire bosses cannot burn');
+  const burn = R.statusOf(nonFire, 'burn');
+  assert.ok(burn, 'non-Fire enemies are set Burning');
+  assert.equal(burn.dmg, 6);
+  assert.equal(burn.turns, 2);
+  assert.ok(ev.some(e => e.type === 'status' && e.kind === 'burn' && e.uid === 'e2'));
+  // The Fire boss still took the damage, just no status.
+  assert.ok(fire.hp < fire.maxHp);
+  // 155% power nuke.
+  assert.equal(Math.round(R.effAtk(Kil) * 1.55 * (1 - fire.def / (fire.def + 40))), R.getUnit(s, 'e0').maxHp - fire.hp);
+});
+
+test('Stormcaller: Chain Lightning pierces in a line and applies Vulnerable for 2 turns', () => {
+  // A player-side Stormcaller (row 7 of four-winds is open floor).
+  const s = fresh('four-winds', [{ bossId: 'stormcaller', championId: null }]);
+  noStatuses(s);
+  const caster = place(s, 'p0', 1, 7);
+  assert.equal(caster.bossId, 'stormcaller');
+  const near = place(s, 'e3', 2, 7);  // Ghoul at distance 1
+  const far = place(s, 'e2', 4, 7);   // Stormcaller at distance 3
+  place(s, 'e0', 8, 1); place(s, 'e1', 9, 0); place(s, 'e4', 7, 6);
+  for (const u of [near, far]) { u.maxHp = 80; u.hp = 80; }
+  R._debugSetActive(s, 'p0');
+
+  const targets = R.skillTargets(s, 'p0');
+  assert.ok(targets.some(t => t.x === 4 && t.y === 7), 'the aim tile is the furthest open tile along the line (length 3)');
+  assert.ok(!targets.some(t => t.x > 4 && t.y === 7), 'nothing beyond the 3-tile line');
+  const ev = R.useBossSkill(s, 'p0', { x: 4, y: 7 });
+  assert.equal(ev.filter(e => e.type === 'damage').length, 2, 'pierces the Ghoul and the far Stormcaller');
+  for (const u of [near, far]) {
+    assert.ok(R.hasStatus(u, 'vulnerable'), `${u.name} is Vulnerable`);
+    assert.equal(R.statusOf(u, 'vulnerable').pct, 25);
+    assert.equal(R.statusOf(u, 'vulnerable').turns, 2);
+    assert.ok(R.calcDamage(caster, u, 1).amount > 0);
+  }
+  assert.equal(ev.filter(e => e.type === 'status' && e.kind === 'vulnerable').length, 2);
+  assert.equal(R.getUnit(s, 'e4').hp, R.getUnit(s, 'e4').maxHp, 'units off the line are untouched');
+  assert.equal(caster.skillCd, BOSSES.stormcaller.skill.cd);
+});
+
+test('Thunderaan: Thunderstorm knocks enemies one tile away and stops at blockers', () => {
+  // Player-side Thunderaan at (3,7) on four-winds (open row 7, open row 4).
+  const s = fresh('four-winds', [{ bossId: 'thunderaan', championId: null }]);
+  noStatuses(s);
+  const caster = place(s, 'p0', 3, 7);
+  const e0 = place(s, 'e0', 3, 4); // blocker: distance 3 from caster, outside radius 2, so not hit
+  const e1 = place(s, 'e1', 6, 7); // distance 3: outside the blast, not hit
+  const e3 = place(s, 'e3', 4, 7); // distance 1, east -> pushed east to (5,7) (free)
+  const e2 = place(s, 'e2', 3, 5); // distance 2, north -> pushed north but (3,4) is occupied by e0
+  const e4 = place(s, 'e4', 2, 7); // distance 1, west -> pushed west to (1,7)
+  R._debugSetActive(s, 'p0');
+
+  const hps = [e0, e1, e2, e3, e4].map(u => u.hp);
+  const ev = R.useBossSkill(s, 'p0', { x: 3, y: 7 });
+  assert.equal(ev.filter(e => e.type === 'damage').length, 3, 'only enemies within radius 2 are hit');
+
+  assert.deepEqual([e4.x, e4.y], [1, 7], 'west neighbour is thrown one tile west');
+  assert.deepEqual([e3.x, e3.y], [5, 7], 'east neighbour is thrown one tile east');
+  assert.deepEqual([e2.x, e2.y], [3, 5], 'blocked push does not move the unit');
+  assert.deepEqual([e1.x, e1.y], [6, 7], 'out-of-range units are untouched');
+  assert.deepEqual([e0.x, e0.y], [3, 4]);
+  assert.equal(e0.hp, hps[0], 'blocker took no damage');
+  assert.equal(e1.hp, hps[1]);
+  assert.ok(e2.hp < hps[2] && e3.hp < hps[3] && e4.hp < hps[4]);
+  assert.equal(ev.filter(e => e.type === 'push').length, 2, 'two units were actually pushed');
+  assert.ok(s.log.some(l => l.text.includes('thrown back')));
+  assert.equal(caster.skillCd, BOSSES.thunderaan.skill.cd);
+
+  // Pushed onto lava? The push never checks hazards, but the hazard applies at the end of that unit's own turn.
+  const s2 = fresh('four-winds', [{ bossId: 'thunderaan', championId: null }]);
+  noStatuses(s2);
+  place(s2, 'p0', 5, 3); // row 3 col 5: neighbours (4,3)? open; wall at (4,4),(5,4). east (6,3) open
+  const near = place(s2, 'e3', 6, 3); // push east: (7,3) open, only 1 tile
+  R._debugSetActive(s2, 'p0');
+  R.useBossSkill(s2, 'p0', { x: 5, y: 3 });
+  assert.deepEqual([near.x, near.y], [7, 3]);
+});
+
+test('push direction uses the dominant axis for diagonal targets', () => {
+  const s = fresh('four-winds', [{ bossId: 'thunderaan', championId: null }]);
+  noStatuses(s);
+  place(s, 'p0', 3, 7);
+  const diag = place(s, 'e3', 4, 6); // dx=+1, dy=-1 -> tie on |dx| = |dy| -> x axis wins -> (5,6)
+  place(s, 'e1', 9, 0); place(s, 'e2', 8, 0); place(s, 'e0', 8, 1); place(s, 'e4', 0, 0);
+  // (5,6) is a wall on four-winds row 6 ('....##....': x4,x5 are walls) -> blocked, stays put.
+  R._debugSetActive(s, 'p0');
+  R.useBossSkill(s, 'p0', { x: 3, y: 7 });
+  assert.deepEqual([diag.x, diag.y], [4, 6], 'push blocked by the wall at (5,6)');
+  // Same diagonal geometry on clear floor: target at (4,8) relative to (3,7) -> pushed east to (5,8).
+  noStatuses(s);
+  const caster = R.getUnit(s, 'p0');
+  caster.acted = false; caster.skillCd = 0;
+  const other = R.getUnit(s, 'e4');
+  other.x = 4; other.y = 8; other.maxHp = 80; other.hp = 80;
+  diag.x = 9; diag.y = 0; // move the first target out of range
+  R._debugSetActive(s, 'p0');
+  const ev = R.useBossSkill(s, 'p0', { x: 3, y: 7 });
+  assert.ok(ev.some(e => e.type === 'push' && e.uid === 'e4'), 'e4 was pushed');
+  assert.deepEqual([other.x, other.y], [5, 8], 'diagonal target is pushed along the x axis to (5,8)');
+});
+
+test('undo move: takes back the move until the unit acts', () => {
+  const s = fresh('molten-core', [{ bossId: 'alakir', championId: 'sable' }]);
+  noStatuses(s);
+  const p = R.getUnit(s, 'p0');
+  p.x = 0; p.y = 8;
+  R._debugSetActive(s, 'p0');
+  assert.equal(R.canUndoMove(s, 'p0'), false, 'nothing to undo yet');
+  assert.equal(R.undoMove(s, 'p0'), false);
+
+  assert.equal(R.moveUnit(s, 'p0', 2, 8), true);
+  assert.equal(R.canUndoMove(s, 'p0'), true);
+  assert.equal(R.undoMove(s, 'p0'), true);
+  assert.deepEqual([p.x, p.y], [0, 8], 'back at the start of turn tile');
+  assert.equal(p.moved, false, 'the move is refunded');
+  assert.equal(R.canUndoMove(s, 'p0'), false);
+
+  // The refunded move can be spent somewhere else.
+  assert.equal(R.moveUnit(s, 'p0', 1, 8), true);
+  // Once the unit acts, the move is locked in.
+  assert.ok(R.useChampionSkill(s, 'p0').length > 0, 'Sable uses Windstep');
+  assert.equal(R.canUndoMove(s, 'p0'), false, 'cannot undo after acting');
+  assert.equal(R.undoMove(s, 'p0'), false);
+  assert.deepEqual([p.x, p.y], [1, 8]);
+  // ... and after the turn ends, nothing carries over to the next turn.
+  R.endTurn(s);
+  while (s.activeUid !== 'p0') R.endTurn(s);
+  assert.equal(R.canUndoMove(s, 'p0'), false, 'no stale undo after the turn rolled over');
+  assert.equal(R.getUnit(s, 'p0').moved, false);
+});
+
+test('new campaign coverage: 8 acts, every element appears as an enemy, and each act has an owned counter', () => {
+  assert.equal(STAGES.length, 8);
+  const enemyTypes = new Set(STAGES.flatMap(st => st.enemies.map(e => BOSSES[e.boss].type)));
+  for (const t of TYPE_ORDER) assert.ok(enemyTypes.has(t), `no enemy uses the ${t} element`);
+
+  let owned = [...STARTER_BOSSES];
+  STAGES.forEach((stage, i) => {
+    assert.equal(stage.index, i + 1, 'act indexes are sequential');
+    const enemyTypesInStage = new Set(stage.enemies.map(e => BOSSES[e.boss].type));
+    if (i > 0) {
+      const counters = owned.map(id => BOSSES[id].type).filter(t => [...enemyTypesInStage].some(et => typeMult(t, et) > 1));
+      assert.ok(counters.length > 0, `${stage.name}: the player owns no element that counters this host`);
+      const threatened = [...enemyTypesInStage].filter(et => owned.some(id => typeMult(et, BOSSES[id].type) > 1));
+      assert.ok(threatened.length > 0, `${stage.name}: no owned boss is weak to this host (no tension)`);
+    }
+    owned.push(stage.reward);
+    assert.ok(new Set(owned).size === owned.length, 'rewards are all distinct');
+  });
+  // Every non-minion boss is either a starter or a campaign reward.
+  const minions = ['flamewaker', 'cultist', 'ghoul', 'stormcaller'];
+  for (const id of Object.keys(BOSSES)) {
+    if (minions.includes(id)) continue;
+    assert.ok(owned.includes(id), `${id} is never obtainable`);
+  }
+});
+
+test('invariant: every offered skill target hits at least one enemy on every act map', () => {
+  let checked = 0;
+  for (const stage of STAGES) {
+    for (const casterId of Object.keys(BOSSES)) {
+      const s = R.createBattle({ stageId: stage.id, squad: [{ bossId: casterId, championId: null }] });
+      const u = R.getUnit(s, 'p0');
+      const passable = [];
+      for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) if (s.terrain[y][x] !== 'wall') passable.push({ x, y });
+      // Put the caster on the most open tile of the map, then cluster the enemies around it.
+      let best = passable[0], bestScore = -1;
+      for (const p of passable) {
+        const score = passable.filter(q => Math.abs(q.x - p.x) + Math.abs(q.y - p.y) <= 3).length;
+        if (score > bestScore) { best = p; bestScore = score; }
+      }
+      u.x = best.x; u.y = best.y;
+      const near = passable
+        .filter(q => q.x !== best.x || q.y !== best.y)
+        .sort((a, b) => (Math.abs(a.x - best.x) + Math.abs(a.y - best.y)) - (Math.abs(b.x - best.x) + Math.abs(b.y - best.y)) || a.y - b.y || a.x - b.x)
+        .slice(0, 8);
+      const enemies = s.units.filter(x => x.team === 'enemy' && x.alive);
+      // Spread the enemies over the nearest tiles (taking every other tile so they do not all stack in one line).
+      enemies.forEach((e, i) => { const p = near[(i * 2) % near.length]; e.x = p.x; e.y = p.y; });
+
+      for (const actor of s.units) {
+        if (!actor.alive) continue;
+        for (const t of R.skillTargetsFrom(s, actor, actor.x, actor.y)) {
+          const hits = R.skillHitsFrom(s, actor, actor.x, actor.y, t.x, t.y);
+          assert.ok(hits.length >= 1, `${stage.id} ${actor.name}@${actor.x},${actor.y} aimed ${t.x},${t.y} but hits nobody`);
+          checked += 1;
+        }
+      }
+    }
+  }
+  assert.ok(checked > 200, `expected plenty of target tiles to be checked (got ${checked})`);
+});
+
+test('cone tile geometry on an open board: 1 tile ahead, then 3 wide; no duplicates', () => {
+  const open = { w: 12, h: 12, terrain: Array.from({ length: 12 }, () => Array(12).fill('floor')) };
+  const east = R.coneTilesFrom(open, 2, 5, 1, 0, 3).map(t => `${t.x},${t.y}`).sort();
+  assert.deepEqual(east, ['3,5', '4,4', '4,5', '4,6', '5,4', '5,5', '5,6'].sort(), 'east: 1 + 3 + 3 tiles');
+  const south = R.coneTilesFrom(open, 2, 2, 0, 1, 2).map(t => `${t.x},${t.y}`).sort();
+  assert.deepEqual(south, ['1,4', '2,3', '2,4', '3,4'].sort(), 'south: 1 tile at distance 1, 3 wide at distance 2');
+  assert.equal(new Set(east).size, east.length, 'no duplicates');
+  // Wall blocks a sub-ray independently.
+  const walled = JSON.parse(JSON.stringify(open));
+  walled.terrain[4][4] = 'wall'; // on the centre ray ahead of (2,5)? (4,4) is on the +y side ray at distance 2
+  const eastWalled = R.coneTilesFrom(walled, 2, 5, 1, 0, 3).map(t => `${t.x},${t.y}`);
+  assert.ok(!eastWalled.includes('4,4') && !eastWalled.includes('5,4'), 'wall stops that sub-ray');
+  assert.ok(eastWalled.includes('4,6') && eastWalled.includes('4,5'), 'other sub-rays are unaffected');
 });

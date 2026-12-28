@@ -5,7 +5,7 @@
 You are a commander who has learned to bind raid bosses to your banner. Defeat each
 realm's master in turn-based grid combat, break their bond, and press them into your
 own warband. Every boss has **one element, one signature skill and one weakness** —
-learn the cycle and the five realms fall in order.
+learn the cycle and the eight realms fall in order.
 
 🎮 **Play online:** <https://conquest-of-azeroth.netlify.app>
 
@@ -17,16 +17,24 @@ learn the cycle and the five realms fall in order.
   once and act once per turn (attack, Boss Skill on cooldown, or a champion's one-use skill).
 - **A readable six-element cycle** — Fire → Frost → Storm → Iron → Fel → Shadow → Fire.
   Hit the element you beat for +50%; the one that beats you deals −33%.
-- **8 bosses you can field** (Patchwerk, Sindragosa, Al'Akir, Ragnaros, The Lich King,
-  Illidan, C'Thun, Deathwing) plus three minion types, each with its own stats and
-  signature skill — plus-shape blasts, piercing beams, self-centred auras, slows.
-- **Hand-drawn portraits for every unit** — 11 original SVG illustrations (one per boss
+- **11 bosses you can field** (Patchwerk, Sindragosa, Al'Akir, Ragnaros, The Lich King,
+  Illidan, C'Thun, Thunderaan, Yogg-Saron, Kil'jaeden, Deathwing) plus four minion types,
+  each with its own stats and signature skill — plus-shape blasts, piercing beams and
+  lines, **cone** sweeps, self-centred auras, **knockback**.
+- **Deep status play** — Slowed, **Burning** (damage over time; Fire bosses are immune),
+  **Silenced** (no skills), **Vulnerable** (+25% damage taken), Shields, Rally and Windstep,
+  all shown with remaining turns on the unit cards.
+- **Hand-drawn portraits for every unit** — 15 original SVG illustrations (one per boss
   and minion), drawn as element-tinted circular tokens on the war map, in the warband
   picker, on the battle board and in the turn order.
+- **Quality of life** — **↩ Undo** takes back a move before you act, and a **Speed** toggle
+  makes enemy turns and animations 2.5× faster (remembered between sessions).
 - **4 champions** with one-use warband skills (Rally, Bulwark, Windstep, Mend), one per boss.
 - **Terrain that matters** — walls block line of sight, lava burns (Fire units heal on it),
   rubble slows you down.
-- **5 acts** with hand-built maps, escalating power, and a final "slay Deathwing" objective.
+- **8 acts** with hand-built maps, escalating power and a "slay Deathwing" finale — the
+  campaign teaches every element: Molten Core, Icecrown Citadel, Black Temple, Ahn'Qiraj,
+  Throne of the Four Winds, Ulduar, Sunwell Plateau, Dragon Soul.
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
 - **No RNG in combat** — damage previews are exact and shown before you commit.
@@ -46,24 +54,40 @@ learn the cycle and the five realms fall in order.
    - **Boss Skill** — on a 3–4 turn cooldown; pick a tile for line/burst skills, or fire
      immediately for self-centred ones.
    - **Champion Skill** — one use per battle, affects your whole warband.
+   - **↩ Undo** — takes back this turn's move any time before the unit acts.
    - **End Turn** — you can also act first and move after.
 3. **Win** by routing every enemy — or on the final act, by slaying Deathwing. If your
    warband falls, the act is lost (nothing is lost but time; your squad selection is kept).
 4. **Grow** — each win raises the Link of everyone who fought and unlocks the next act.
 
-**Statuses:** Slowed (−2 Move on the unit's next turn), Shield (absorbs damage until
-broken), +30% ATK for 2 turns (Rally), +2 Move for 1 turn (Windstep).
+**Statuses:** Slowed (−2 Move on its next turn), Burning (damage at the end of each of its
+own turns; Fire is immune), Silenced (no Boss or Champion Skills), Vulnerable (+25% damage
+taken), Shield (absorbs damage until broken), Rally (+30% ATK, 2 turns), Windstep (+2 Move,
+1 turn). Hover a skill target to preview damage *and* the statuses it will apply.
 
 **Controls:** mouse/touch to select and target; `Esc` or right-click cancels targeting;
 hover (or tap) any unit to inspect it. The sidebar shows the active unit, the unit you're
-inspecting, this round's turn order and the battle log. A full rules refresher lives behind
-the **How to play** button.
+inspecting, this round's turn order and the battle log. The **Speed** button (top right of a
+battle) toggles 2.5× faster enemy turns. A full rules refresher lives behind the **How to
+play** button.
 
 ## Screenshots
 
-| Warband picker | Victory & recruiting | Help |
+| Battle & skill preview | Ulduar: Yogg-Saron's cone preview |
+|---|---|
+| ![Battle](docs/screenshots/battle.png) | ![Cone targeting](docs/screenshots/cone.png) |
+
+| Warband picker (Act 2) | Ulduar warband (Act 6) | Victory & recruiting |
 |---|---|---|
-| ![Warband](docs/screenshots/warband.png) | ![Victory](docs/screenshots/victory.png) | ![Help](docs/screenshots/help.png) |
+| ![Warband](docs/screenshots/warband.png) | ![Ulduar](docs/screenshots/ulduar.png) | ![Victory](docs/screenshots/victory.png) |
+
+The whole unit roster (15 original SVG portraits):
+
+![Portraits](docs/screenshots/portraits.png)
+
+Help modal (rules refresher, element table, statuses):
+
+![Help](docs/screenshots/help.png)
 
 ## Run it locally
 
@@ -81,9 +105,9 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 37 headless tests over the data, rules engine, AI and portrait set (`node --test`, no dependencies) |
-| `npm run balance` | AI-vs-AI report: outcome, length and survivors for every act, plus act-1 lineup sensitivity (`node scripts/balance.mjs <act> --log` for a full battle log) |
-| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays a full act with real mouse clicks, checks saves/unlocks/deep links/mobile layout, writes screenshots to `.smoke/` |
+| `npm test` | 51 headless tests over the data, rules engine, AI and portrait set (`node --test`, no dependencies) |
+| `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
+| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo and the Speed toggle), then seeds a full roster and checks the Ulduar act and Yogg's cone targeting. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
 The smoke test needs Chrome or Edge installed (override the path with `CHROME_PATH`).
 
@@ -104,7 +128,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        11 original SVG boss portraits (ragnaros.svg, lichking.svg, …)
+assets/portraits/        15 original SVG boss portraits (ragnaros.svg, lichking.svg, yogg.svg, …)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -114,7 +138,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    37 tests (data integrity, chart, turns, moves, LOS, skills, AI, previews, portraits)
+tests/engine.test.mjs    51 tests (data integrity, chart, turns, moves, LOS, skills, statuses, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server

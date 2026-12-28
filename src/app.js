@@ -4,7 +4,7 @@
 
 import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
-  SQUAD_CAP, objectiveText, effectivenessLabel,
+  SQUAD_CAP, objectiveText, effectivenessLabel, STATUS_LABELS,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -63,7 +63,7 @@ function openHelp() {
     <ol class="help-steps">
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
-      <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill.</li>
+      <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
       <li><b>Win the fight.</b> Rout every enemy — except on the final act, where slaying Deathwing wins immediately. If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK. Defeated bosses join your roster.</li>
     </ol>
@@ -75,9 +75,18 @@ function openHelp() {
       <li><b>Rubble</b> — costs 2 movement to enter.</li>
       <li><b>Walls</b> — block movement and line of sight for ranged attacks, beams and blasts.</li>
     </ul>
+    <h3>Boss Skill shapes</h3>
+    <ul class="help-list">
+      <li><b>Single / Burst</b> — one enemy, or a plus-shaped blast centred on any tile in range.</li>
+      <li><b>Line / Cone</b> — a piercing beam, or a fan one tile wide that widens to three tiles. Walls stop both.</li>
+      <li><b>Self</b> — an aura around the caster. Some skills also <b>knock enemies back</b> a tile away from the caster.</li>
+    </ul>
     <h3>Statuses</h3>
     <ul class="help-list">
       <li><b>Slowed</b> — −2 movement on the unit's next turn.</li>
+      <li><b>Burning</b> — takes damage at the end of each of its own turns. Fire bosses cannot burn.</li>
+      <li><b>Silenced</b> — cannot use Boss Skills or Champion Skills.</li>
+      <li><b>Vulnerable</b> — takes +25% damage from everything.</li>
       <li><b>Shield</b> — absorbs damage before HP. Lasts until broken.</li>
       <li><b>Rally / Windstep</b> — +30% ATK for two turns / +2 movement for one turn.</li>
     </ul>
@@ -85,6 +94,7 @@ function openHelp() {
     <ul class="help-list">
       <li>Click a blue tile to move, click an enemy in range to attack, or use the action bar under the board.</li>
       <li><b>Esc</b> or right-click cancels targeting. Hover any unit to inspect it; the sidebar shows turn order and the battle log.</li>
+      <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered.</li>
     </ul>
     <div class="help-footer">
       <button class="btn danger" type="button" id="help-reset">Erase saved progress</button>
@@ -223,7 +233,7 @@ function showMap() {
       <div class="hero-actions">
         ${nextStage
           ? `<a class="btn primary big" href="#/squad/${nextStage.id}">${clearedCount === 0 ? 'Begin the campaign' : 'Continue the campaign'} →</a>`
-          : `<span class="complete-pill">All five acts cleared</span>`}
+          : `<span class="complete-pill">All ${STAGES.length} acts cleared</span>`}
         <button class="btn" type="button" data-help>How to play</button>
       </div>
       <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound${complete ? ' · the realms are yours' : ''}</p>
@@ -465,6 +475,7 @@ function battleHtml(stage) {
         <span class="obj-tag">${objective}</span>
       </div>
       <div class="round-badge">Round <strong id="round-num">1</strong></div>
+      <button id="speed-btn" class="btn ghost small speed-btn" type="button" title="Toggle faster enemy turns">Speed 1×</button>
     </div>
     <div class="battle-layout">
       <div class="board-col">
@@ -479,6 +490,7 @@ function battleHtml(stage) {
             <button id="btn-attack" class="btn action" type="button">Attack</button>
             <button id="btn-skill" class="btn action" type="button">Boss Skill</button>
             <button id="btn-champion" class="btn action" type="button">Champion Skill</button>
+            <button id="btn-undo" class="btn action ghost" type="button">↩ Undo</button>
             <button id="btn-end" class="btn action ghost" type="button">End Turn</button>
           </div>
         </div>
@@ -496,15 +508,39 @@ function battleHtml(stage) {
 function later(fn, ms) {
   const ui = app.ui;
   if (!ui) return 0;
+  // "Speed" just shortens every battle-flow timer (enemy turns, floaties' pacing, auto-end).
+  const wait = ui.fast ? Math.round(ms * 0.4) : ms;
   const id = window.setTimeout(() => {
     if (app.ui === ui) {
       const i = ui.timers.indexOf(id);
       if (i >= 0) ui.timers.splice(i, 1);
     }
     fn();
-  }, ms);
+  }, wait);
   ui.timers.push(id);
   return id;
+}
+
+function updateSpeedButton() {
+  const el = app.battleEls && app.battleEls.speedBtn;
+  const ui = app.ui;
+  if (!el || !ui) return;
+  const label = ui.fast ? 'Speed 2.5×' : 'Speed 1×';
+  if (el.dataset.label !== label) {
+    el.textContent = label;
+    el.dataset.label = label;
+  }
+  el.classList.toggle('active', !!ui.fast);
+  el.setAttribute('aria-pressed', ui.fast ? 'true' : 'false');
+}
+
+function toggleSpeed() {
+  const ui = app.ui;
+  if (!ui) return;
+  ui.fast = !ui.fast;
+  app.save.fast = ui.fast;
+  Save.persistSave(app.save);
+  updateSpeedButton();
 }
 
 function setBanner(text, kind) {
@@ -521,16 +557,32 @@ function hpClass(pct) {
   return pct > 50 ? '' : pct > 25 ? 'warn' : 'crit';
 }
 
+function statusTagsHtml(u) {
+  const out = [];
+  const left = (s) => (typeof s.turns === 'number' ? ` · ${s.turns}` : '');
+  const get = (kind) => R.statusOf(u, kind);
+  const slow = get('slow');
+  if (slow) out.push(`<span class="stag slow">${STATUS_LABELS.slow}${left(slow)}</span>`);
+  const burn = get('burn');
+  if (burn) out.push(`<span class="stag burn">${STATUS_LABELS.burn} ${burn.dmg}${left(burn)}</span>`);
+  const silence = get('silence');
+  if (silence) out.push(`<span class="stag silence">${STATUS_LABELS.silence}${left(silence)}</span>`);
+  const vuln = get('vulnerable');
+  if (vuln) out.push(`<span class="stag vuln">${STATUS_LABELS.vulnerable} +${vuln.pct}%${left(vuln)}</span>`);
+  const atkUp = get('atkUp');
+  if (atkUp) out.push(`<span class="stag buff">+${atkUp.pct}% ATK${left(atkUp)}</span>`);
+  const haste = get('haste');
+  if (haste) out.push(`<span class="stag buff">+${haste.add} Move${left(haste)}</span>`);
+  if (R.shieldOf(u) > 0) out.push(`<span class="stag shield">Shield ${R.shieldOf(u)}</span>`);
+  return out;
+}
+
 function unitCardHtml(u) {
   const b = BOSSES[u.bossId];
   const champ = u.championId ? CHAMPION_BY_ID[u.championId] : null;
   const skill = b.skill;
   const cdText = u.skillCd > 0 ? `Cooling down · ${u.skillCd} turn${u.skillCd > 1 ? 's' : ''}` : 'Ready';
-  const statusTags = [];
-  if (R.hasStatus(u, 'slow')) statusTags.push('<span class="stag slow">Slowed</span>');
-  if (R.statusOf(u, 'atkUp')) statusTags.push(`<span class="stag buff">+${R.statusOf(u, 'atkUp').pct}% ATK</span>`);
-  if (R.statusOf(u, 'haste')) statusTags.push(`<span class="stag buff">+${R.statusOf(u, 'haste').add} Move</span>`);
-  if (R.shieldOf(u) > 0) statusTags.push(`<span class="stag shield">Shield ${R.shieldOf(u)}</span>`);
+  const statusTags = statusTagsHtml(u);
   const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
   return `
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
@@ -596,6 +648,16 @@ function previewChip(p) {
   return out + '</span>';
 }
 
+function skillEffectsText(skill) {
+  const bits = [];
+  if (skill.slow) bits.push('Slowed');
+  if (skill.burn) bits.push(`Burning ${skill.burn.dmg}/turn`);
+  if (skill.silence) bits.push(`Silenced ${skill.silence} turn${skill.silence > 1 ? 's' : ''}`);
+  if (skill.vulnerable) bits.push(`Vulnerable +${skill.vulnerable.pct}%`);
+  if (skill.push) bits.push(`knockback ${skill.push}`);
+  return bits.length ? ` <span class="pv-note">· ${bits.join(', ')}</span>` : '';
+}
+
 function previewHtml(st, ui, u) {
   if (!u) return '';
   if (u.team !== 'player') return `<span class="dim">Enemy turn — ${esc(u.name)} is acting…</span>`;
@@ -618,7 +680,7 @@ function previewHtml(st, ui, u) {
     const skill = BOSSES[u.bossId].skill;
     if (onTarget) {
       const ps = R.previewSkill(st, u.uid, ui.hover);
-      if (ps.length) return `<span class="pv-lead">${esc(skill.name)} →</span> ${ps.map(previewChip).join(' ')}`;
+      if (ps.length) return `<span class="pv-lead">${esc(skill.name)} →</span> ${ps.map(previewChip).join(' ')}${skillEffectsText(skill)}`;
     }
     return `Choose where to aim <b>${esc(skill.name)}</b>. <span class="dim">Esc or right-click cancels.</span>`;
   }
@@ -647,6 +709,7 @@ function aoeTiles(st, u, tile) {
   if (s.shape === 'single') return [tile];
   if (s.shape === 'burst') return plusTiles(tile, s.radius, st);
   if (s.shape === 'self') return plusTiles({ x: u.x, y: u.y }, s.radius, st);
+  if (s.shape === 'cone') return R.coneTilesFor(st, u.x, u.y, tile, s.length);
   if (s.shape === 'line') {
     const dx = Math.sign(tile.x - u.x), dy = Math.sign(tile.y - u.y);
     if (dx !== 0 && dy !== 0) return [];
@@ -726,14 +789,15 @@ function refresh() {
   const attackOk = canAct && R.attackTargets(st, u.uid).length > 0;
   const skillOk = canAct && R.skillTargets(st, u.uid).length > 0;
   const champ = u && u.championId ? CHAMPION_BY_ID[u.championId] : null;
-  const champOk = canAct && !!champ && !u.championUsed;
+  const silenced = !!u && R.hasStatus(u, 'silence');
+  const champOk = canAct && !!champ && !u.championUsed && !silenced;
 
   setActionButton(el.btnAttack,
     attackOk || ui.mode === 'attack',
     ui.mode === 'attack' ? 'Cancel attack' : 'Attack',
     ui.mode === 'attack');
 
-  const cdLabel = !u ? '' : u.skillCd > 0 ? `CD ${u.skillCd}` : 'Ready';
+  const cdLabel = !u ? '' : silenced ? 'Silenced' : u.skillCd > 0 ? `CD ${u.skillCd}` : 'Ready';
   setActionButton(el.btnSkill,
     skillOk || ui.mode === 'skill',
     `Boss Skill<span class="btn-sub">${esc(skill ? skill.name : '')}${cdLabel ? ' · ' + cdLabel : ''}</span>`,
@@ -746,9 +810,12 @@ function refresh() {
       : 'Champion Skill<span class="btn-sub">no champion</span>',
     false);
 
+  const undoOk = isPlayerTurn && R.canUndoMove(st, u.uid);
+  setActionButton(el.btnUndo, undoOk, '↩ Undo<span class="btn-sub">Undo move</span>', false);
   setActionButton(el.btnEnd, isPlayerTurn, 'End Turn', false);
 
   el.preview.innerHTML = previewHtml(st, ui, u);
+  updateSpeedButton();
 }
 
 // --- battle flow ---------------------------------------------------------------
@@ -905,7 +972,7 @@ function renderResult(result, summary, st) {
           </div>
         </div>` : ''}
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
-        ${complete ? '<p class="complete-note">All five realms are yours. Replay any act with a stronger warband — every boss can reach Link 100%.</p>' : ''}
+        ${complete ? '<p class="complete-note">All ${STAGES.length} realms are yours. Replay any act with a stronger warband — every boss can reach Link 100%.</p>' : ''}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
           <a class="btn" href="#/squad/${stage.id}">Battle again</a>
@@ -1008,7 +1075,19 @@ function useChampionNow() {
   if (!st || !ui || ui.busy || st.result) return;
   const u = R.activeUnit(st);
   if (!u || u.team !== 'player' || u.acted || !u.championId || u.championUsed) return;
+  if (R.hasStatus(u, 'silence')) return;
   performPlayerAction(() => R.useChampionSkill(st, u.uid));
+}
+
+function undoMoveNow() {
+  const st = app.battle, ui = app.ui;
+  if (!st || !ui || ui.busy || st.result) return;
+  const u = R.activeUnit(st);
+  if (!u || u.team !== 'player') return;
+  if (R.undoMove(st, u.uid)) {
+    ui.mode = 'idle';
+    refresh();
+  }
 }
 
 function endTurnNow() {
@@ -1038,6 +1117,7 @@ function showBattle() {
     aoe: [],
     busy: true,
     finishing: false,
+    fast: !!app.save.fast,
     timers: [],
     resultShown: false,
   };
@@ -1052,7 +1132,9 @@ function showBattle() {
     btnAttack: $('#btn-attack'),
     btnSkill: $('#btn-skill'),
     btnChampion: $('#btn-champion'),
+    btnUndo: $('#btn-undo'),
     btnEnd: $('#btn-end'),
+    speedBtn: $('#speed-btn'),
     activeCard: $('#active-card'),
     inspectCard: $('#inspect-card'),
     queueCard: $('#queue-card'),
@@ -1073,7 +1155,9 @@ function showBattle() {
   el.btnAttack.addEventListener('click', toggleAttackMode);
   el.btnSkill.addEventListener('click', toggleSkillMode);
   el.btnChampion.addEventListener('click', useChampionNow);
+  el.btnUndo.addEventListener('click', undoMoveNow);
   el.btnEnd.addEventListener('click', endTurnNow);
+  el.speedBtn.addEventListener('click', toggleSpeed);
 
   window.scrollTo(0, 0);
   if (!app.save.helpSeen) {

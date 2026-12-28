@@ -222,10 +222,10 @@ async function main() {
     await sleep(600);
     const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, roster: document.querySelectorAll('.roster-strip .roster-card').length })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.cards !== 5 || booted.locked !== 4 || booted.roster !== 3) {
+    if (!booted.booted || booted.cards !== 8 || booted.locked !== 7 || booted.roster !== 3) {
       throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
     }
-    await checkPortraits('map', 8); // 5 stage cards + 3 roster cards
+    await checkPortraits('map', 11); // 8 stage cards + 3 roster cards
     await shot('01-map');
 
     // Help modal from the map
@@ -278,11 +278,21 @@ async function main() {
       await waitFor(() => cdp.eval(`(() => { const { app } = window.__conquest; return !!(app.battle && app.ui && app.battle.activeUid && (app.ui.busy === false || app.battle.result)); })()`), 8000, 'first turn');
       await sleep(350);
       if (battleNo === 1) {
-        await checkPortraits('battle sidebar', 7); // active card + inspect hint none + 6 queue rows
+        await checkPortraits('battle sidebar', 7); // active card + 6 queue rows
         await shot('05-battle-start');
+        // Speed toggle: flips to 2.5x and is remembered in the save.
+        const speedBefore = await cdp.eval(`document.querySelector('#speed-btn')?.textContent`);
+        await cdp.eval(`document.querySelector('#speed-btn').click()`);
+        await sleep(80);
+        const speed = await cdp.eval(`({ label: document.querySelector('#speed-btn').textContent, fast: window.__conquest.app.ui.fast, saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').fast, pressed: document.querySelector('#speed-btn').getAttribute('aria-pressed') })`);
+        if (speedBefore !== 'Speed 1×' || !speed.fast || speed.label !== 'Speed 2.5×' || speed.saved !== true || speed.pressed !== 'true') {
+          throw new Error(`speed toggle failed: ${JSON.stringify({ speedBefore, speed })}`);
+        }
+        log('   speed toggle: 1× -> 2.5× (persisted)');
       }
 
       let previewShot = false;
+      let undoTested = false;
       let iterations = 0;
       let lastLog = '';
       while (iterations++ < 700) {
@@ -316,8 +326,24 @@ async function main() {
           const cur = await snap();
           if (cur.none || cur.result || cur.busy || cur.uid !== plan.uid || cur.team !== 'player') break;
           if (step.type === 'move') {
+            const origin = undoTested ? null : await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return [u.x, u.y]; })()`);
             await clickTile(step.x, step.y);
             await sleep(140);
+            if (origin) {
+              // Undo Move: takes the unit back to where its turn started, then the move is re-issued.
+              undoTested = true;
+              const undoEnabled = await cdp.eval(`!document.querySelector('#btn-undo').disabled`);
+              if (!undoEnabled) throw new Error('Undo button should be enabled after moving');
+              await cdp.eval(`document.querySelector('#btn-undo').click()`);
+              await sleep(180);
+              const back = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const u = R.getUnit(app.battle, '${plan.uid}'); return { x: u.x, y: u.y, moved: u.moved, undoDisabled: document.querySelector('#btn-undo').disabled }; })()`);
+              if (back.x !== origin[0] || back.y !== origin[1] || back.moved || !back.undoDisabled) {
+                throw new Error(`Undo did not restore the unit: ${JSON.stringify({ origin, back })}`);
+              }
+              log('   undo move: restored to ' + origin.join(',') + ' and button disabled again');
+              await clickTile(step.x, step.y);
+              await sleep(160);
+            }
             const mv = await snap();
             if (!mv.units.includes(`${plan.uid}:`)) throw new Error('unit vanished while moving');
             // verify the move actually happened
@@ -424,6 +450,78 @@ async function main() {
       await shot('11-mobile-squad');
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1150, deviceScaleFactor: 1, mobile: false });
       await sleep(200);
+
+      // -------------------------------------------------------------------
+      // Late-game acts: seed a save with the full roster to check act 6 (Ulduar).
+      log('8. Late-game acts (seeded full roster)');
+      const seeded = {
+        roster: { patchwerk: 60, sindragosa: 48, alakir: 48, ragnaros: 46, lichking: 58, illidan: 58, cthun: 34, thunderaan: 34, yogg: 34, kiljaeden: 22, deathwing: 10 },
+        cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell'],
+        helpSeen: true, fast: true, version: 1,
+      };
+      await cdp.eval(`localStorage.setItem('conquest-of-azeroth.save.v1', ${JSON.stringify(JSON.stringify(seeded))})`);
+      // Reload so the app boots from the seeded save, then route in-app.
+      await cdp.send('Page.reload');
+      await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen, .squad-screen')`), 8000, 'reload with seeded save');
+      await cdp.eval(`location.hash = '#/squad/ulduar'`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'Ulduar picker');
+      await sleep(400);
+      const late = await cdp.eval(`({ title: document.querySelector('.stage-head h1').textContent, cards: document.querySelectorAll('.roster-card.pick').length, enemies: document.querySelectorAll('.enemy-list li').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, exploit: document.querySelector('.weak-line')?.innerText || '' })`);
+      log('  ', JSON.stringify({ ...late, exploit: late.exploit.slice(0, 70) }));
+      if (late.title !== 'Ulduar' || late.cards !== 11 || late.enemies !== 5) throw new Error(`Ulduar picker wrong: ${JSON.stringify(late)}`);
+      // Trade the auto-picked starters for a late-game warband.
+      await cdp.eval(`(() => {
+        // The picker re-renders on every click, so re-query each time.
+        for (let guard = 0; guard < 12 && document.querySelector('.roster-card.pick.selected'); guard++) {
+          document.querySelector('.roster-card.pick.selected').click();
+        }
+        for (const id of ['yogg', 'illidan', 'thunderaan', 'lichking']) document.querySelector('.roster-card.pick[data-boss="' + id + '"]').click();
+      })()`);
+      await sleep(250);
+      const chosen = await cdp.eval(`[...document.querySelectorAll('.roster-card.pick.selected')].map(e => e.dataset.boss)`);
+      if ([...chosen].sort().join(',') !== 'illidan,lichking,thunderaan,yogg') throw new Error(`late-game pick failed: ${chosen}`);
+      await checkPortraits('Ulduar picker', 16); // 11 roster cards + 5 enemy rows
+      await shot('12-squad-ulduar');
+
+      await cdp.eval(`document.querySelector('#begin-btn').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('#board')`), 5000, 'Ulduar battle');
+      await waitFor(() => cdp.eval(`(() => { const { app } = window.__conquest; return !!(app.battle && app.ui && app.battle.activeUid && (app.ui.busy === false || app.battle.result)); })()`), 9000, 'Ulduar first turn');
+      await sleep(350);
+      const ulduar = await cdp.eval(`(() => { const { app } = window.__conquest; return { enemies: app.battle.units.filter(u => u.team === 'enemy').map(u => u.bossId).sort().join(','), players: app.battle.units.filter(u => u.team === 'player').map(u => u.bossId).join(','), round: app.battle.round }; })()`);
+      log('  ', JSON.stringify(ulduar));
+      if (ulduar.enemies !== 'cultist,cultist,ghoul,stormcaller,yogg') throw new Error(`Ulduar enemies wrong: ${ulduar.enemies}`);
+      if (ulduar.players !== 'yogg,illidan,thunderaan,lichking') throw new Error(`Ulduar warband wrong: ${ulduar.players}`);
+      await checkPortraits('Ulduar battle', 7);
+      await shot('13-battle-ulduar');
+
+      // If Yogg-Saron gets a turn, try to show the cone targeting preview.
+      let coneShot = false;
+      for (let i = 0; i < 60 && !coneShot; i++) {
+        const st = await snap();
+        if (st.none || st.result) break;
+        if (st.busy || st.team !== 'player') { await sleep(120); continue; }
+        if (st.uid === 'p0') {
+          const target = await cdp.eval(`(() => { const { app, rules: R } = window.__conquest; const st = app.battle; const u = R.activeUnit(st); if (!u) return null; const t = R.skillTargets(st, u.uid); return t.length ? [t[0].x, t[0].y] : null; })()`);
+          if (target) {
+            await cdp.eval(`document.querySelector('#btn-skill').click()`);
+            await sleep(180);
+            const m = await snap();
+            if (m.mode === 'skill') {
+              await hoverTile(target[0], target[1]);
+              await sleep(280);
+              await shot('14-cone-preview');
+              await pressEsc();
+              await sleep(140);
+              coneShot = true;
+              break;
+            }
+          }
+        }
+        // Skip this unit's turn so play reaches Yogg quickly.
+        await cdp.eval(`document.querySelector('#btn-end').click()`);
+        await sleep(450);
+      }
+      log(`   cone preview screenshot: ${coneShot ? 'captured' : 'not reached (ok)'}`);
     } else {
       log('5. Battle lost in all attempts — skipping progression checks');
     }
