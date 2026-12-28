@@ -89,8 +89,8 @@ export const BOSSES = {
     id: 'illidan', name: 'Illidan', epithet: 'The Betrayer', type: 'fel',
     hp: 42, atk: 16, def: 9, spd: 14, move: 4, range: 1,
     blurb: 'Blindingly fast. Closes the gap and carves through anything soft.',
-    skill: { name: 'Shear', cd: 3, shape: 'single', range: 1, power: 2.2,
-      desc: 'Rends one adjacent enemy for 220% ATK.' },
+    skill: { name: 'Shear', cd: 3, shape: 'single', range: 1, power: 2.2, drain: 0.25,
+      desc: 'Rends one adjacent enemy for 220% ATK and drains 25% of the damage dealt to heal Illidan.' },
   },
   cthun: {
     id: 'cthun', name: "C'Thun", epithet: 'The Old God', type: 'shadow',
@@ -103,8 +103,8 @@ export const BOSSES = {
     id: 'deathwing', name: 'Deathwing', epithet: 'The Destroyer', type: 'fire',
     hp: 80, atk: 20, def: 16, spd: 7, move: 2, range: 3,
     blurb: 'The final boss. A mountain of molten plate that reshapes the land around it.',
-    skill: { name: 'Cataclysm', cd: 4, shape: 'burst', range: 3, radius: 1, power: 2.1,
-      desc: 'Detonates a plus-shaped area within 3 tiles for 210% ATK.' },
+    skill: { name: 'Cataclysm', cd: 4, shape: 'burst', range: 3, radius: 1, power: 2.1, pull: 1,
+      desc: 'Detonates a plus-shaped area within 3 tiles for 210% ATK and drags enemies hit 1 tile toward Deathwing.' },
   },
   thunderaan: {
     id: 'thunderaan', name: 'Thunderaan', epithet: 'Prince of Air', type: 'storm',
@@ -184,8 +184,8 @@ export const CHAMPIONS = [
   },
   {
     id: 'oren', name: 'Oren', title: 'The Lightbringer',
-    skill: { name: 'Mend', effect: 'mend', value: 10,
-      desc: 'All allies recover 10 HP.' },
+    skill: { name: 'Mend', effect: 'mend', value: 10, cleanse: true,
+      desc: 'All allies recover 10 HP and are cleansed of Slowed, Burning, Silenced and Vulnerable.' },
   },
 ];
 
@@ -197,13 +197,16 @@ export const CHAMPION_BY_ID = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
 //          '~' lava  (costs 2 to enter; 5 damage at end of turn, Fire heals 3) |
 //          '%' rubble (costs 2 to enter) |
 //          'w' water (impassable to units and knockback, but ranged attacks,
-//              beams and blasts fly straight over it)
+//              beams and blasts fly straight over it) |
+//          '^' high ground (a raised dais: units standing on it deal +25% damage)
 // Objectives:
 //   rout       — defeat every enemy.
 //   assassinate — defeat the stage boss.
 //   survive    — keep at least one unit alive until `rounds` full rounds have passed.
 //   capture    — control rune tiles at the end of rounds; each rune held by a
 //                player unit (with no enemy on it) adds 1 progress; reach `need`.
+// Waves (optional): `waves: [{ round, enemies: [{ boss, x, y, ... }] }]` spawns
+// reinforcements at the start of that round (nearest free tile if occupied).
 // ---------------------------------------------------------------------------
 export const MAP_W = 10;
 export const MAP_H = 9;
@@ -271,9 +274,9 @@ export const STAGES = [
       '..........',
       '.##....##.',
       '..........',
-      '..~....~..',
+      '..~.^^.~..',
       '..~.##.~..',
-      '..~....~..',
+      '..~.^^.~..',
       '..........',
       '.##....##.',
       '..........',
@@ -340,6 +343,10 @@ export const STAGES = [
       { boss: 'ghoul', x: 9, y: 3 },
       { boss: 'cultist', x: 7, y: 6 },
     ],
+    waves: [
+      { round: 3, enemies: [{ boss: 'ghoul', x: 9, y: 0 }, { boss: 'ghoul', x: 9, y: 8 }] },
+      { round: 5, enemies: [{ boss: 'stormcaller', x: 8, y: 0 }] },
+    ],
   },
   {
     id: 'ulduar', index: 6, name: 'Ulduar', region: 'The Prison of Yogg-Saron',
@@ -379,9 +386,9 @@ export const STAGES = [
       '.~......~.',
       '...%%%%...',
       '..#....#..',
-      '..........',
+      '....^^....',
       '..~.##.~..',
-      '..........',
+      '....^^....',
       '..#....#..',
       '...%%%%...',
       '.~......~.',

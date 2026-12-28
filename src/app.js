@@ -73,6 +73,7 @@ function openHelp() {
     <ul class="help-list">
       <li><b>Lava</b> — costs 2 movement to enter. Ends your turn at 5 damage… unless you are Fire, which heals 3 instead. Fire bosses love it here.</li>
       <li><b>Water</b> — impassable to units and knockback, but ranged attacks, beams, blasts and cones fly straight across it.</li>
+      <li><b>High ground</b> — a raised dais. Units standing on it deal <b>+25%</b> damage (previews include it).</li>
       <li><b>Rubble</b> — costs 2 movement to enter.</li>
       <li><b>Walls</b> — block movement and line of sight for ranged attacks, beams and blasts.</li>
     </ul>
@@ -80,7 +81,7 @@ function openHelp() {
     <ul class="help-list">
       <li><b>Single / Burst</b> — one enemy, or a plus-shaped blast centred on any tile in range.</li>
       <li><b>Line / Cone</b> — a piercing beam, or a fan one tile wide that widens to three tiles. Walls stop both.</li>
-      <li><b>Self</b> — an aura around the caster. Some skills also <b>knock enemies back</b> a tile away from the caster.</li>
+      <li><b>Self</b> — an aura around the caster. Some skills also <b>knock enemies back</b> or <b>drag them closer</b>, and <b>drain</b> part of the damage dealt as healing.</li>
     </ul>
     <h3>Statuses</h3>
     <ul class="help-list">
@@ -89,15 +90,15 @@ function openHelp() {
       <li><b>Silenced</b> — cannot use Boss Skills or Champion Skills.</li>
       <li><b>Vulnerable</b> — takes +25% damage from everything.</li>
       <li><b>Shield</b> — absorbs damage before HP. Lasts until broken.</li>
-      <li><b>Rally / Windstep</b> — +30% ATK for two turns / +2 movement for one turn.</li>
+      <li><b>Rally / Windstep</b> — +30% ATK for two turns / +2 movement for one turn. <b>Mend</b> heals and cleanses Slowed, Burning, Silenced and Vulnerable.</li>
     </ul>
-    <p class="muted small">Enemy elites can carry champions too — later acts field foes with Rally, Bulwark or Mend. Silence them (or kill them first) to stop it.</p>
+    <p class="muted small">Enemy elites can carry champions too — later acts field foes with Rally, Bulwark or Mend. Silence them (or kill them first) to stop it. Some acts also send <b>reinforcement waves</b> at the start of later rounds.</p>
     <h3>Controls</h3>
     <ul class="help-list">
       <li>Click a blue tile to move, click an enemy in range to attack, or use the action bar under the board.</li>
-      <li><b>Keyboard:</b> arrow keys move a gold cursor (and inspect/preview on that tile), <b>Enter</b> confirms, <b>A</b> attack, <b>S</b> Boss Skill, <b>C</b> champion skill, <b>U</b> undo move, <b>E</b> end turn.</li>
+      <li><b>Keyboard:</b> arrow keys move a gold cursor (and inspect/preview on that tile), <b>Enter</b> confirms, <b>A</b> attack, <b>S</b> Boss Skill, <b>C</b> champion skill, <b>U</b> undo move, <b>E</b> end turn, <b>T</b> toggles the enemy Threat overlay.</li>
       <li><b>Esc</b> or right-click cancels targeting. Hover any unit to inspect it; the sidebar shows turn order and the battle log.</li>
-      <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered.</li>
+      <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered. <b>Threat</b> (next to it) overlays every tile the enemy could hit next turn.</li>
     </ul>
     <div class="help-footer">
       <button class="btn danger" type="button" id="help-reset">Erase saved progress</button>
@@ -411,6 +412,7 @@ function showSquad(stageId) {
       <div class="enemy-panel">
         <h3>Enemy host <span class="muted small">${stage.enemies.length} units · power ${Math.round(stage.scale * 100)}%</span></h3>
         <ul class="enemy-list">${enemyList(stage)}</ul>
+        ${stage.waves && stage.waves.length ? `<p class="wave-note muted small"><b>Reinforcements</b> ${stage.waves.map((w) => `round ${w.round}: ${w.enemies.map((e) => esc(BOSSES[e.boss].name)).join(', ')}`).join(' · ')}</p>` : ''}
       </div>
     </div>
 
@@ -481,6 +483,7 @@ function battleHtml(stage) {
         <span id="obj-progress" class="obj-progress"></span>
       </div>
       <div class="round-badge">Round <strong id="round-num">1</strong></div>
+      <button id="threat-btn" class="btn ghost small speed-btn" type="button" title="Show tiles enemies can attack next turn (T)" aria-pressed="false">Threat</button>
       <button id="speed-btn" class="btn ghost small speed-btn" type="button" title="Toggle faster enemy turns">Speed 1×</button>
     </div>
     <div class="battle-layout">
@@ -547,6 +550,26 @@ function toggleSpeed() {
   app.save.fast = ui.fast;
   Save.persistSave(app.save);
   updateSpeedButton();
+}
+
+function updateThreatButton() {
+  const el = app.battleEls && app.battleEls.threatBtn;
+  const ui = app.ui;
+  if (!el || !ui) return;
+  el.classList.toggle('active', !!ui.showThreat);
+  el.setAttribute('aria-pressed', ui.showThreat ? 'true' : 'false');
+  const label = ui.showThreat ? 'Threat ON' : 'Threat';
+  if (el.dataset.label !== label) {
+    el.textContent = label;
+    el.dataset.label = label;
+  }
+}
+
+function toggleThreat() {
+  const ui = app.ui;
+  if (!ui) return;
+  ui.showThreat = !ui.showThreat;
+  refresh();
 }
 
 function setBanner(text, kind) {
@@ -648,6 +671,7 @@ function previewChip(p) {
   const cls = p.mult > 1 ? 'eff-up' : p.mult < 1 ? 'eff-down' : '';
   const arrow = p.mult > 1 ? ' ▲' : p.mult < 1 ? ' ▼' : '';
   let out = `<span class="pv ${cls}"><b>${esc(p.name)}</b> −${p.amount}${arrow}`;
+  if (p.highGround) out += ' <span class="pv-note">high ground</span>';
   if (p.shield > 0) out += ` <span class="pv-note">(shield ${Math.min(p.amount, p.shield)})</span>`;
   if (p.kills) out += ' <span class="pv-kill">DOWN</span>';
   else out += ` <span class="pv-note">→ ${p.hpAfter} HP</span>`;
@@ -661,6 +685,8 @@ function skillEffectsText(skill) {
   if (skill.silence) bits.push(`Silenced ${skill.silence} turn${skill.silence > 1 ? 's' : ''}`);
   if (skill.vulnerable) bits.push(`Vulnerable +${skill.vulnerable.pct}%`);
   if (skill.push) bits.push(`knockback ${skill.push}`);
+  if (skill.pull) bits.push(`pull ${skill.pull}`);
+  if (skill.drain) bits.push(`drain ${Math.round(skill.drain * 100)}%`);
   return bits.length ? ` <span class="pv-note">· ${bits.join(', ')}</span>` : '';
 }
 
@@ -736,7 +762,12 @@ function computeHighlights() {
   const st = app.battle, ui = app.ui;
   if (!st || !ui) return;
   const u = R.activeUnit(st);
-  const hl = { move: {}, targets: {} };
+  const hl = { move: {}, targets: {}, threat: {} };
+  if (ui.showThreat && !st.result) {
+    for (const e of R.aliveUnits(st, 'enemy')) {
+      for (const k of R.threatTiles(st, e)) hl.threat[k] = true;
+    }
+  }
   if (u && u.team === 'player' && !st.result && !ui.busy) {
     if (!u.moved) {
       for (const k of R.reachableTiles(st, u.uid).keys()) hl.move[k] = true;
@@ -831,6 +862,7 @@ function refresh() {
 
   el.preview.innerHTML = previewHtml(st, ui, u);
   updateSpeedButton();
+  updateThreatButton();
 }
 
 // --- battle flow ---------------------------------------------------------------
@@ -1087,6 +1119,11 @@ function handleBattleKey(e) {
     moveCursor(arrows[e.key][0], arrows[e.key][1]);
     return;
   }
+  if (e.key.toLowerCase() === 't') {
+    e.preventDefault();
+    toggleThreat();
+    return;
+  }
   if (ui.busy || st.result || ui.resultShown || !u || u.team !== 'player') return;
   if (e.key === 'Enter' || e.key === ' ') {
     if (tag === 'BUTTON') return; // let focused buttons activate natively
@@ -1178,6 +1215,7 @@ function showBattle() {
     busy: true,
     finishing: false,
     fast: !!app.save.fast,
+    showThreat: false,
     timers: [],
     resultShown: false,
     cursor: null,
@@ -1197,6 +1235,7 @@ function showBattle() {
     btnUndo: $('#btn-undo'),
     btnEnd: $('#btn-end'),
     speedBtn: $('#speed-btn'),
+    threatBtn: $('#threat-btn'),
     activeCard: $('#active-card'),
     inspectCard: $('#inspect-card'),
     queueCard: $('#queue-card'),
@@ -1220,6 +1259,7 @@ function showBattle() {
   el.btnUndo.addEventListener('click', undoMoveNow);
   el.btnEnd.addEventListener('click', endTurnNow);
   el.speedBtn.addEventListener('click', toggleSpeed);
+  el.threatBtn.addEventListener('click', toggleThreat);
   window.addEventListener('keydown', handleBattleKey);
 
   window.scrollTo(0, 0);

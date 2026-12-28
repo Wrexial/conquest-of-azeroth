@@ -7,6 +7,7 @@ import {
   DIRS, key, inBounds, terrainAt, blocksMovement, reachableTiles, attackTargetsFrom,
   skillTargetsFrom, skillHitsFrom, calcDamage, shieldOf, moveRange,
   enemiesOf, getUnit, objectiveBoss, executeStep, dist, alliesOf, hasStatus,
+  terrainDamageMult,
 } from './rules.js';
 
 function effectiveHp(u) {
@@ -14,8 +15,9 @@ function effectiveHp(u) {
 }
 
 // How much is hitting `target` with an attack/skill of `power` worth?
-export function hitValue(attacker, target, power, skill) {
-  const { amount } = calcDamage(attacker, target, power);
+export function hitValue(attacker, target, power, skill, state = null) {
+  const bonus = state ? terrainDamageMult(state, attacker) : 1;
+  const { amount } = calcDamage(attacker, target, power, bonus);
   const ehp = effectiveHp(target);
   let v = Math.min(amount, ehp);
   if (amount >= ehp) v += 12; // killing blow
@@ -27,6 +29,8 @@ export function hitValue(attacker, target, power, skill) {
     if (skill.vulnerable && !has('vulnerable')) v += 2;
     if (skill.burn && !has('burn') && target.type !== 'fire') v += skill.burn.dmg * skill.burn.turns * 0.55;
     if (skill.push) v += 1.2;
+    if (skill.pull) v += 0.8;
+    if (skill.drain) v += Math.min(Math.round(amount * skill.drain), Math.max(0, attacker.maxHp - attacker.hp)) * 0.35;
   }
   return v;
 }
@@ -39,7 +43,7 @@ export function threatAt(state, unit, tile, enemies) {
   for (const e of enemies) {
     const reach = moveRange(e) + e.range;
     if (Math.abs(e.x - tile.x) + Math.abs(e.y - tile.y) > reach) continue;
-    const { amount } = calcDamage(e, unit, 1);
+    const { amount } = calcDamage(e, unit, 1, terrainDamageMult(state, e));
     threat += Math.min(amount, ehp) * 0.5;
   }
   return threat;
@@ -128,14 +132,14 @@ export function planAiTurn(state, uid) {
 
     if (u.acted) continue;
     for (const e of attackTargetsFrom(state, u, tile.x, tile.y)) {
-      consider(hitValue(u, e, 1, null) - penalty, tile, { type: 'attack', targetUid: e.uid });
+      consider(hitValue(u, e, 1, null, state) - penalty, tile, { type: 'attack', targetUid: e.uid });
     }
     if (skillReady) {
       for (const t of skillTargetsFrom(state, u, tile.x, tile.y)) {
         const hits = skillHitsFrom(state, u, tile.x, tile.y, t.x, t.y);
         if (hits.length === 0) continue;
         let value = 0;
-        for (const h of hits) value += hitValue(u, h, skill.power, skill);
+        for (const h of hits) value += hitValue(u, h, skill.power, skill, state);
         // Slight discount: a cooldown skill should be clearly better than a basic attack.
         consider(value * 0.94 - penalty, tile, { type: 'skill', x: t.x, y: t.y });
       }

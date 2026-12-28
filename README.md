@@ -20,7 +20,8 @@ learn the cycle and the eight realms fall in order.
 - **11 bosses you can field** (Patchwerk, Sindragosa, Al'Akir, Ragnaros, The Lich King,
   Illidan, C'Thun, Thunderaan, Yogg-Saron, Kil'jaeden, Deathwing) plus four minion types,
   each with its own stats and signature skill — plus-shape blasts, piercing beams and
-  lines, **cone** sweeps, self-centred auras, **knockback**.
+  lines, **cone** sweeps, self-centred auras, **knockback**, **pull**, and **drain**
+  (Illidan's Shear heals for 25% of damage dealt).
 - **Deep status play** — Slowed, **Burning** (damage over time; Fire bosses are immune),
   **Silenced** (no skills), **Vulnerable** (+25% damage taken), Shields, Rally and Windstep,
   all shown with remaining turns on the unit cards.
@@ -28,15 +29,18 @@ learn the cycle and the eight realms fall in order.
   and minion), drawn as element-tinted circular tokens on the war map, in the warband
   picker, on the battle board and in the turn order.
 - **Quality of life** — **↩ Undo** takes back a move before you act, a **Speed** toggle
-  makes enemy turns and animations 2.5× faster (remembered between sessions), and full
-  **keyboard play** (arrows move a gold cursor, Enter confirms, A/S/C/U/E for actions).
-- **4 champions** with one-use warband skills (Rally, Bulwark, Windstep, Mend), one per boss.
-  Late acts field **enemy champions** too — silence or kill them before their buffs land.
+  makes enemy turns and animations 2.5× faster (remembered between sessions), an enemy
+  **Threat** overlay shows every tile foes can hit next turn, and full **keyboard play**
+  (arrows move a gold cursor, Enter confirms, A/S/C/U/E/T for actions).
+- **4 champions** with one-use warband skills (Rally, Bulwark, Windstep, Mend — Mend also
+  cleanses Slow/Burn/Silence/Vulnerable), one per boss. Late acts field **enemy champions**
+  too — silence or kill them before their buffs land.
 - **Terrain that matters** — walls block line of sight, lava burns (Fire units heal on it),
-  rubble slows you down, and deep **water** blocks movement and knockback while beams
-  and ranged attacks still fly across it.
+  rubble slows you down, deep **water** blocks movement and knockback while beams and
+  ranged attacks still fly across it, and **high ground** gives +25% damage.
 - **Four objective types** — rout the enemy, assassinate the boss, **survive** a set number
-  of rounds, or **charge binding runes** by holding them at the end of each round.
+  of rounds (with **reinforcement waves**), or **charge binding runes** by holding them at
+  the end of each round.
 - **8 acts** with hand-built maps, escalating power and a "slay Deathwing" finale — the
   campaign teaches every element: Molten Core, Icecrown Citadel, Black Temple, Ahn'Qiraj,
   Throne of the Four Winds, Ulduar, Sunwell Plateau, Dragon Soul.
@@ -71,11 +75,13 @@ learn the cycle and the eight realms fall in order.
 **Statuses:** Slowed (−2 Move on its next turn), Burning (damage at the end of each of its
 own turns; Fire is immune), Silenced (no Boss or Champion Skills), Vulnerable (+25% damage
 taken), Shield (absorbs damage until broken), Rally (+30% ATK, 2 turns), Windstep (+2 Move,
-1 turn). Hover a skill target to preview damage *and* the statuses it will apply.
+1 turn). Mend heals 10 HP and cleanses Slowed, Burning, Silenced and Vulnerable. Hover a
+skill target to preview damage *and* the statuses it will apply.
 
 **Controls:** mouse/touch to select and target, or play entirely from the keyboard —
 arrow keys move the gold cursor (hover/inspect and preview follow it), `Enter`/`Space`
-confirms, `A` attack, `S` Boss Skill, `C` champion skill, `U` undo move, `E` end turn.
+confirms, `A` attack, `S` Boss Skill, `C` champion skill, `U` undo move, `E` end turn, `T` toggles
+the Threat overlay.
 `Esc` or right-click cancels targeting; hover (or tap) any unit to inspect it. The sidebar
 shows the active unit, the unit you're inspecting, this round's turn order and the battle
 log. The **Speed** button (top right of a battle) toggles 2.5× faster enemy turns. A full
@@ -115,9 +121,9 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 58 headless tests over the data, rules engine, AI and portrait set (`node --test`, no dependencies) |
+| `npm test` | 65 headless tests over the data, rules engine, AI and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
-| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle and the keyboard cursor), then seeds a full roster and checks the Ulduar act, Yogg's cone targeting and the capture-objective picker. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
+| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the keyboard cursor and the Threat overlay), then seeds a full roster and checks the Ulduar act, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
 The smoke test needs Chrome or Edge installed (override the path with `CHROME_PATH`).
 
@@ -148,7 +154,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    58 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, enemy champions, AI, previews, portraits)
+tests/engine.test.mjs    65 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, waves, enemy champions, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -159,7 +165,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.4. The full design document — pillars, systems spec,
+The current build is v0.5. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

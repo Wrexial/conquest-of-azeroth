@@ -310,6 +310,19 @@ async function main() {
           throw new Error(`keyboard cursor did not move: ${JSON.stringify({ curBefore, curAfter })}`);
         }
         log('   keyboard cursor: ArrowRight moved the cursor');
+
+        // Threat overlay: shows tiles enemies can attack next turn, and toggles off again.
+        await cdp.eval(`document.querySelector('#threat-btn').click()`);
+        await sleep(120);
+        const threat = await cdp.eval(`(() => { const { app } = window.__conquest; return { on: app.ui.showThreat, tiles: Object.keys(app.ui.hl.threat || {}).length, pressed: document.querySelector('#threat-btn').getAttribute('aria-pressed') }; })()`);
+        if (!threat.on || threat.tiles === 0 || threat.pressed !== 'true') {
+          throw new Error(`threat overlay failed: ${JSON.stringify(threat)}`);
+        }
+        await cdp.eval(`document.querySelector('#threat-btn').click()`);
+        await sleep(80);
+        const threatOff = await cdp.eval(`window.__conquest.app.ui.showThreat`);
+        if (threatOff !== false) throw new Error('threat overlay did not toggle off');
+        log(`   threat overlay: ${threat.tiles} threatened tiles, toggled off`);
       }
 
       let previewShot = false;
@@ -495,6 +508,12 @@ async function main() {
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === "Ahn'Qiraj"`), 5000, 'Ahn\'Qiraj picker');
       const capObj = await cdp.eval(`document.querySelector('.objective-line')?.innerText || ''`);
       if (!/runes/i.test(capObj)) throw new Error(`capture objective not explained on picker: ${capObj}`);
+      // Act 5's picker should list its reinforcement waves.
+      await cdp.eval(`location.hash = '#/squad/four-winds'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Throne of the Four Winds'`), 5000, 'Four Winds picker');
+      const waveNote = await cdp.eval(`document.querySelector('.wave-note')?.innerText || ''`);
+      if (!/round 3/i.test(waveNote) || !/round 5/i.test(waveNote)) throw new Error(`wave note missing on Four Winds picker: ${waveNote}`);
+      log('   picker objectives: capture text + reinforcement waves shown');
       await cdp.eval(`location.hash = '#/squad/ulduar'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Ulduar'`), 5000, 'Ulduar picker again');
       await sleep(200);

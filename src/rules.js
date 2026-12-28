@@ -9,8 +9,8 @@ import {
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MAX_ROUNDS = 80;
 
-const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough', 'w': 'water' };
-const TERRAIN_COST = { floor: 1, rough: 2, lava: 2 };
+const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough', 'w': 'water', '^': 'high' };
+const TERRAIN_COST = { floor: 1, rough: 2, lava: 2, high: 1 };
 
 export const key = (x, y) => `${x},${y}`;
 export const parseKey = (k) => k.split(',').map(Number);
@@ -31,6 +31,10 @@ export const blocksMovement = (state, x, y) => {
   const t = terrainAt(state, x, y);
   return t === 'wall' || t === 'water';
 };
+// Units standing on high ground deal +25% damage. This multiplies the whole
+// attack (melee or skill), so previews and AI scores include it automatically.
+export const HIGH_GROUND_BONUS = 1.25;
+export const terrainDamageMult = (state, u) => (terrainAt(state, u.x, u.y) === 'high' ? HIGH_GROUND_BONUS : 1);
 export const unitAt = (state, x, y) => state.units.find(u => u.alive && u.x === x && u.y === y) || null;
 export const objectiveBoss = (state) => state.units.find(u => u.team === 'enemy' && u.isBoss) || null;
 
@@ -140,6 +144,7 @@ export function createBattle({ stageId, squad, linkMap = {} }) {
     objective: stage.objective, result: null, log: [],
     runes: (stage.runes || []).map(([x, y]) => ({ x, y })),
     progress: 0,
+    waves: (stage.waves || []).map(w => ({ ...w, spawned: false })),
   };
   startRound(state);
   return state;
@@ -153,7 +158,51 @@ function log(state, text) {
 // ---------------------------------------------------------------------------
 // Turn flow
 // ---------------------------------------------------------------------------
+// Nearest walkable, unoccupied tile to (x,y) — used to place wave spawns when
+// their preferred tile is blocked or already occupied.
+function freeTileNear(state, x, y) {
+  for (let radius = 0; radius < Math.max(state.w, state.h); radius++) {
+    const cands = [];
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) !== radius) continue;
+        const nx = x + dx, ny = y + dy;
+        if (!inBounds(state, nx, ny)) continue;
+        if (blocksMovement(state, nx, ny)) continue;
+        if (unitAt(state, nx, ny)) continue;
+        cands.push({ x: nx, y: ny });
+      }
+    }
+    if (cands.length) {
+      cands.sort((a, b) => a.y - b.y || a.x - b.x);
+      return cands[0];
+    }
+  }
+  return null;
+}
+
+// Spawns any reinforcement waves scheduled for the current round.
+function spawnWavesForRound(state) {
+  for (const wave of state.waves) {
+    if (wave.spawned || wave.round > state.round) continue;
+    wave.spawned = true;
+    const spawned = [];
+    for (const e of wave.enemies) {
+      const tile = freeTileNear(state, e.x, e.y);
+      if (!tile) continue;
+      const uid = `e${state.units.filter(u => u.team === 'enemy').length}`;
+      state.units.push(makeUnit({
+        uid, bossId: e.boss, team: 'enemy', x: tile.x, y: tile.y,
+        scale: state.stage.scale, isBoss: !!e.isBoss, championId: e.championId || null,
+      }));
+      spawned.push(BOSSES[e.boss].name);
+    }
+    if (spawned.length) log(state, `Reinforcements arrive: ${spawned.join(', ')}.`);
+  }
+}
+
 function startRound(state) {
+  spawnWavesForRound(state);
   state.order = state.units
     .filter(u => u.alive)
     .sort((a, b) => (b.spd - a.spd)
@@ -338,6 +387,53 @@ export function attackTargets(state, uid) {
   return attackTargetsFrom(state, u, u.x, u.y);
 }
 
+// All tiles `unit` could hit next turn with a basic attack: every tile it can
+// move to (ignoring its current moved flag) plus its attack range from there.
+// Used by the optional Threat overlay so players can see enemy reach.
+export function threatTiles(state, unit) {
+  if (!unit || !unit.alive) return [];
+  const max = moveRange(unit);
+  const best = new Map([[key(unit.x, unit.y), 0]]);
+  const frontier = [{ x: unit.x, y: unit.y, cost: 0 }];
+  while (frontier.length) {
+    let bi = 0;
+    for (let i = 1; i < frontier.length; i++) if (frontier[i].cost < frontier[bi].cost) bi = i;
+    const cur = frontier.splice(bi, 1)[0];
+    if (cur.cost > best.get(key(cur.x, cur.y))) continue;
+    for (const [dx, dy] of DIRS) {
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (!inBounds(state, nx, ny) || blocksMovement(state, nx, ny)) continue;
+      const occ = unitAt(state, nx, ny);
+      if (occ && occ.team !== unit.team) continue; // enemies block movement
+      const nc = cur.cost + TERRAIN_COST[terrainAt(state, nx, ny)];
+      if (nc > max) continue;
+      if (nc < (best.get(key(nx, ny)) ?? Infinity)) {
+        best.set(key(nx, ny), nc);
+        frontier.push({ x: nx, y: ny, cost: nc });
+      }
+    }
+  }
+  const positions = [];
+  for (const [k] of best) {
+    const [x, y] = parseKey(k);
+    const occ = unitAt(state, x, y);
+    if (occ && occ.uid !== unit.uid) continue; // cannot stop on another unit
+    positions.push({ x, y });
+  }
+  const out = new Set();
+  for (const p of positions) {
+    for (let y = 0; y < state.h; y++) {
+      for (let x = 0; x < state.w; x++) {
+        const d = Math.abs(x - p.x) + Math.abs(y - p.y);
+        if (d === 0 || d > unit.range) continue;
+        if (unit.range > 1 && !hasLos(state, p.x, p.y, x, y)) continue;
+        out.add(key(x, y));
+      }
+    }
+  }
+  return [...out];
+}
+
 // Tiles of a cone aimed along one cardinal direction: 1 tile wide at distance 1,
 // then 3 tiles wide (perpendicular offset -1, 0, +1) up to `length` tiles away.
 // Each of the three sub-rays stops at walls (and walls never get added).
@@ -462,11 +558,11 @@ export function skillHitsFrom(state, u, ox, oy, tx, ty) {
 // ---------------------------------------------------------------------------
 // Damage & effects
 // ---------------------------------------------------------------------------
-export function calcDamage(attacker, target, power = 1) {
+export function calcDamage(attacker, target, power = 1, bonus = 1) {
   const mult = typeMult(attacker.type, target.type);
   const vuln = statusOf(target, 'vulnerable');
   const vulnMul = vuln ? 1 + vuln.pct / 100 : 1;
-  const raw = effAtk(attacker) * power * mult * (1 - target.def / (target.def + 40)) * vulnMul;
+  const raw = effAtk(attacker) * power * mult * (1 - target.def / (target.def + 40)) * vulnMul * bonus;
   return { amount: Math.max(1, Math.round(raw)), mult };
 }
 
@@ -482,11 +578,11 @@ function absorbShield(u, incoming) {
   return rest;
 }
 
-function damageUnit(attacker, target, power, events) {
-  const { amount, mult } = calcDamage(attacker, target, power);
+function damageUnit(state, attacker, target, power, events) {
+  const { amount, mult } = calcDamage(attacker, target, power, terrainDamageMult(state, attacker));
   const toHp = absorbShield(target, amount);
   target.hp = Math.max(0, target.hp - toHp);
-  events.push({ type: 'damage', uid: target.uid, x: target.x, y: target.y, amount, toHp, mult });
+  events.push({ type: 'damage', uid: target.uid, x: target.x, y: target.y, amount, toHp, mult, high: terrainDamageMult(state, attacker) > 1 });
   let killed = false;
   if (target.hp === 0 && target.alive) {
     target.alive = false;
@@ -516,7 +612,7 @@ export function performAttack(state, uid, targetUid) {
   if (!attackTargetsFrom(state, u, u.x, u.y).some(e => e.uid === targetUid)) return [];
 
   const events = [];
-  const res = damageUnit(u, target, 1, events);
+  const res = damageUnit(state, u, target, 1, events);
   const tag = res.mult > 1 ? ' — super effective!' : res.mult < 1 ? ' — resisted.' : '';
   log(state, `${u.name} hits ${target.name} for ${res.amount}${tag}`);
   if (res.killed) log(state, `${target.name} falls.`);
@@ -555,6 +651,27 @@ function pushUnit(state, target, origin, steps, events) {
   return true;
 }
 
+// Drags a unit `steps` tiles toward `origin` (the larger axis wins). Stops
+// early if anything blocks the way. Returns true if the unit moved at all.
+function pullUnit(state, target, origin, steps, events) {
+  const dx = origin.x - target.x, dy = origin.y - target.y;
+  if (dx === 0 && dy === 0) return false;
+  let sx = 0, sy = 0;
+  if (Math.abs(dx) >= Math.abs(dy)) sx = Math.sign(dx); else sy = Math.sign(dy);
+  const fromX = target.x, fromY = target.y;
+  let moved = 0;
+  for (let i = 0; i < steps; i++) {
+    const nx = target.x + sx, ny = target.y + sy;
+    if (!inBounds(state, nx, ny)) break;
+    if (blocksMovement(state, nx, ny)) break;
+    if (unitAt(state, nx, ny)) break;
+    target.x = nx; target.y = ny; moved += 1;
+  }
+  if (moved === 0) return false;
+  events.push({ type: 'pull', uid: target.uid, x: target.x, y: target.y, fromX, fromY });
+  return true;
+}
+
 export function useBossSkill(state, uid, tile) {
   const u = validateTurn(state, uid);
   if (!u || u.skillCd > 0 || hasStatus(u, 'silence')) return [];
@@ -567,12 +684,21 @@ export function useBossSkill(state, uid, tile) {
   const events = [];
   const origin = { x: u.x, y: u.y };
   const statuses = skillStatuses(skill);
+  let drained = 0;
   for (const t of targets) {
-    const res = damageUnit(u, t, skill.power, events);
+    const res = damageUnit(state, u, t, skill.power, events);
     if (res.killed) log(state, `${t.name} falls.`);
+    if (skill.drain && res.amount > 0) {
+      const before = u.hp;
+      u.hp = Math.min(u.maxHp, u.hp + Math.round(res.amount * skill.drain));
+      drained += u.hp - before;
+    }
     if (!t.alive) continue;
     if (skill.push && pushUnit(state, t, origin, skill.push, events)) {
       log(state, `${t.name} is thrown back.`);
+    }
+    if (skill.pull && pullUnit(state, t, origin, skill.pull, events)) {
+      log(state, `${t.name} is dragged closer.`);
     }
     for (const st of statuses) {
       if (st.kind === 'burn' && t.type === 'fire') continue; // Fire bosses cannot burn
@@ -582,6 +708,10 @@ export function useBossSkill(state, uid, tile) {
         ? { type: 'slow', uid: t.uid, x: t.x, y: t.y }
         : { type: 'status', kind: st.kind, uid: t.uid, x: t.x, y: t.y });
     }
+  }
+  if (drained > 0) {
+    events.push({ type: 'heal', uid: u.uid, x: u.x, y: u.y, amount: drained });
+    log(state, `${u.name} drains ${drained} HP.`);
   }
   log(state, `${u.name} uses ${skill.name} — ${targets.length} target${targets.length > 1 ? 's' : ''} hit.`);
   u.acted = true;
@@ -618,6 +748,11 @@ export function useChampionSkill(state, uid) {
       const before = ally.hp;
       ally.hp = Math.min(ally.maxHp, ally.hp + eff.value);
       if (ally.hp > before) events.push({ type: 'heal', uid: ally.uid, x: ally.x, y: ally.y, amount: ally.hp - before });
+      if (eff.cleanse) {
+        const beforeCount = ally.statuses.length;
+        ally.statuses = ally.statuses.filter(s => !['slow', 'burn', 'silence', 'vulnerable'].includes(s.kind));
+        if (ally.statuses.length !== beforeCount) events.push({ type: 'cleanse', uid: ally.uid, x: ally.x, y: ally.y });
+      }
     }
   }
   log(state, `${champ.name} invokes ${eff.name}.`);
@@ -691,13 +826,15 @@ export function executeStep(state, step, uid) {
 // ---------------------------------------------------------------------------
 // Previews (used by the UI to show predicted damage before committing)
 // ---------------------------------------------------------------------------
-function makePreview(attacker, target, power) {
-  const { amount, mult } = calcDamage(attacker, target, power);
+function makePreview(state, attacker, target, power) {
+  const bonus = terrainDamageMult(state, attacker);
+  const { amount, mult } = calcDamage(attacker, target, power, bonus);
   const shield = shieldOf(target);
   const toHp = Math.max(0, amount - shield);
   return {
     uid: target.uid, name: target.name, type: target.type,
     amount, toHp, mult, shield,
+    highGround: bonus > 1,
     kills: toHp >= target.hp,
     hpAfter: Math.max(0, target.hp - toHp),
   };
@@ -707,7 +844,7 @@ export function previewAttack(state, uid, targetUid) {
   const u = getUnit(state, uid);
   const t = getUnit(state, targetUid);
   if (!u || !t) return null;
-  return makePreview(u, t, 1);
+  return makePreview(state, u, t, 1);
 }
 
 export function previewSkill(state, uid, tile) {
@@ -715,7 +852,7 @@ export function previewSkill(state, uid, tile) {
   if (!u) return [];
   const skill = BOSSES[u.bossId].skill;
   return skillHitsFrom(state, u, u.x, u.y, tile.x, tile.y)
-    .map(t => makePreview(u, t, skill.power));
+    .map(t => makePreview(state, u, t, skill.power));
 }
 
 export function previewChampionSkill(state, uid) {

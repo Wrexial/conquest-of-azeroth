@@ -6,7 +6,7 @@ import {
   TYPES, TYPE_ORDER, MAP_W, MAP_H, typeMult, objectiveText,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
-import { planAiTurn, runAiTurn, simulateBattle } from '../src/ai.js';
+import { planAiTurn, runAiTurn, simulateBattle, hitValue } from '../src/ai.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -43,7 +43,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
     assert.equal(s.terrain.length, MAP_H, `${s.id}: row count`);
     s.terrain.forEach((row, y) => {
       assert.equal(row.length, MAP_W, `${s.id}: row ${y} width`);
-      for (const ch of row) assert.ok('. # ~ % w'.includes(ch), `${s.id}: bad char ${ch}`);
+      for (const ch of row) assert.ok('. # ~ % w ^'.includes(ch), `${s.id}: bad char ${ch}`);
     });
     const walkable = (x, y) => s.terrain[y][x] !== '#' && s.terrain[y][x] !== 'w';
 
@@ -73,6 +73,18 @@ test('data: every stage map is well formed and spawns are valid', () => {
     assert.ok(!STARTER_BOSSES.includes(s.reward), `${s.id}: reward should not be a starter`);
     assert.ok(['rout', 'assassinate', 'survive', 'capture'].includes(s.objective.type), `${s.id}: objective type`);
     if (s.objective.type === 'survive') assert.ok(s.objective.rounds >= 1, `${s.id}: survive needs rounds`);
+    if (s.waves) {
+      assert.ok(Array.isArray(s.waves) && s.waves.length >= 1, `${s.id}: waves must be a list`);
+      for (const w of s.waves) {
+        assert.ok(Number.isInteger(w.round) && w.round >= 2, `${s.id}: wave needs a future round`);
+        assert.ok(Array.isArray(w.enemies) && w.enemies.length >= 1, `${s.id}: wave needs enemies`);
+        for (const e of w.enemies) {
+          assert.ok(BOSSES[e.boss], `${s.id}: wave boss ${e.boss}`);
+          assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${s.id}: wave enemy in bounds`);
+          if (e.championId) assert.ok(CHAMPION_BY_ID[e.championId], `${s.id}: wave champion ${e.championId}`);
+        }
+      }
+    }
     if (s.objective.type === 'capture') {
       assert.ok(s.objective.need >= 1, `${s.id}: capture needs a target`);
       assert.ok(Array.isArray(s.runes) && s.runes.length >= 2, `${s.id}: capture needs runes`);
@@ -108,6 +120,8 @@ test('data: bosses and champions are internally consistent', () => {
     if (b.skill.shape === 'self') assert.ok(b.skill.radius >= 1, `${b.id}: self skills need a radius`);
     if (b.skill.burn) assert.ok(b.skill.burn.dmg > 0 && b.skill.burn.turns >= 1, `${b.id}: burn needs dmg and turns`);
     if (b.skill.push) assert.ok(b.skill.push >= 1, `${b.id}: push must be at least 1`);
+    if (b.skill.pull) assert.ok(b.skill.pull >= 1, `${b.id}: pull must be at least 1`);
+    if (b.skill.drain) assert.ok(b.skill.drain > 0 && b.skill.drain <= 1, `${b.id}: drain must be a fraction`);
     if (b.skill.silence) assert.ok(b.skill.silence >= 1, `${b.id}: silence needs turns`);
   }
   const champIds = new Set();
@@ -1524,4 +1538,200 @@ test('AI: an enemy champion uses its once-per-battle skill when the warband clos
   for (const st of steps) R.executeStep(s, st, 'e0');
   assert.equal(dw.championUsed, true);
   assert.ok(R.hasStatus(R.getUnit(s, 'e1'), 'atkUp'), 'all enemy allies gain Rally');
+});
+
+// ---------------------------------------------------------------------------
+// v0.5 mechanics: high ground, drain/cleanse/pull, reinforcement waves, threat
+// ---------------------------------------------------------------------------
+test('high ground: units standing on it deal +25% damage and previews show it', () => {
+  const s = fresh('black-temple', [
+    { bossId: 'patchwerk', championId: null },
+    { bossId: 'ragnaros', championId: null },
+  ]);
+  noStatuses(s);
+  assert.equal(R.terrainAt(s, 4, 3), 'high', 'Black Temple has a high-ground dais');
+  assert.equal(R.terrainAt(s, 4, 2), 'floor');
+  assert.equal(R.terrainDamageMult(s, { x: 4, y: 3 }), R.HIGH_GROUND_BONUS);
+  assert.equal(R.terrainDamageMult(s, { x: 4, y: 2 }), 1);
+
+  const patch = place(s, 'p0', 4, 3); // on the high ground
+  const target = place(s, 'e0', 4, 2);
+  R._debugSetActive(s, 'p0');
+  const lowExpected = R.calcDamage(patch, target, 1, 1).amount;
+  const highExpected = R.calcDamage(patch, target, 1, R.HIGH_GROUND_BONUS).amount;
+  assert.ok(highExpected > lowExpected, 'high ground increases damage');
+
+  const preview = R.previewAttack(s, 'p0', 'e0');
+  assert.equal(preview.amount, highExpected);
+  assert.equal(preview.highGround, true);
+  const ev = R.performAttack(s, 'p0', 'e0');
+  assert.equal(ev[0].amount, highExpected);
+  assert.equal(ev[0].high, true);
+
+  // Lower the attacker: damage drops back down and previews flag it as low ground.
+  const s2 = fresh('black-temple', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s2);
+  place(s2, 'p0', 4, 2);
+  place(s2, 'e0', 4, 3);
+  R._debugSetActive(s2, 'p0');
+  const lowPreview = R.previewAttack(s2, 'p0', 'e0');
+  assert.equal(lowPreview.amount, R.calcDamage(R.getUnit(s2, 'p0'), R.getUnit(s2, 'e0'), 1, 1).amount);
+  assert.equal(lowPreview.highGround, false);
+});
+
+test('Deathwing: Cataclysm drags surviving enemies one tile closer and stops at blockers', () => {
+  const s = fresh('dragon-soul', [{ bossId: 'deathwing', championId: null }]);
+  noStatuses(s);
+  place(s, 'p0', 2, 8);
+  const target = place(s, 'e1', 4, 8); // flamewaker, kept alive to test the pull
+  target.maxHp = 120; target.hp = 120;
+  place(s, 'e0', 8, 3); place(s, 'e2', 8, 5); place(s, 'e3', 9, 4); place(s, 'e4', 9, 6);
+  R._debugSetActive(s, 'p0');
+  const ev = R.useBossSkill(s, 'p0', { x: 4, y: 8 });
+  assert.ok(ev.some(e => e.type === 'damage' && e.uid === 'e1'));
+  assert.ok(ev.some(e => e.type === 'pull' && e.uid === 'e1'));
+  assert.deepEqual([target.x, target.y], [3, 8], 'dragged one tile toward Deathwing');
+  assert.ok(s.log.some(l => l.text.includes('dragged closer')));
+
+  // A blocker stops the pull (and the blocker itself cannot be dragged into the caster).
+  const s2 = fresh('dragon-soul', [{ bossId: 'deathwing', championId: null }]);
+  noStatuses(s2);
+  place(s2, 'p0', 2, 8);
+  const t2 = place(s2, 'e1', 4, 8);
+  const blocker = place(s2, 'e2', 3, 8);
+  t2.maxHp = 120; t2.hp = 120; blocker.maxHp = 120; blocker.hp = 120;
+  place(s2, 'e0', 8, 3); place(s2, 'e3', 9, 4); place(s2, 'e4', 9, 6);
+  R._debugSetActive(s2, 'p0');
+  const ev2 = R.useBossSkill(s2, 'p0', { x: 4, y: 8 });
+  assert.equal(ev2.filter(e => e.type === 'pull').length, 0, 'both pulls were blocked');
+  assert.deepEqual([t2.x, t2.y], [4, 8]);
+  assert.deepEqual([blocker.x, blocker.y], [3, 8]);
+});
+
+test('Illidan: Shear drains 25% of the damage dealt to heal himself, capped at max HP', () => {
+  const s = fresh('molten-core', [{ bossId: 'illidan', championId: null }]);
+  noStatuses(s);
+  const illidan = place(s, 'p0', 4, 8);
+  const target = place(s, 'e0', 5, 8); // Ragnaros, adjacent
+  place(s, 'e1', 8, 3); place(s, 'e2', 8, 4);
+  target.maxHp = 200; target.hp = 200;
+  illidan.hp = 10;
+  R._debugSetActive(s, 'p0');
+  const ev = R.useBossSkill(s, 'p0', { x: 5, y: 8 });
+  const dmg = ev.find(e => e.type === 'damage' && e.uid === 'e0').amount;
+  const heal = Math.round(dmg * 0.25);
+  assert.ok(heal > 0);
+  assert.equal(illidan.hp, 10 + heal);
+  assert.ok(ev.some(e => e.type === 'heal' && e.uid === 'p0' && e.amount === heal));
+
+  // Near full health the drain is capped.
+  const s2 = fresh('molten-core', [{ bossId: 'illidan', championId: null }]);
+  noStatuses(s2);
+  const ill2 = place(s2, 'p0', 4, 8);
+  const t2 = place(s2, 'e0', 5, 8);
+  place(s2, 'e1', 8, 3); place(s2, 'e2', 8, 4);
+  t2.maxHp = 200; t2.hp = 200;
+  ill2.hp = ill2.maxHp - 1;
+  R._debugSetActive(s2, 'p0');
+  const ev2 = R.useBossSkill(s2, 'p0', { x: 5, y: 8 });
+  assert.equal(ill2.hp, ill2.maxHp);
+  assert.ok(ev2.some(e => e.type === 'heal' && e.uid === 'p0' && e.amount === 1));
+});
+
+test('Mend cleanses Slow, Burn, Silence and Vulnerable but keeps buffs and shields', () => {
+  const s = fresh('molten-core', [
+    { bossId: 'patchwerk', championId: 'oren' },
+    { bossId: 'sindragosa', championId: null },
+  ]);
+  noStatuses(s);
+  const caster = R.getUnit(s, 'p0');
+  const ally = R.getUnit(s, 'p1');
+  caster.hp = caster.maxHp - 20;
+  caster.statuses = [{ kind: 'slow', turns: 1 }, { kind: 'burn', dmg: 6, turns: 2 }];
+  ally.hp = ally.maxHp - 20;
+  ally.statuses = [
+    { kind: 'silence', turns: 1 }, { kind: 'vulnerable', pct: 25, turns: 2 },
+    { kind: 'shield', amount: 10 }, { kind: 'atkUp', pct: 30, turns: 2 },
+  ];
+  R._debugSetActive(s, 'p0');
+  const ev = R.useChampionSkill(s, 'p0');
+
+  assert.equal(R.hasStatus(caster, 'slow'), false);
+  assert.equal(R.hasStatus(caster, 'burn'), false);
+  assert.equal(R.hasStatus(ally, 'silence'), false);
+  assert.equal(R.hasStatus(ally, 'vulnerable'), false);
+  assert.equal(R.shieldOf(ally), 10, 'Shield is not a debuff');
+  assert.ok(R.hasStatus(ally, 'atkUp'), 'Rally is not a debuff');
+  assert.equal(ally.hp, ally.maxHp - 10, 'still healed for 10');
+  assert.equal(caster.hp, caster.maxHp - 10);
+  assert.equal(ev.filter(e => e.type === 'cleanse').length, 2);
+});
+
+test('reinforcement waves spawn at the start of their round, once, with unique uids and no stacked units', () => {
+  const s = fresh('four-winds', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  const stage = STAGE_BY_ID['four-winds'];
+  assert.ok(stage.waves && stage.waves.length === 2);
+  assert.equal(s.units.filter(u => u.team === 'enemy').length, 5);
+  assert.equal(s.waves.length, 2);
+  assert.ok(s.waves.every(w => !w.spawned));
+
+  // Occupy the preferred tile of the first wave's Stormcaller.
+  place(s, 'e0', 9, 0);
+  endRound(s);
+  assert.equal(s.round, 2);
+  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 5, 'no wave in round 2');
+
+  endRound(s);
+  assert.equal(s.round, 3);
+  const alive3 = s.units.filter(u => u.alive);
+  assert.equal(alive3.filter(u => u.team === 'enemy').length, 7, 'wave of 2 arrived in round 3');
+  const cells = new Set(alive3.map(u => `${u.x},${u.y}`));
+  assert.equal(cells.size, alive3.length, 'no two living units share a tile');
+  const uids = s.units.map(u => u.uid);
+  assert.equal(new Set(uids).size, uids.length, 'uids stay unique');
+  assert.ok(s.log.some(l => l.text.includes('Reinforcements arrive')));
+  assert.equal(s.waves[0].spawned, true);
+  assert.equal(s.waves[1].spawned, false);
+
+  endRound(s);
+  assert.equal(s.round, 4);
+  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 7, 'no wave in round 4');
+  endRound(s);
+  assert.equal(s.round, 5);
+  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 8, 'wave of 1 arrived in round 5');
+  assert.equal(s.waves[1].spawned, true);
+});
+
+test('threatTiles marks every tile an enemy could attack next turn from reachable positions', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  // Open floor so the threat envelope is a clean Manhattan diamond.
+  s.terrain = Array.from({ length: s.h }, () => Array(s.w).fill('floor'));
+  for (const u of s.units) u.alive = false;
+  const rag = R.getUnit(s, 'e0'); // Ragnaros: move 3, range 1
+  rag.alive = true; rag.hp = rag.maxHp; rag.x = 4; rag.y = 4;
+  const p = R.getUnit(s, 'p0');
+  p.alive = true; p.hp = p.maxHp; p.x = 0; p.y = 0;
+
+  const keys = new Set(R.threatTiles(s, rag));
+  // Move 3 + range 1 => every tile within Manhattan 4 of (4,4).
+  for (const [x, y] of [[4, 8], [0, 4], [8, 4], [4, 0], [5, 7], [4, 4]]) {
+    assert.ok(keys.has(`${x},${y}`), `(${x},${y}) should be threatened`);
+  }
+  for (const [x, y] of [[0, 0], [8, 8], [2, 8], [7, 0]]) {
+    assert.ok(!keys.has(`${x},${y}`), `(${x},${y}) is out of reach`);
+  }
+});
+
+test('AI: hitValue includes high-ground damage and Drain healing', () => {
+  const s = fresh('black-temple', [{ bossId: 'illidan', championId: null }]);
+  noStatuses(s);
+  const illidan = place(s, 'p0', 4, 3); // high ground
+  const target = R.getUnit(s, 'e0');
+  target.x = 4; target.y = 2;
+  const high = hitValue(illidan, target, BOSSES.illidan.skill.power, BOSSES.illidan.skill, s);
+  illidan.x = 4; illidan.y = 2;
+  const low = hitValue(illidan, target, BOSSES.illidan.skill.power, BOSSES.illidan.skill, s);
+  assert.ok(high > low, 'high ground and drain both raise the value of the hit');
 });

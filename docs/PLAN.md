@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **8 Acts** in v0.4 (room for 8–10 more in later milestones) |
+| 17 kingdoms | **8 Acts** in v0.5 (room for 8–10 more in later milestones) |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -63,7 +63,8 @@ bonding*. WoW raid bosses already are:
 - **10 × 9 tile grid**, 4-directional movement. Tiles: floor, **wall** (blocks movement
   and line of sight), **lava** (costs 2 movement; 5 damage at end of turn, unless Fire,
   which heals 3), **rubble** (costs 2 movement), **water** (impassable to movement and
-  knockback, but does not block line of sight — beams and ranged attacks cross it).
+  knockback, but does not block line of sight — beams and ranged attacks cross it), and
+  **high ground** (a raised dais; units standing on it deal +25% damage — Acts 3 and 7).
 - **Initiative:** every alive unit acts once per round in descending **Speed** order
   (players win ties). Dead units are skipped, rounds continue until a side wins.
 - **On its turn a unit may move once and act once, in either order.** Acting options:
@@ -76,12 +77,15 @@ bonding*. WoW raid bosses already are:
   - **Champion Skill** — one use per battle, affects the whole warband (`Rally`, `Bulwark`,
     `Windstep`, `Mend`).
   - **Champion Skill** — one use per battle, affects the whole warband (`Rally`, `Bulwark`,
-    `Windstep`, `Mend`). Enemy units in late acts can carry champions too and the AI uses
-    them once the warbands close in.
+    `Windstep`, `Mend` — Mend also cleanses Slow/Burn/Silence/Vulnerable). Enemy units in
+    late acts can carry champions too and the AI uses them once the warbands close in.
 - **Objectives:** `rout` (defeat every enemy), `assassinate` (slay the stage boss),
-  `survive` (keep a unit alive for `rounds` full rounds — Act 5), and `capture` (charge
-  rune tiles: at the end of each round, every rune occupied by a player unit and no enemy
-  adds 1 progress; reach `need` — Act 4). Defeating every enemy always wins as well.
+  `survive` (keep a unit alive for `rounds` full rounds — Act 5, with reinforcement waves
+  arriving at the start of rounds 3 and 5), and `capture` (charge rune tiles: at the end
+  of each round, every rune occupied by a player unit and no enemy adds 1 progress; reach
+  `need` — Act 4). Defeating every enemy always wins as well.
+- **Skills can also move or sustain:** knockback, **pull** (Deathwing drags enemies one
+  tile closer), and **drain** (Illidan heals for 25% of Shear damage dealt).
 - **Enemies block movement; allies can be moved through but not stood on.**
 - **No RNG in combat** — every number is deterministic and previewed before you commit.
 - **QoL**: `↩ Undo` (before acting), a **Speed** toggle in the battle header that scales
@@ -162,11 +166,12 @@ applies Vulnerable +25% for 2 turns).
 
 **Champions** (assigned per battle, one boss each): Kaelen *Rally* (+30% ATK, 2 turns),
 Brenna *Bulwark* (10-point shield), Sable *Windstep* (+2 Move, 1 turn), Oren *Mend*
-(heal 10). `SQUAD_CAP = 4` for the MVP; every boss may fight in every act.
+(heal 10 + cleanse). `SQUAD_CAP = 4` for the MVP; every boss may fight in every act.
 
 ### 4.4 Formulas
 
-- **Damage** = `round(ATK × power × elementMult × (1 − DEF / (DEF + 40)))`, minimum 1.
+- **Damage** = `round(ATK × power × elementMult × (1 − DEF / (DEF + 40)) × vulnerability × terrain)`, minimum 1.
+  `terrain` is 1.25 when the attacker stands on high ground, otherwise 1.
 - **Link**: effective HP/ATK = `round(base × (1 + link/100 × 0.4))` (player units only).
 - **Enemy scaling**: act `scale` multiplies enemy HP and ATK (Act 1 = 0.85, then
   1.0 → 1.05 → 1.1 → 1.15).
@@ -188,8 +193,8 @@ A deterministic, utility-based planner (`src/ai.js`). For each of the unit's leg
 tiles and actions it scores expected damage (capped at the target's remaining HP,
 bonus for kills and bosses, bonus for applying Slow), minus a threat penalty for
 ending the turn in reach of enemies, minus terrain costs. If no attack is available it
-advances along a BFS distance field toward the objective (all enemies, or just the
-stage boss on assassinate acts) — progress beats safety there so units never freeze
+advances along a BFS distance field toward the objective (all enemies, just the
+stage boss on assassinate acts, or the free rune tiles on capture acts) — progress beats safety there so units never freeze
 at a lava moat or on the edge of enemy range. Tie-breaks are fixed, so battles are
 reproducible and testable.
 
@@ -203,7 +208,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.4 — shipped)
+## 5. Scope (v0.5 — shipped)
 
 **In**
 - 8 acts with hand-built maps, distinct enemy compositions, escalating power and four
@@ -211,18 +216,24 @@ reproducible and testable.
   enemy side, and every act after the first ships with an owned counter to its host
   (enforced by tests).
 - 11 player-usable bosses + 4 minion bosses, 4 champions, 5 Boss Skill shapes (single,
-  burst, self, line, cone), 4 champion skills, knockback, 6 statuses (Slow, Burn, Silence,
-  Vulnerable, Shield, +ATK/Haste), 4 terrain types (floor, wall, lava, rubble, water).
+  burst, self, line, cone), 4 champion skills (Mend cleanses debuffs), knockback, **pull**
+  and **drain** skill effects, 6 statuses (Slow, Burn, Silence, Vulnerable, Shield,
+  +ATK/Haste), 5 terrain types (floor, wall, lava, rubble, water) plus **high ground**.
+- **Reinforcement waves** (Act 5 spawns ghouls at round 3 and a Stormcaller at round 5,
+  with nearest-free-tile placement, one-shot wave tracking and battle-log notices).
 - **Enemy champions** in late acts (Sunwell's Oren-led Cultist, Dragon Soul's Kaelen-led
   Deathwing) with AI use of champion skills and UI display in the picker and unit cards.
 - **Capture rune tiles** drawn on the canvas with holder-coloured sigils, objective progress
   in the battle header, AI rune-seeking/contesting, and **survive** rounds countdown.
+- **Threat overlay** (button + T key): every tile an enemy could hit next turn from any
+  reachable position, computed by the pure `threatTiles()` rules helper.
 - **Keyboard play**: arrow keys move a gold cursor (inspect/preview follow it), Enter/Space
-  confirms, A attack, S Boss Skill, C champion skill, U undo, E end turn.
+  confirms, A attack, S Boss Skill, C champion skill, U undo, E end turn, T threat.
 - Full turn engine: initiative, move+act in either order, LOS, cooldowns, shields,
   hazards, deterministic damage previews, victory/defeat detection, 80-round draw guard.
 - Deterministic AI with a two-phase planner; enemy turns animated step by step; AI adapts
-  its goals to the act objective (boss for assassinate, runes for capture).
+  its goals to the act objective (boss for assassinate, runes for capture) and values
+  high-ground damage and drain healing.
 - War map, warband picker (boss + champion, unique champions), battle screen with
   canvas board, targeting overlays, AoE preview, damage floaties, hover inspection,
   turn-order queue and battle log, victory/defeat overlays with rewards.
@@ -232,19 +243,18 @@ reproducible and testable.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
 - Help modal with the element table, terrain, statuses, objectives and controls.
 - Responsive layout down to phone widths; reduced-motion respected on the backdrop.
-- 58 engine/AI/portrait tests (`node --test`), a balance report script (sequential campaign
+- 65 engine/AI/portrait tests (`node --test`), a balance report script (sequential campaign
   with Link accumulation + fresh-roster runs + sensitivity probe), and a headless-Chrome
-  smoke test that plays a whole battle through real mouse input (including Undo, Speed and
-  the keyboard cursor), then seeds a full roster to check Ulduar, Yogg's cone targeting and
-  the capture-objective picker, and verifies every portrait loads.
+  smoke test that plays a whole battle through real mouse input (including Undo, Speed,
+  the keyboard cursor and the Threat overlay), then seeds a full roster to check Ulduar,
+  Yogg's cone targeting, and the capture/wave picker copy, and verifies every portrait loads.
 
 **Deliberately cut / still open** (see roadmap)
 - Kingdom/facility management, shops, items, boss "evolution" (M3).
 - Recruiting generic enemies mid-battle, overworld travel, story/dialogue (M3).
-- Remaining M2 depth: protect-an-ally/escape/reinforcement objectives, high ground,
-  destructible walls, act-specific mechanics, more skill shapes (pull/drain/cleanse/summon),
-  enemy-intent highlights, difficulty select.
-- Audio, animated sprites and per-region tile art (v0.4 uses original SVG boss portraits + procedural canvas terrain).
+- Remaining M2 depth: protect-an-ally/escape objectives, destructible walls, act-specific
+  mechanics, more skill shapes (summons), a two-boss finale, difficulty select.
+- Audio, animated sprites and per-region tile art (v0.5 uses original SVG boss portraits + procedural canvas terrain).
 
 **Explicit non-goals**
 - Multiplayer, accounts, server-side saves, analytics, monetisation.
@@ -270,7 +280,7 @@ src/
   app.js            hash router, screens (map / picker / battle), DOM refresh,
                     battle flow orchestration, timers and teardown
   main.js           boot + error fallback
-tests/engine.test.mjs   58 node:test cases over data, rules, AI and portraits
+tests/engine.test.mjs   65 node:test cases over data, rules, AI and portraits
 scripts/smoke.mjs       headless-Chrome end-to-end playthrough with screenshots
 scripts/balance.mjs     AI-vs-AI campaign + sensitivity report
 server.mjs              zero-dependency local static server (`npm start`)
@@ -289,7 +299,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 58 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback, undo, lava, water, capture/survive objectives, enemy champions, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 65 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, capture/survive objectives, waves, enemy champions, threat tiles, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -323,12 +333,24 @@ netlify.toml            publish = "." + security/cache headers
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
 
+**Shipped in v0.5**
+- **High ground** terrain (`^`, +25% outgoing damage; previews and AI scoring include it,
+  rendered as a raised gold-rimmed dais in Acts 3 and 7).
+- **Reinforcement waves** (Act 5 survive act: ghouls at round 3, Stormcaller at round 5;
+  nearest-free-tile fallback, unique uids, battle-log notice, picker note).
+- **Skill effects**: **pull** (Deathwing's Cataclysm drags enemies 1 tile closer), **drain**
+  (Illidan's Shear heals 25% of damage dealt, capped at max HP), **cleanse** (Oren's Mend
+  strips Slow/Burn/Silence/Vulnerable while keeping shields and buffs).
+- **Enemy Threat overlay** (header button + T key): highlights every tile an enemy could
+  attack next turn from any reachable position; pure `threatTiles()` helper + engine tests.
+
 **Remaining for M2**
-- More objective variety: protect an ally, escape through a gate, reinforcement waves.
-- Battlefield variety: high ground (±damage and LOS), destructible walls,
-  act-specific mechanics (lava floods, frost zones, madness whispers).
-- More skill shapes (pull, drain, cleanse/dispel, summons) and a two-boss finale act.
-- Optional "enemy intent" highlights and difficulty select.
+- More objective variety: protect an ally, escape through a gate.
+- Battlefield variety: destructible walls, act-specific mechanics (lava floods, frost
+  zones, madness whispers).
+- More skill shapes (summons) and a two-boss finale act.
+- Optional "enemy intent" per-unit target indicators beyond the Threat overlay, and
+  difficulty select.
 
 ### M3 — Campaign & collection
 *Goal: give the loop between battles weight.*
@@ -366,25 +388,27 @@ netlify.toml            publish = "." + security/cache headers
   first — so it underestimates human performance but reliably flags unwinnable acts
   and stalemates. Act 1 is set to 85% enemy power after the AI player lost 10 of 16 test
   lineups at 100%; at 85% it wins 15 of 16.
-- **v0.4 balance**: the sequential campaign run (Link and recruits accumulating the way
+- **v0.5 balance**: the sequential campaign run (Link and recruits accumulating the way
   they do for a player) wins **8/8 acts** for the AI-controlled player, ending with a
   roster where the most-used bosses are at Link 46–60. The fresh-roster probe (no Link
   levels) wins acts 1–7 and loses the finale, which is intended: Act 8 is tuned to assume
-  Link levels and now fields Deathwing with Kaelen's Rally. Enemy power by act: 0.85, 1.0,
-  1.05, 1.1, 1.1, 1.15, 1.2, 1.25.
+  Link levels and fields Deathwing with Kaelen's Rally and Cataclysm's pull. Enemy power
+  by act: 0.85, 1.0, 1.05, 1.1, 1.1, 1.15, 1.2, 1.25.
 - **New-mechanic coverage**: cone targeting/hits, knockback (incl. blockers and diagonal
-  targets), Burn (tick timing, expiry, Fire immunity), Silence (skills, champion skills,
-  AI planning, expiry), Vulnerable (damage formula, preview, expiry), Undo, water
-  (movement/knockback blocked, LOS/ranged attacks pass), capture/survive objectives
-  (scoring, contention, win/lose timing), AI capture pathing and enemy champion use all
-  have dedicated engine tests; an invariant test checks every offered skill target on
-  every act map actually hits at least one enemy. A balance test fails if the AI campaign
-  ever stops being 8/8 winnable.
-- **Known limitations of v0.4**: no sound; enemy champions are limited to two late-act
-  units (they still obey Silence); line-of-sight sampling can be blocked by walls that
-  only clip a corner of a diagonal beam (rare and consistent); maps are fixed 10×9;
-  battles in progress are not saved across a refresh; only one save slot; a save from the
-  old 5-act layout keeps its roster and can replay the new acts in order.
+  targets), pull, drain, cleanse, Burn (tick timing, expiry, Fire immunity), Silence
+  (skills, champion skills, AI planning, expiry), Vulnerable (damage formula, preview,
+  expiry), Undo, water (movement/knockback blocked, LOS/ranged attacks pass), high ground
+  (damage + preview + AI value), capture/survive objectives (scoring, contention, win/lose
+  timing), reinforcement waves (timing, once-only, occupancy fallback, unique uids), AI
+  capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
+  an invariant test checks every offered skill target on every act map actually hits at
+  least one enemy. A balance test fails if the AI campaign ever stops being 8/8 winnable.
+- **Known limitations of v0.5**: no sound; enemy champions are limited to two late-act
+  units (they still obey Silence); the Threat overlay covers basic attacks (not enemy
+  Boss Skills); line-of-sight sampling can be blocked by walls that only clip a corner of
+  a diagonal beam (rare and consistent); maps are fixed 10×9; battles in progress are not
+  saved across a refresh; only one save slot; a save from the old 5-act layout keeps its
+  roster and can replay the new acts in order.
 - **Stalemate guard**: if both sides somehow avoid each other for 80 rounds the battle
   is declared a draw and treated as a defeat. The AI's path-field approach makes this
   practically unreachable (covered by tests).
@@ -408,7 +432,7 @@ netlify.toml            publish = "." + security/cache headers
    cone, knockback, burn, silence, vulnerable done.
 3. ~~Undo-move and keyboard controls~~ — both shipped.
 4. ~~Objective variety live in at least two acts~~ — survive (Act 5) and capture (Act 4) live.
-5. ~~Enemy champions and battlefield variety~~ — enemy champions + deep water shipped;
-   high ground and destructible walls remain open.
+5. ~~Enemy champions and battlefield variety~~ — enemy champions, deep water and high
+   ground shipped; destructible walls remain open.
 6. `npm test`, `npm run balance`, `node scripts/smoke.mjs` all green; deployed to
    Netlify from `main` on merge (kept green every milestone).

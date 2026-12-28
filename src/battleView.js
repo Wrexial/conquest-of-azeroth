@@ -215,6 +215,10 @@ export class BattleView {
         add(label, colors[e.kind] || '#f0d68a', 12, 18);
       } else if (e.type === 'push') {
         add('THROWN', '#cfe0ff', 12, -4);
+      } else if (e.type === 'pull') {
+        add('DRAGGED', '#cfe0ff', 12, -4);
+      } else if (e.type === 'cleanse') {
+        add('CLEANSED', '#b6f2c4', 12, 14);
       } else if (e.type === 'buff') {
         add(e.text || 'BUFF', '#f0d68a', 14, -4);
         this.flash(e.uid);
@@ -373,6 +377,43 @@ export class BattleView {
           continue;
         }
 
+        if (t === 'high') {
+          // Raised dais: brighter stone platform with a gold rim and chevron.
+          const g = ctx.createLinearGradient(px, py, px + TILE, py + TILE);
+          g.addColorStop(0, '#6b583d');
+          g.addColorStop(0.55, '#4d3e2b');
+          g.addColorStop(1, '#33281b');
+          ctx.fillStyle = g;
+          ctx.fillRect(px, py, TILE, TILE);
+          ctx.fillStyle = 'rgba(0,0,0,.30)';
+          ctx.fillRect(px, py + TILE - 8, TILE, 8);
+          ctx.fillRect(px + TILE - 8, py, 8, TILE);
+          ctx.strokeStyle = 'rgba(240,205,110,.55)';
+          ctx.lineWidth = 2;
+          roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 4);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(240,205,110,.55)';
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(px + 22, py + 35);
+          ctx.lineTo(px + 32, py + 25);
+          ctx.lineTo(px + 42, py + 35);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(240,205,110,.28)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(px + 22, py + 43);
+          ctx.lineTo(px + 32, py + 33);
+          ctx.lineTo(px + 42, py + 43);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(0,0,0,.32)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+          continue;
+        }
+
         // floor / rough
         const n = hash(x, y, 1);
         const base = t === 'rough' ? [38, 31, 24] : [33, 27, 20];
@@ -414,6 +455,21 @@ export class BattleView {
     const hl = ui.hl;
     if (!hl) return;
     const pulse = 0.5 + 0.5 * Math.sin(now / 320);
+
+    // Threat overlay (optional): every tile an enemy could hit next turn.
+    for (const k in hl.threat || {}) {
+      const [x, y] = k.split(',').map(Number);
+      const px = x * TILE, py = y * TILE;
+      ctx.fillStyle = 'rgba(226,88,74,.10)';
+      roundRect(ctx, px + 4, py + 4, TILE - 8, TILE - 8, 5);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(226,88,74,.38)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([4, 4]);
+      roundRect(ctx, px + 4.5, py + 4.5, TILE - 9, TILE - 9, 5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
 
     for (const k in hl.move || {}) {
       const [x, y] = k.split(',').map(Number);
