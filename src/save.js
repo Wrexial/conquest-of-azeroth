@@ -141,3 +141,20 @@ export function markHelpSeen(save) {
   save.helpSeen = true;
   persistSave(save);
 }
+
+// Save export/import as plain JSON text. Imports are always sanitised, so a
+// corrupt/quoted/partial paste either fails cleanly or comes back in range.
+export function exportSaveText(save) {
+  return JSON.stringify(save);
+}
+
+export function importSaveText(text) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  try {
+    const parsed = JSON.parse(text.trim());
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    return sanitise(parsed);
+  } catch {
+    return null;
+  }
+}

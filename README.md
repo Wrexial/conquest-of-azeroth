@@ -131,7 +131,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 76 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 77 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the difficulty toggle, the keyboard cursor, the Threat overlay and enemy intent), then seeds a full roster and checks the Ulduar act, relic equip + battle effect, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -164,7 +164,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    76 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, relics, ascension, save, AI, previews, portraits)
+tests/engine.test.mjs    77 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, relics, ascension, save import/export, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -175,7 +175,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.9. The full design document — pillars, systems spec,
+The current build is v0.10. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
@@ -183,7 +183,8 @@ audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
 ## Notes
 
 - **Save data** lives under `conquest-of-azeroth.save.v1` in `localStorage`. *How to play →
-  Erase saved progress* resets it.
+  Erase saved progress* resets it; *How to play → Export / Import progress* copies your
+  save as text and restores it (imports are always sanitised).
 - **Fan project disclaimer:** this is a free, non-commercial fan-made tribute. World of
   Warcraft and its characters are trademarks of Blizzard Entertainment. No Blizzard art,
   audio or other assets are used: every visual is original — the boss portraits are

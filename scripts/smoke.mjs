@@ -253,6 +253,12 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.modal.open')`), 3000, 'help modal');
     await sleep(250);
     await shot('02-help-modal');
+    // Save export: the modal can fill the textarea with the current save text.
+    await cdp.eval(`document.querySelector('#help-export').click()`);
+    await sleep(100);
+    const exported = await cdp.eval(`document.querySelector('#save-io-text')?.value || ''`);
+    if (!exported.includes('"roster"') || !exported.includes('"difficulty"')) throw new Error(`save export did not fill textarea: ${exported.slice(0, 80)}`);
+    log('   save export: textarea filled with save JSON');
     await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
     await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'help modal close');
 

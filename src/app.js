@@ -104,12 +104,51 @@ function openHelp() {
       <li><b>Esc</b> or right-click cancels targeting. Hover any unit to inspect it; the sidebar shows turn order and the battle log.</li>
       <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered. <b>Threat</b> (next to it) overlays every tile the enemy could hit next turn.</li>
     </ul>
+    <h3>Save data</h3>
+    <div class="save-io">
+      <div class="save-io-actions">
+        <button class="btn small" type="button" id="help-export">Export progress</button>
+        <button class="btn small" type="button" id="help-import">Import progress</button>
+      </div>
+      <textarea id="save-io-text" rows="3" spellcheck="false" placeholder="Press Export to copy your save here, or paste a save and press Import."></textarea>
+      <p class="muted small" id="save-io-msg"></p>
+    </div>
     <div class="help-footer">
       <button class="btn danger" type="button" id="help-reset">Erase saved progress</button>
       <span class="muted small">Progress is stored in this browser only.</span>
     </div>
   </div>`;
   modal.classList.add('open');
+  const saveIoText = $('#save-io-text', modal);
+  const saveIoMsg = $('#save-io-msg', modal);
+  const exportBtn = $('#help-export', modal);
+  const importBtn = $('#help-import', modal);
+  if (exportBtn) {
+    exportBtn.addEventListener('click', () => {
+      if (saveIoText) {
+        saveIoText.value = Save.exportSaveText(app.save);
+        saveIoText.focus();
+        saveIoText.select();
+      }
+      if (saveIoMsg) saveIoMsg.textContent = 'Save text ready — copy it somewhere safe.';
+    });
+  }
+  if (importBtn) {
+    importBtn.addEventListener('click', () => {
+      const next = Save.importSaveText(saveIoText ? saveIoText.value : '');
+      if (!next) {
+        if (saveIoMsg) saveIoMsg.textContent = 'That text is not a valid conquest save.';
+        return;
+      }
+      app.save = next;
+      Save.persistSave(app.save);
+      app.squad = [];
+      app.squadStageId = null;
+      app.battle = null;
+      closeModal();
+      navigate('#/map');
+    });
+  }
   const resetBtn = $('#help-reset', modal);
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {

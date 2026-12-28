@@ -8,7 +8,7 @@ import {
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
-import { freshSave, sanitise, unlockedRelics, equippedRelic } from '../src/save.js';
+import { freshSave, sanitise, unlockedRelics, equippedRelic, exportSaveText, importSaveText } from '../src/save.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -2103,4 +2103,42 @@ test('ascension: Link 100 grants +10% HP/ATK, +15% Boss Skill power and −1 coo
   assert.equal(high.preview.amount, high.dmg.amount, 'preview includes the ascension bonus');
   assert.equal(low.cd, 3);
   assert.equal(high.cd, 2, 'using the skill starts the ascended cooldown');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.10: save export / import
+// ---------------------------------------------------------------------------
+test('save export/import: round-trips a sanitised save and rejects malformed text', () => {
+  const save = sanitise({
+    roster: { patchwerk: 60, sindragosa: 70, alakir: 80, ragnaros: 50 },
+    cleared: ['molten-core', 'icecrown'],
+    equipment: { patchwerk: 'warsong', ragnaros: 'titanic' },
+    difficulty: 'heroic',
+    fast: true,
+    helpSeen: true,
+  });
+  const text = exportSaveText(save);
+  assert.equal(typeof text, 'string');
+  const round = importSaveText(text);
+  assert.deepEqual(round, save);
+
+  // Import always sanitises: out-of-range links, unknown bosses/relics and
+  // locked relics are clamped or dropped rather than trusted.
+  const dirty = importSaveText(JSON.stringify({
+    roster: { patchwerk: 9999, ghost: 50 },
+    cleared: ['molten-core', 'bogus'],
+    equipment: { patchwerk: 'titanic', ghost: 'warsong' },
+    difficulty: 'impossible',
+  }));
+  assert.equal(dirty.roster.patchwerk, 100);
+  assert.ok(!('ghost' in dirty.roster));
+  assert.deepEqual(dirty.cleared, ['molten-core']);
+  assert.deepEqual(dirty.equipment, {}, 'titanic is not unlocked by molten-core alone');
+  assert.equal(dirty.difficulty, 'normal');
+  assert.equal(dirty.roster.sindragosa, 0, 'starters are restored');
+
+  for (const bad of ['', '   ', 'not json', '[]', '"text"', 'null', '42']) {
+    assert.equal(importSaveText(bad), null, `should reject ${JSON.stringify(bad)}`);
+  }
 });
