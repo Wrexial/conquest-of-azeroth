@@ -3,7 +3,7 @@
 
 import {
   BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
-  typeMult, MAP_W, MAP_H,
+  typeMult, MAP_W, MAP_H, difficultyDef,
 } from './data.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -118,10 +118,12 @@ export function makeUnit({ uid, bossId, championId = null, team, x, y, link = 0,
   };
 }
 
-export function createBattle({ stageId, squad, linkMap = {} }) {
+export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal' }) {
   const stage = STAGE_BY_ID[stageId];
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
+  const diff = difficultyDef(difficulty);
+  const scale = stage.scale * diff.mult;
 
   const units = [];
   squad.slice(0, Math.min(squad.length, stage.playerSpawns.length)).forEach((pick, i) => {
@@ -134,7 +136,7 @@ export function createBattle({ stageId, squad, linkMap = {} }) {
   stage.enemies.forEach((e, i) => {
     units.push(makeUnit({
       uid: `e${i}`, bossId: e.boss, team: 'enemy', x: e.x, y: e.y,
-      scale: stage.scale, isBoss: !!e.isBoss, championId: e.championId || null,
+      scale, isBoss: !!e.isBoss, championId: e.championId || null,
     }));
   });
 
@@ -145,6 +147,8 @@ export function createBattle({ stageId, squad, linkMap = {} }) {
     runes: (stage.runes || []).map(([x, y]) => ({ x, y })),
     progress: 0,
     waves: (stage.waves || []).map(w => ({ ...w, spawned: false })),
+    events: (stage.events || []).map(e => ({ ...e, spawned: false })),
+    scale, difficulty: diff.id,
   };
   startRound(state);
   return state;
@@ -193,7 +197,7 @@ function spawnWavesForRound(state) {
       const uid = `e${state.units.filter(u => u.team === 'enemy').length}`;
       state.units.push(makeUnit({
         uid, bossId: e.boss, team: 'enemy', x: tile.x, y: tile.y,
-        scale: state.stage.scale, isBoss: !!e.isBoss, championId: e.championId || null,
+        scale: state.scale, isBoss: !!e.isBoss, championId: e.championId || null,
       }));
       spawned.push(BOSSES[e.boss].name);
     }
@@ -201,7 +205,39 @@ function spawnWavesForRound(state) {
   }
 }
 
+// Applies any battlefield events scheduled for the start of the current round
+// (terrain changes such as lava eruptions, or status pulses such as whispers).
+function resolveRoundStart(state) {
+  for (const ev of state.events) {
+    if (ev.spawned || ev.round !== state.round) continue;
+    ev.spawned = true;
+    if (ev.type === 'terrain') {
+      for (const [x, y] of ev.tiles || []) {
+        if (inBounds(state, x, y)) state.terrain[y][x] = ev.to;
+      }
+      log(state, ev.text || 'The battlefield shifts.');
+    } else if (ev.type === 'status') {
+      const sides = ev.side === 'all' ? ['player', 'enemy'] : [ev.side || 'player'];
+      let status = null;
+      if (ev.effect === 'silence') status = { kind: 'silence', turns: ev.turns || 1 };
+      else if (ev.effect === 'vulnerable') status = { kind: 'vulnerable', pct: ev.pct || 25, turns: ev.turns || 2 };
+      else if (ev.effect === 'burn') status = { kind: 'burn', dmg: ev.dmg || 6, turns: ev.turns || 2 };
+      else if (ev.effect === 'slow') status = { kind: 'slow', turns: ev.turns || 1 };
+      if (status) {
+        for (const side of sides) {
+          for (const u of aliveUnits(state, side)) {
+            if (status.kind === 'burn' && u.type === 'fire') continue;
+            addStatus(u, status);
+          }
+        }
+      }
+      log(state, ev.text || 'A dark omen washes over the field.');
+    }
+  }
+}
+
 function startRound(state) {
+  resolveRoundStart(state);
   spawnWavesForRound(state);
   state.order = state.units
     .filter(u => u.alive)

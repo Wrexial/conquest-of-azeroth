@@ -761,6 +761,66 @@ code {
   color: #cfe3ff;
   font-variant-numeric: tabular-nums;
 }
+.diff-tag {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(226, 88, 74, 0.55);
+  background: rgba(226, 88, 74, 0.16);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #ffb6a8;
+}
+.difficulty-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 11px;
+  margin-top: 14px;
+}
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--line-2);
+  background: rgba(0, 0, 0, 0.28);
+}
+.seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--dim);
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 5px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.seg-btn:hover { color: #f6ecd8; }
+.seg-btn.active {
+  color: #1a1208;
+  background: linear-gradient(180deg, #f0d68a, #c9973c);
+}
+.intent-line {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px dashed rgba(226, 88, 74, 0.45);
+  background: rgba(226, 88, 74, 0.08);
+  font-size: 12px;
+  line-height: 1.45;
+  color: #ffd4c8;
+}
+.intent-line b {
+  margin-right: 5px;
+  color: #ff9d8a;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
 .round-badge {
   padding: 6px 12px;
   border-radius: 10px;

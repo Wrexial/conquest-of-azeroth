@@ -162,6 +162,17 @@ export const BOSSES = {
 export const STARTER_BOSSES = ['patchwerk', 'sindragosa', 'alakir'];
 export const SQUAD_CAP = 4;
 
+// Campaign difficulty. Heroic simply raises enemy HP and ATK via the same
+// `scale` knob each act already uses; it is stored in the save.
+export const DIFFICULTIES = {
+  normal: { id: 'normal', name: 'Normal', mult: 1, desc: 'The campaign as balanced.' },
+  heroic: { id: 'heroic', name: 'Heroic', mult: 1.15, desc: 'Enemies have +15% HP and ATK.' },
+};
+export const DEFAULT_DIFFICULTY = 'normal';
+export function difficultyDef(id) {
+  return DIFFICULTIES[id] || DIFFICULTIES.normal;
+}
+
 // ---------------------------------------------------------------------------
 // Champions. Each one carries a single one-use battle skill that affects the
 // whole warband. A champion can only ride one boss per battle.
@@ -207,6 +218,10 @@ export const CHAMPION_BY_ID = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
 //                player unit (with no enemy on it) adds 1 progress; reach `need`.
 // Waves (optional): `waves: [{ round, enemies: [{ boss, x, y, ... }] }]` spawns
 // reinforcements at the start of that round (nearest free tile if occupied).
+// Events (optional): `events: [{ round, type, ... }]` fire at the start of a round.
+//   type 'terrain': { tiles: [[x,y],...], to: 'lava' | 'floor' | 'water' } changes tiles.
+//   type 'status' : { effect: 'silence'|'vulnerable'|'burn'|'slow', side: 'player'|'enemy'|'all', turns }
+//                   applies a status to every living unit on that side.
 // ---------------------------------------------------------------------------
 export const MAP_W = 10;
 export const MAP_H = 9;
@@ -374,6 +389,10 @@ export const STAGES = [
       { boss: 'stormcaller', x: 9, y: 5 },
       { boss: 'ghoul', x: 9, y: 3 },
     ],
+    events: [
+      { round: 3, type: 'status', effect: 'silence', side: 'all', turns: 1,
+        text: 'Whispers of madness — every unit is Silenced this round.' },
+    ],
   },
   {
     id: 'sunwell', index: 7, name: 'The Sunwell Plateau', region: "Quel'Danas",
@@ -427,6 +446,10 @@ export const STAGES = [
       { boss: 'flamewaker', x: 8, y: 5 },
       { boss: 'stormcaller', x: 9, y: 4 },
       { boss: 'ghoul', x: 9, y: 6 },
+    ],
+    events: [
+      { round: 3, type: 'terrain', to: 'lava', tiles: [[4, 6], [5, 6], [6, 7]],
+        text: 'The Destroyer splits the world — lava erupts across the field!' },
     ],
   },
 ];

@@ -235,6 +235,16 @@ async function main() {
     if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t))) {
       throw new Error(`map should show the new objectives: ${JSON.stringify(objLabels)}`);
     }
+    // Difficulty toggle: Heroic persists to the save (then switch back to Normal for the run).
+    await cdp.eval(`document.querySelector('[data-diff="heroic"]').click()`);
+    await sleep(120);
+    const diffHero = await cdp.eval(`({ saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').difficulty, pressed: document.querySelector('[data-diff="heroic"]')?.getAttribute('aria-pressed') })`);
+    if (diffHero.saved !== 'heroic' || diffHero.pressed !== 'true') throw new Error(`difficulty toggle failed: ${JSON.stringify(diffHero)}`);
+    await cdp.eval(`document.querySelector('[data-diff="normal"]').click()`);
+    await sleep(120);
+    const diffNorm = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').difficulty`);
+    if (diffNorm !== 'normal') throw new Error(`difficulty did not return to normal: ${diffNorm}`);
+    log('   difficulty toggle: normal -> heroic -> normal (persisted)');
     await shot('01-map');
 
     // Help modal from the map
@@ -323,6 +333,16 @@ async function main() {
         const threatOff = await cdp.eval(`window.__conquest.app.ui.showThreat`);
         if (threatOff !== false) throw new Error('threat overlay did not toggle off');
         log(`   threat overlay: ${threat.tiles} threatened tiles, toggled off`);
+
+        // Inspecting an enemy predicts its next-turn intent.
+        const enemyPos = await cdp.eval(`(() => { const { app } = window.__conquest; const e = app.battle.units.find(u => u.team === 'enemy' && u.alive); return e ? [e.x, e.y] : null; })()`);
+        if (enemyPos) {
+          await hoverTile(enemyPos[0], enemyPos[1]);
+          await sleep(160);
+          const intent = await cdp.eval(`document.querySelector('.intent-line')?.innerText || ''`);
+          if (!/next turn/i.test(intent)) throw new Error(`enemy intent missing from inspect card: ${intent}`);
+          log(`   enemy intent: ${intent.replace(/\s+/g, ' ').slice(0, 70)}`);
+        }
       }
 
       let previewShot = false;

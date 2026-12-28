@@ -5,6 +5,7 @@
 import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
   SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
+  DIFFICULTIES, difficultyDef,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -66,6 +67,7 @@ function openHelp() {
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
       <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK. Defeated bosses join your roster.</li>
+      <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round.</li>
     </ol>
     <h3>The element cycle</h3>
     <table class="type-table"><thead><tr><th>Element</th><th>Strong against</th><th>Weak against</th></tr></thead><tbody>${rows}</tbody></table>
@@ -227,6 +229,9 @@ function showMap() {
   const nextStage = STAGES.find((s) => Save.isStageUnlocked(save, s.id) && !Save.isStageCleared(save, s.id));
   const complete = Save.isCampaignComplete(save);
   const rosterIds = Save.rosterIds(save);
+  const diff = difficultyDef(save.difficulty);
+  const diffButtons = Object.values(DIFFICULTIES).map((d) =>
+    `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
 
   $('#screen').innerHTML = `
   <section class="screen map-screen">
@@ -241,6 +246,11 @@ function showMap() {
         <button class="btn" type="button" data-help>How to play</button>
       </div>
       <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound${complete ? ' · the realms are yours' : ''}</p>
+      <div class="difficulty-row">
+        <span class="muted small">Difficulty</span>
+        <div class="seg" role="group" aria-label="Difficulty">${diffButtons}</div>
+        <span class="muted small">${esc(diff.desc)}</span>
+      </div>
     </div>
 
     <h2 class="section-title">The campaign</h2>
@@ -253,6 +263,18 @@ function showMap() {
       : ''}
   </section>`;
   window.scrollTo(0, 0);
+  const screen = $('.map-screen');
+  if (screen) {
+    screen.querySelectorAll('[data-diff]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.diff;
+        if (!(id in DIFFICULTIES) || app.save.difficulty === id) return;
+        app.save.difficulty = id;
+        Save.persistSave(app.save);
+        showMap();
+      });
+    });
+  }
   return null;
 }
 
@@ -261,11 +283,11 @@ const BOSSES_COUNT_TOTAL = () => STAGES.length + 3; // 3 starters + one reward p
 // ---------------------------------------------------------------------------
 // Screen: warband picker
 // ---------------------------------------------------------------------------
-function enemyList(stage) {
+function enemyList(stage, scale = stage.scale) {
   return stage.enemies.map((e) => {
     const b = BOSSES[e.boss];
-    const hp = Math.round(b.hp * stage.scale);
-    const atk = Math.round(b.atk * stage.scale);
+    const hp = Math.round(b.hp * scale);
+    const atk = Math.round(b.atk * scale);
     const champ = e.championId ? CHAMPION_BY_ID[e.championId] : null;
     return `
     <li style="--tc:${TYPES[b.type].color}">
@@ -381,6 +403,8 @@ function showSquad(stageId) {
   const stage = STAGE_BY_ID[stageId];
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const bossDef = BOSSES[bossEntry.boss];
+  const diff = difficultyDef(app.save.difficulty);
+  const scale = stage.scale * diff.mult;
 
   // Only advertise element advantages the player can actually field right now.
   const enemyTypes = [...new Set(stage.enemies.map((e) => BOSSES[e.boss].type))];
@@ -403,15 +427,15 @@ function showSquad(stageId) {
     <a class="back" href="#/map">← War map</a>
     <div class="stage-head">
       <div class="stage-head-main">
-        <p class="kicker">Act ${stage.index} · ${esc(stage.region)}</p>
+        <p class="kicker">Act ${stage.index} · ${esc(stage.region)}${diff.id !== 'normal' ? ` · ${esc(diff.name)}` : ''}</p>
         <h1>${esc(stage.name)}</h1>
         <p class="lede">${esc(stage.intro)}</p>
         <p class="objective-line"><b>Objective</b> ${esc(objectiveText(stage.objective, bossDef.name))}</p>
         ${exploitHtml}
       </div>
       <div class="enemy-panel">
-        <h3>Enemy host <span class="muted small">${stage.enemies.length} units · power ${Math.round(stage.scale * 100)}%</span></h3>
-        <ul class="enemy-list">${enemyList(stage)}</ul>
+        <h3>Enemy host <span class="muted small">${stage.enemies.length} units · power ${Math.round(scale * 100)}%</span></h3>
+        <ul class="enemy-list">${enemyList(stage, scale)}</ul>
         ${stage.waves && stage.waves.length ? `<p class="wave-note muted small"><b>Reinforcements</b> ${stage.waves.map((w) => `round ${w.round}: ${w.enemies.map((e) => esc(BOSSES[e.boss].name)).join(', ')}`).join(' · ')}</p>` : ''}
       </div>
     </div>
@@ -460,7 +484,10 @@ function showSquad(stageId) {
 
 function startBattle(stageId) {
   if (app.squad.length === 0) return;
-  app.battle = R.createBattle({ stageId, squad: app.squad, linkMap: app.save.roster });
+  app.battle = R.createBattle({
+    stageId, squad: app.squad, linkMap: app.save.roster,
+    difficulty: app.save.difficulty,
+  });
   app.ui = null;
   navigate(`#/battle/${stageId}`);
 }
@@ -468,11 +495,13 @@ function startBattle(stageId) {
 // ---------------------------------------------------------------------------
 // Screen: battle
 // ---------------------------------------------------------------------------
-function battleHtml(stage) {
+function battleHtml(stage, difficultyName) {
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const objective = stage.objective.type === 'assassinate'
     ? `Slay ${esc(BOSSES[bossEntry.boss].name)}`
     : objectiveShort(stage.objective);
+  const diffTag = difficultyName && difficultyName !== 'Normal'
+    ? `<span class="diff-tag">${esc(difficultyName)}</span>` : '';
   return `
   <section class="screen battle-screen">
     <div class="battle-top">
@@ -480,6 +509,7 @@ function battleHtml(stage) {
       <div class="battle-title">
         <h1>${esc(stage.name)}</h1>
         <span class="obj-tag">${objective}</span>
+        ${diffTag}
         <span id="obj-progress" class="obj-progress"></span>
       </div>
       <div class="round-badge">Round <strong id="round-num">1</strong></div>
@@ -722,6 +752,41 @@ function previewHtml(st, ui, u) {
   return '<span class="dim">Acted. You may still move, or end your turn.</span>';
 }
 
+// --- enemy intent -----------------------------------------------------------
+// Deterministic preview of what an inspected enemy would do on its next turn
+// (same planner the AI uses), shown in the Inspecting card.
+function intentHtml(st, u) {
+  let steps;
+  try { steps = AI.predictAiIntent(st, u.uid); } catch { return ''; }
+  if (!steps || steps.length === 0) return '';
+  const pos = { x: u.x, y: u.y };
+  const parts = [];
+  for (const step of steps) {
+    if (step.type === 'move') {
+      pos.x = step.x; pos.y = step.y;
+      parts.push('advance');
+    } else if (step.type === 'champion') {
+      const c = u.championId ? CHAMPION_BY_ID[u.championId] : null;
+      parts.push(`invoke ${c ? esc(c.skill.name) : 'champion skill'}`);
+    } else if (step.type === 'attack') {
+      const t = R.getUnit(st, step.targetUid);
+      if (t) {
+        const fake = { ...u, x: pos.x, y: pos.y };
+        const dmg = R.calcDamage(fake, t, 1, R.terrainDamageMult(st, pos)).amount;
+        parts.push(`attack ${esc(t.name)} (~${dmg})`);
+      }
+    } else if (step.type === 'skill') {
+      const skill = BOSSES[u.bossId].skill;
+      const fake = { ...u, x: pos.x, y: pos.y };
+      const hits = R.skillHitsFrom(st, fake, pos.x, pos.y, step.x, step.y);
+      const names = [...new Set(hits.map((h) => h.name))];
+      parts.push(`use ${esc(skill.name)}${names.length ? ' → ' + names.map(esc).join(', ') : ''}`);
+    }
+  }
+  const summary = parts.length ? parts.join(', then ') : 'hold position';
+  return `<div class="intent-line"><b>Next turn</b> ${summary}</div>`;
+}
+
 // --- highlights -------------------------------------------------------------
 function plusTiles(center, radius, st) {
   const out = [];
@@ -819,7 +884,8 @@ function refresh() {
 
   const ins = ui.inspectUid ? R.getUnit(st, ui.inspectUid) : null;
   if (ins && ins.alive && (!u || ins.uid !== u.uid)) {
-    el.inspectCard.innerHTML = `<h3 class="card-h">Inspecting</h3>${unitCardHtml(ins)}`;
+    const intent = ins.team === 'enemy' && !ui.busy && !st.result ? intentHtml(st, ins) : '';
+    el.inspectCard.innerHTML = `<h3 class="card-h">Inspecting</h3>${unitCardHtml(ins)}${intent}`;
     el.inspectCard.classList.add('has-unit');
   } else {
     el.inspectCard.innerHTML = '<h3 class="card-h">Inspecting</h3><p class="muted small">Hover any unit on the field to read its stats and skills.</p>';
@@ -1221,7 +1287,7 @@ function showBattle() {
     cursor: null,
   };
   app.ui = ui;
-  $('#screen').innerHTML = battleHtml(st.stage);
+  $('#screen').innerHTML = battleHtml(st.stage, difficultyDef(st.difficulty || app.save.difficulty).name);
 
   const el = {
     roundNum: $('#round-num'),

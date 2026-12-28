@@ -1,7 +1,7 @@
 // Persistence via localStorage. Everything is defensive: a corrupt or partial
 // save falls back to a fresh profile instead of crashing the game.
 
-import { STAGES, BOSSES, STARTER_BOSSES } from './data.js';
+import { STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY } from './data.js';
 
 const KEY = 'conquest-of-azeroth.save.v1';
 export const LINK_PER_WIN = 12;
@@ -10,10 +10,10 @@ export const NEW_BOSS_LINK = 10;
 export function freshSave() {
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
-  return { roster, cleared: [], helpSeen: false, fast: false, version: 1 };
+  return { roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY, version: 1 };
 }
 
-function sanitise(data) {
+export function sanitise(data) {
   const base = freshSave();
   if (!data || typeof data !== 'object') return base;
   const roster = {};
@@ -28,7 +28,11 @@ function sanitise(data) {
   const cleared = Array.isArray(data.cleared)
     ? [...new Set(data.cleared.filter(id => STAGES.some(s => s.id === id)))]
     : [];
-  return { roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast, version: 1 };
+  return {
+    roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast,
+    difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
+    version: 1,
+  };
 }
 
 export function loadSave() {

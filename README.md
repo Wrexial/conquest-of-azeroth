@@ -41,6 +41,9 @@ learn the cycle and the eight realms fall in order.
 - **Four objective types** — rout the enemy, assassinate the boss, **survive** a set number
   of rounds (with **reinforcement waves**), or **charge binding runes** by holding them at
   the end of each round.
+- **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
+  on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
+  erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
 - **8 acts** with hand-built maps, escalating power and a "slay Deathwing" finale — the
   campaign teaches every element: Molten Core, Icecrown Citadel, Black Temple, Ahn'Qiraj,
   Throne of the Four Winds, Ulduar, Sunwell Plateau, Dragon Soul.
@@ -121,7 +124,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 65 headless tests over the data, rules engine, AI and portrait set (`node --test`, no dependencies) |
+| `npm test` | 70 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the keyboard cursor and the Threat overlay), then seeds a full roster and checks the Ulduar act, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -154,7 +157,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    65 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, waves, enemy champions, AI, previews, portraits)
+tests/engine.test.mjs    70 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, waves, events, enemy champions, difficulty, save, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -165,7 +168,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.5. The full design document — pillars, systems spec,
+The current build is v0.6. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

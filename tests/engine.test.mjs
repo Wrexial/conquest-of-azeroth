@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 
 import {
   BOSSES, CHAMPIONS, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, STARTER_BOSSES,
-  TYPES, TYPE_ORDER, MAP_W, MAP_H, typeMult, objectiveText,
+  TYPES, TYPE_ORDER, MAP_W, MAP_H, typeMult, objectiveText, DIFFICULTIES,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
-import { planAiTurn, runAiTurn, simulateBattle, hitValue } from '../src/ai.js';
+import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
+import { freshSave, sanitise } from '../src/save.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -82,6 +83,25 @@ test('data: every stage map is well formed and spawns are valid', () => {
           assert.ok(BOSSES[e.boss], `${s.id}: wave boss ${e.boss}`);
           assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${s.id}: wave enemy in bounds`);
           if (e.championId) assert.ok(CHAMPION_BY_ID[e.championId], `${s.id}: wave champion ${e.championId}`);
+        }
+      }
+    }
+    if (s.events) {
+      assert.ok(Array.isArray(s.events) && s.events.length >= 1, `${s.id}: events must be a list`);
+      for (const ev of s.events) {
+        assert.ok(Number.isInteger(ev.round) && ev.round >= 1, `${s.id}: event needs a round`);
+        if (ev.type === 'terrain') {
+          assert.ok(Array.isArray(ev.tiles) && ev.tiles.length >= 1, `${s.id}: terrain event needs tiles`);
+          assert.ok(['lava', 'floor', 'water'].includes(ev.to), `${s.id}: terrain event target ${ev.to}`);
+          for (const [tx, ty] of ev.tiles) {
+            assert.ok(tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H, `${s.id}: event tile in bounds`);
+          }
+        } else if (ev.type === 'status') {
+          assert.ok(['silence', 'vulnerable', 'burn', 'slow'].includes(ev.effect), `${s.id}: event effect ${ev.effect}`);
+          assert.ok(['player', 'enemy', 'all'].includes(ev.side), `${s.id}: event side ${ev.side}`);
+          assert.ok(ev.turns >= 1, `${s.id}: status event needs turns`);
+        } else {
+          assert.fail(`${s.id}: unknown event type ${ev.type}`);
         }
       }
     }
@@ -1734,4 +1754,128 @@ test('AI: hitValue includes high-ground damage and Drain healing', () => {
   illidan.x = 4; illidan.y = 2;
   const low = hitValue(illidan, target, BOSSES.illidan.skill.power, BOSSES.illidan.skill, s);
   assert.ok(high > low, 'high ground and drain both raise the value of the hit');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.6: difficulty, battlefield events, enemy intent prediction, save
+// ---------------------------------------------------------------------------
+test('save: fresh saves default to Normal difficulty and sanitise guards every field', () => {
+  const base = freshSave();
+  assert.equal(base.difficulty, 'normal');
+  assert.ok(base.difficulty in DIFFICULTIES);
+  const clean = sanitise({
+    roster: { patchwerk: 999, sindragosa: -5, nope: 50 },
+    cleared: ['molten-core', 'not-a-stage', 'molten-core'],
+    helpSeen: 1, fast: 0, difficulty: 'heroic',
+  });
+  assert.equal(clean.roster.patchwerk, 100);
+  assert.equal(clean.roster.sindragosa, 0);
+  assert.ok(!('nope' in clean.roster));
+  assert.equal(clean.roster.alakir, 0, 'starters are always present');
+  assert.deepEqual(clean.cleared, ['molten-core']);
+  assert.equal(clean.helpSeen, true);
+  assert.equal(clean.fast, false);
+  assert.equal(clean.difficulty, 'heroic');
+  assert.equal(sanitise({ difficulty: 'nightmare' }).difficulty, 'normal');
+  assert.equal(sanitise(null).difficulty, 'normal');
+});
+
+test('difficulty: Heroic raises enemy HP/ATK by 15% through the battle scale, including waves', () => {
+  const normal = fresh('molten-core', SQUAD3);
+  const heroic = R.createBattle({ stageId: 'molten-core', squad: SQUAD3, linkMap: {}, difficulty: 'heroic' });
+  assert.equal(heroic.difficulty, 'heroic');
+  assert.equal(normal.difficulty, 'normal');
+  const stage = STAGE_BY_ID['molten-core'];
+  const nRag = normal.units.find(u => u.bossId === 'ragnaros');
+  const hRag = heroic.units.find(u => u.bossId === 'ragnaros');
+  assert.equal(nRag.maxHp, Math.round(BOSSES.ragnaros.hp * stage.scale));
+  assert.equal(hRag.maxHp, Math.round(BOSSES.ragnaros.hp * stage.scale * 1.15));
+  assert.equal(hRag.atk, Math.round(BOSSES.ragnaros.atk * stage.scale * 1.15));
+  // Player units are untouched.
+  assert.equal(
+    heroic.units.find(u => u.uid === 'p0').maxHp,
+    normal.units.find(u => u.uid === 'p0').maxHp,
+  );
+  // Reinforcement waves inherit the battle scale.
+  const wN = fresh('four-winds', [{ bossId: 'patchwerk', championId: null }]);
+  const wH = R.createBattle({ stageId: 'four-winds', squad: [{ bossId: 'patchwerk', championId: null }], difficulty: 'heroic' });
+  endRound(wN); endRound(wN);
+  endRound(wH); endRound(wH);
+  const fw = STAGE_BY_ID['four-winds'];
+  const waveGhoulH = wH.units.find(u => u.bossId === 'ghoul' && u.x === 9 && u.y === 8);
+  assert.ok(waveGhoulH, 'wave ghoul spawned in the occupied corner (or nearby)');
+  assert.equal(waveGhoulH.maxHp, Math.round(BOSSES.ghoul.hp * fw.scale * 1.15));
+  const waveGhoulN = wN.units.find(u => u.bossId === 'ghoul' && u.maxHp === Math.round(BOSSES.ghoul.hp * fw.scale));
+  assert.ok(waveGhoulN, 'normal wave ghoul uses the base scale');
+});
+
+test('battlefield events: Ulduar whispers Silence everyone at round 3 and expire after each turn', () => {
+  const s = fresh('ulduar', [{ bossId: 'patchwerk', championId: 'kaelen' }]);
+  noStatuses(s);
+  assert.equal(s.events.length, 1);
+  endRound(s);
+  assert.equal(s.round, 2);
+  assert.ok(s.units.every(u => !R.hasStatus(u, 'silence')), 'no silence before round 3');
+  endRound(s);
+  assert.equal(s.round, 3);
+  const alive = s.units.filter(u => u.alive);
+  for (const u of alive) {
+    assert.equal(R.statusOf(u, 'silence')?.turns, 1, `${u.name} should be Silenced at the start of round 3`);
+  }
+  assert.ok(s.log.some(l => l.text.includes('Whispers of madness')));
+  assert.equal(s.events[0].spawned, true);
+
+  // Ending the active unit's turn ticks its silence away.
+  const first = R.activeUnit(s);
+  R.endTurn(s);
+  assert.equal(R.hasStatus(first, 'silence'), false);
+
+  // The event does not fire again on later rounds.
+  endRound(s);
+  assert.equal(s.round, 4);
+  assert.ok(s.units.filter(u => u.alive).every(u => !R.hasStatus(u, 'silence')), 'round 3 silence has fully expired');
+});
+
+test('battlefield events: Dragon Soul lava erupts at round 3 and stays', () => {
+  const s = fresh('dragon-soul', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  assert.equal(R.terrainAt(s, 4, 6), 'floor');
+  assert.equal(R.terrainAt(s, 5, 6), 'floor');
+  assert.equal(R.terrainAt(s, 6, 7), 'floor');
+  endRound(s);
+  assert.equal(s.round, 2);
+  assert.equal(R.terrainAt(s, 4, 6), 'floor', 'lava has not erupted yet');
+  endRound(s);
+  assert.equal(s.round, 3);
+  for (const [x, y] of [[4, 6], [5, 6], [6, 7]]) {
+    assert.equal(R.terrainAt(s, x, y), 'lava', `(${x},${y}) should be lava`);
+  }
+  assert.ok(s.log.some(l => l.text.includes('lava erupts')));
+  assert.equal(s.events[0].spawned, true);
+  // Persistent across later rounds.
+  endRound(s);
+  assert.equal(s.round, 4);
+  assert.equal(R.terrainAt(s, 4, 6), 'lava');
+});
+
+test('predictAiIntent: predicts an enemy plan without mutating the live battle or needing its turn', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  place(s, 'p0', 5, 8);
+  const rag = place(s, 'e0', 4, 8); // adjacent to Patchwerk
+  place(s, 'e1', 8, 0); place(s, 'e2', 8, 1);
+  assert.notEqual(s.activeUid, 'e0', 'Ragnaros is not the active unit');
+  const activeBefore = s.activeUid;
+  const xBefore = rag.x, yBefore = rag.y, actedBefore = rag.acted;
+  const steps = predictAiIntent(s, 'e0');
+  assert.ok(Array.isArray(steps) && steps.length > 0);
+  assert.equal(steps[steps.length - 1].type, 'end', 'plan ends the turn');
+  assert.ok(steps.some(st => st.type === 'attack' || st.type === 'skill'), 'predicts an offensive action');
+  assert.equal(s.activeUid, activeBefore, 'live active unit unchanged');
+  assert.deepEqual([rag.x, rag.y], [xBefore, yBefore]);
+  assert.equal(rag.acted, actedBefore);
+  assert.equal(rag.statuses.length, 0);
+  rag.alive = false;
+  assert.deepEqual(predictAiIntent(s, 'e0'), [], 'dead units have no intent');
 });

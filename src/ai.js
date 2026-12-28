@@ -178,6 +178,23 @@ export function planAiTurn(state, uid) {
   return steps;
 }
 
+// Predicts what `uid` would do on its next turn without mutating `state`,
+// even when it is not currently that unit's turn (used for the inspect panel).
+export function predictAiIntent(state, uid) {
+  const u = getUnit(state, uid);
+  if (!u || !u.alive || state.result) return [];
+  const copy = {
+    ...state,
+    units: state.units.map(x => (x.uid === uid
+      ? { ...x, moved: false, acted: false, turnX: x.x, turnY: x.y,
+        skillCd: Math.max(0, x.skillCd - 1),
+        statuses: x.statuses.map(s => ({ ...s })) }
+      : x)),
+  };
+  copy.activeUid = uid;
+  return planAiTurn(copy, uid);
+}
+
 export function runAiTurn(state, uid) {
   const steps = planAiTurn(state, uid);
   const events = [];
