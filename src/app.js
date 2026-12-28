@@ -10,6 +10,7 @@ import {
   MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
   EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, REST_COST, REST_AMOUNT,
+  REALM_FACILITIES,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -178,7 +179,7 @@ function openHelp() {
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP.</li>
       <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa): pairing them at Link 100 evolves the champion's skill too. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market &amp; Training for Gold.</li>
-      <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
+      <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> on the war map: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
       <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest in Market &amp; Training costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
@@ -476,6 +477,7 @@ function showMap() {
   const ngPlus = save.ngPlus || 0;
   const gauntletUnlocked = Save.isGauntletUnlocked(save);
   const gauntletBest = save.gauntletBest || 0;
+  const realmTotals = Save.realmFacilityTotals(save);
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
 
@@ -568,6 +570,18 @@ function showMap() {
       </article>`;
     }).join('')}</div>
 
+    <h2 class="section-title">Kingdom facilities <span class="muted">— each cleared act commissions one facility</span></h2>
+    <p class="muted small realm-summary">Active bonuses: +${realmTotals.gold} Gold · +${realmTotals.produce} Produce · +${realmTotals.xp} XP · +${realmTotals.link} Link per relevant victory.</p>
+    <div class="realm-grid">${STAGES.map((st) => {
+      const cleared = save.cleared.includes(st.id);
+      const current = (save.realmFacilities && save.realmFacilities[st.id]) || '';
+      const options = [`<option value="">— no facility —</option>`, ...REALM_FACILITIES.map((f) => `<option value="${f.id}"${current === f.id ? ' selected' : ''}>${esc(f.name)} — ${esc(f.desc)}</option>`)].join('');
+      return `<article class="realm-card ${cleared ? '' : 'locked'}">
+        <div class="realm-head"><b>${esc(st.name)}</b>${cleared ? '<span class="badge done">Cleared</span>' : '<span class="badge locked">Locked</span>'}</div>
+        ${cleared ? `<select data-realm-facility="${st.id}" aria-label="Kingdom facility for ${esc(st.name)}">${options}</select>` : '<p class="muted small">Clear this act to commission a facility.</p>'}
+      </article>`;
+    }).join('')}</div>
+
     <h2 class="section-title">Your warband <span class="muted">— Link rises each time a boss wins a battle</span></h2>
     <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
     ${rosterIds.length < BOSSES_COUNT_TOTAL()
@@ -593,6 +607,11 @@ function showMap() {
     });
     const dailyBtn = screen.querySelector('[data-daily]');
     if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
+    screen.querySelectorAll('[data-realm-facility]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        if (Save.setRealmFacility(app.save, sel.dataset.realmFacility, sel.value)) showMap();
+      });
+    });
     const ngBtn = screen.querySelector('[data-ngplus]');
     if (ngBtn) ngBtn.addEventListener('click', () => {
       const next = ngPlus + 1;

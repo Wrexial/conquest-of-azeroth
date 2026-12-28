@@ -248,6 +248,16 @@ export const BUILDINGS = [
 ];
 export const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
 
+// Kingdom facilities (Conquest-style): each cleared act commissions one
+// facility for that realm; stacks across realms and pays out on victories.
+export const REALM_FACILITIES = [
+  { id: 'bank', name: 'Bank', gold: 3, desc: '+3 Gold from every campaign, trial or gauntlet victory.' },
+  { id: 'granary', name: 'Granary', produce: 1, desc: '+1 Produce from every campaign, trial or cleared gauntlet run.' },
+  { id: 'dojo', name: 'Dojo', xp: 2, desc: '+2 XP for every participating boss per victory.' },
+  { id: 'shrine', name: 'Shrine', link: 1, desc: '+1 Link for every participating boss per campaign or trial victory.' },
+];
+export const REALM_FACILITY_BY_ID = Object.fromEntries(REALM_FACILITIES.map(f => [f.id, f]));
+
 // ---------------------------------------------------------------------------
 // Economy, farming and levelling (M3).
 // Victories grant Gold and XP to every participating boss; farming plots turn

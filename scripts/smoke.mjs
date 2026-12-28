@@ -561,6 +561,14 @@ async function main() {
       const lvlTag = await cdp.eval(`document.querySelector('.roster-strip .roster-card .lvl-tag')?.innerText || ''`);
       if (lvlTag !== 'Lv 2') throw new Error(`trained boss should show Lv 2 on the map: ${lvlTag}`);
       log('   market & training: Produce -> Lv 2 Patchwerk, rested Energy 4 -> 5');
+      // Kingdom facility: one cleared act can commission Bank.
+      const facilitySelects = await cdp.eval(`document.querySelectorAll('[data-realm-facility]').length`);
+      if (facilitySelects !== 1) throw new Error(`expected 1 facility select after Act 1, got ${facilitySelects}`);
+      await cdp.eval(`(() => { const sel = document.querySelector('[data-realm-facility="molten-core"]'); sel.value = 'bank'; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await sleep(220);
+      const facSaved = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').realmFacilities`);
+      if (!facSaved || facSaved['molten-core'] !== 'bank') throw new Error(`facility commission failed: ${JSON.stringify(facSaved)}`);
+      log('   kingdom facility: Molten Core commissioned Bank (+3 Gold per win)');
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);

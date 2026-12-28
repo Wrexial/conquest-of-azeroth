@@ -12,6 +12,7 @@ import {
   POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
+  REALM_FACILITIES, REALM_FACILITY_BY_ID,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
@@ -26,6 +27,7 @@ import {
   canRecruitMinion, recruitMinion, minionRecruitInfo,
   isGauntletUnlocked, applyGauntletResult,
   energyOf, setEnergy, spendEnergy, restBoss,
+  realmFacilityTotals, canSetRealmFacility, setRealmFacility,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
@@ -3120,4 +3122,74 @@ test('energy: deployment spends Energy, benched bosses recover after wins, resti
   assert.equal(clean.energy.sindragosa, 0);
   assert.equal(clean.energy.alakir, 2);
   assert.ok(!('nope' in clean.energy));
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.22: Kingdom facilities (one commission per cleared act)
+// ---------------------------------------------------------------------------
+test('kingdom facilities: one per cleared act, sanitised, NG+ reset, and stack session rewards', () => {
+  assert.equal(REALM_FACILITIES.length, 4);
+  const ids = new Set();
+  for (const f of REALM_FACILITIES) {
+    assert.ok(!ids.has(f.id));
+    ids.add(f.id);
+    assert.ok(f.name && f.desc);
+    assert.ok(REALM_FACILITY_BY_ID[f.id]);
+    assert.ok((f.gold || 0) + (f.produce || 0) + (f.xp || 0) + (f.link || 0) > 0);
+  }
+  const save = freshSave();
+  assert.deepEqual(save.realmFacilities, {});
+  assert.equal(canSetRealmFacility(save, 'molten-core', 'bank'), false, 'act must be cleared first');
+  save.cleared = ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj'];
+  assert.equal(canSetRealmFacility(save, 'molten-core', 'bank'), true);
+  assert.equal(canSetRealmFacility(save, 'molten-core', 'bogus'), false);
+  assert.equal(canSetRealmFacility(save, 'four-winds', 'bank'), false);
+  assert.equal(setRealmFacility(save, 'molten-core', 'bank'), true);
+  assert.equal(setRealmFacility(save, 'icecrown', 'dojo'), true);
+  assert.equal(setRealmFacility(save, 'black-temple', 'granary'), true);
+  assert.equal(setRealmFacility(save, 'ahnqiraj', 'shrine'), true);
+  assert.deepEqual(realmFacilityTotals(save), { gold: 3, produce: 1, xp: 2, link: 1 });
+  assert.equal(setRealmFacility(save, 'ahnqiraj', ''), true);
+  assert.equal(save.realmFacilities.ahnqiraj, undefined);
+  assert.equal(setRealmFacility(save, 'ahnqiraj', 'shrine'), true);
+
+  save.farm = 1;
+  const squad = [{ bossId: 'patchwerk', championId: null }];
+  const res = applyVictory(save, 'four-winds', squad, { difficulty: 'normal' });
+  assert.equal(res.goldGain, GOLD_REWARDS.firstClear + 3);
+  assert.equal(res.produceGain, PRODUCE_PER_PLOT + 1);
+  assert.equal(res.xpGains[0].xpGain, xpForAct(5) + 2);
+  assert.equal(res.linkGains[0].after, LINK_PER_WIN + 1);
+
+  const s2 = freshSave();
+  s2.cleared = ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj'];
+  s2.farm = 1;
+  setRealmFacility(s2, 'molten-core', 'bank');
+  setRealmFacility(s2, 'icecrown', 'dojo');
+  setRealmFacility(s2, 'black-temple', 'granary');
+  setRealmFacility(s2, 'ahnqiraj', 'shrine');
+  const tr = applyTrialVictory(s2, 'trial-escape', squad, { difficulty: 'normal' });
+  assert.equal(tr.goldGain, TRIAL_GOLD.firstClear + 3);
+  assert.equal(tr.produceGain, PRODUCE_PER_PLOT + 1);
+  assert.equal(tr.xpGains[0].xpGain, TRIAL_XP + 2);
+  assert.equal(tr.linkGains[0].after, LINK_PER_WIN + 1);
+  const gr = applyGauntletResult(s2, { cleared: 2, wave: 3, squad, difficulty: 'normal' });
+  assert.equal(gr.goldGain, 2 * 6 + 3);
+  assert.equal(gr.produceGain, PRODUCE_PER_PLOT + 1);
+  assert.equal(gr.xpGains[0].xpGain, 10 + 2 * 4 + 2);
+
+  const clean = sanitise({
+    cleared: ['molten-core'],
+    realmFacilities: { 'molten-core': 'bank', icecrown: 'dojo', mystery: 'bank' },
+  });
+  assert.deepEqual(clean.realmFacilities, { 'molten-core': 'bank' });
+  const clean2 = sanitise({ cleared: ['molten-core'], realmFacilities: { 'molten-core': 'bogus' } });
+  assert.deepEqual(clean2.realmFacilities, {});
+
+  const ng = freshSave();
+  ng.cleared = STAGES.map(s => s.id);
+  ng.realmFacilities = { 'molten-core': 'bank' };
+  assert.equal(beginNewGamePlus(ng), true);
+  assert.deepEqual(ng.realmFacilities, {}, 'NG+ clears commissions along with the acts');
 });

@@ -9,6 +9,7 @@ import {
   NEW_GAME_PLUS, CHAMPION_BY_ID, PERFECT_LINK, ITEMS, ITEM_BY_ID,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
+  REALM_FACILITIES, REALM_FACILITY_BY_ID,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
@@ -48,6 +49,7 @@ export function freshSave() {
     gold: 0, produce: 0, farm: 0, xp: {},
     items: freshItems(), itemEquip: {},
     energy: {},
+    realmFacilities: {},
     gauntletBest: 0,
     ngPlus: 0,
     daily: freshDaily(), trials: [], version: 1,
@@ -134,6 +136,15 @@ export function sanitise(data) {
       if (it.id in data.items) items[it.id] = Math.min(99, toNonNegInt(data.items[it.id]));
     }
   }
+  const realmFacilities = {};
+  if (data.realmFacilities && typeof data.realmFacilities === 'object') {
+    for (const [stageId, facilityId] of Object.entries(data.realmFacilities)) {
+      if (!cleared.includes(stageId)) continue; // realm must be cleared
+      const def = REALM_FACILITY_BY_ID[facilityId];
+      if (!def) continue;
+      realmFacilities[stageId] = facilityId;
+    }
+  }
   const energy = {};
   if (data.energy && typeof data.energy === 'object') {
     for (const [bossId, raw] of Object.entries(data.energy)) {
@@ -175,6 +186,7 @@ export function sanitise(data) {
     items,
     itemEquip,
     energy,
+    realmFacilities,
     gauntletBest,
     ngPlus,
     daily,
@@ -329,9 +341,10 @@ export function applyGauntletResult(save, { cleared = 0, wave = 1, squad = [], d
   const prevBest = save.gauntletBest || 0;
   const newBest = clearedSafe > prevBest;
   if (newBest) save.gauntletBest = clearedSafe;
-  const goldGain = clearedSafe > 0 ? clearedSafe * 6 + (difficulty === 'heroic' ? 5 : 0) : 0;
-  const xpGain = clearedSafe > 0 ? 10 + clearedSafe * 4 : 0;
-  const produceGain = clearedSafe > 0 ? (save.farm || 0) * PRODUCE_PER_PLOT : 0;
+  const realm = clearedSafe > 0 ? realmFacilityTotals(save) : { gold: 0, produce: 0, xp: 0, link: 0 };
+  const goldGain = clearedSafe > 0 ? clearedSafe * 6 + (difficulty === 'heroic' ? 5 : 0) + realm.gold : 0;
+  const xpGain = clearedSafe > 0 ? 10 + clearedSafe * 4 + realm.xp : 0;
+  const produceGain = clearedSafe > 0 ? (save.farm || 0) * PRODUCE_PER_PLOT + realm.produce : 0;
   if (goldGain) save.gold = (save.gold || 0) + goldGain;
   if (produceGain) save.produce = (save.produce || 0) + produceGain;
   const xpGains = [];
@@ -384,6 +397,7 @@ export function beginNewGamePlus(save) {
   if (!canBeginNewGamePlus(save)) return false;
   save.ngPlus = (save.ngPlus || 0) + 1;
   save.cleared = [];
+  save.realmFacilities = {};
   persistSave(save);
   return true;
 }
@@ -431,7 +445,8 @@ export function grantXP(save, bossId, amount) {
 }
 
 function awardSpoils(save, squad, { goldGain, xpGain }) {
-  const produceGain = (save.farm || 0) * PRODUCE_PER_PLOT;
+  const realm = realmFacilityTotals(save);
+  const produceGain = (save.farm || 0) * PRODUCE_PER_PLOT + realm.produce;
   save.gold = (save.gold || 0) + goldGain;
   save.produce = (save.produce || 0) + produceGain;
   const xpGains = [];
@@ -575,6 +590,40 @@ function recoverBenchedEnergy(save, squad) {
   return rested;
 }
 
+// ---------------------------------------------------------------------------
+// Kingdom facilities (one commission per cleared act)
+// ---------------------------------------------------------------------------
+export function realmFacilityTotals(save) {
+  const totals = { gold: 0, produce: 0, xp: 0, link: 0 };
+  if (!save.realmFacilities) return totals;
+  for (const [stageId, facilityId] of Object.entries(save.realmFacilities)) {
+    if (!save.cleared.includes(stageId)) continue;
+    const def = REALM_FACILITY_BY_ID[facilityId];
+    if (!def) continue;
+    totals.gold += def.gold || 0;
+    totals.produce += def.produce || 0;
+    totals.xp += def.xp || 0;
+    totals.link += def.link || 0;
+  }
+  return totals;
+}
+
+export function canSetRealmFacility(save, stageId, facilityId) {
+  if (!STAGES.some(s => s.id === stageId)) return false;
+  if (!save.cleared.includes(stageId)) return false;
+  if (!facilityId) return true;
+  return !!REALM_FACILITY_BY_ID[facilityId];
+}
+
+export function setRealmFacility(save, stageId, facilityId) {
+  if (!canSetRealmFacility(save, stageId, facilityId)) return false;
+  if (!save.realmFacilities || typeof save.realmFacilities !== 'object') save.realmFacilities = {};
+  if (!facilityId) delete save.realmFacilities[stageId];
+  else save.realmFacilities[stageId] = facilityId;
+  persistSave(save);
+  return true;
+}
+
 export function trainBoss(save, bossId) {
   if (!(bossId in save.roster)) return false;
   if ((save.produce || 0) < TRAIN_COST) return false;
@@ -592,7 +641,8 @@ export function applyVictory(save, stageId, squad, opts = {}) {
   const stage = STAGES.find(s => s.id === stageId);
   if (!stage) return null;
   const firstClear = !save.cleared.includes(stageId);
-  const linkGain = LINK_PER_WIN + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per;
+  const realm = realmFacilityTotals(save);
+  const linkGain = LINK_PER_WIN + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per + realm.link;
   const linkGains = [];
   const seen = new Set();
   for (const pick of squad) {
@@ -617,8 +667,9 @@ export function applyVictory(save, stageId, squad, opts = {}) {
   save.renown = (save.renown || 0) + renownGain;
   const goldGain = (firstClear ? GOLD_REWARDS.firstClear : GOLD_REWARDS.replay)
     + (opts.difficulty === 'heroic' ? GOLD_REWARDS.heroicBonus : 0)
-    + (save.ngPlus || 0) * NEW_GAME_PLUS.goldBonusPerLevel;
-  const xpGain = xpForAct(stage.index) + (opts.difficulty === 'heroic' ? 5 : 0);
+    + (save.ngPlus || 0) * NEW_GAME_PLUS.goldBonusPerLevel
+    + realm.gold;
+  const xpGain = xpForAct(stage.index) + (opts.difficulty === 'heroic' ? 5 : 0) + realm.xp;
   const spoils = awardSpoils(save, squad, { goldGain, xpGain });
   const rested = recoverBenchedEnergy(save, squad);
   if (!save.cleared.includes(stageId)) save.cleared.push(stageId);
@@ -638,7 +689,8 @@ export function applyTrialVictory(save, trialId, squad, opts = {}) {
   const trial = TRIAL_BY_ID[trialId];
   if (!trial) return null;
   const firstClear = !isTrialCleared(save, trialId);
-  const linkGain = LINK_PER_WIN + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per;
+  const realm = realmFacilityTotals(save);
+  const linkGain = LINK_PER_WIN + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per + realm.link;
   const linkGains = [];
   const seen = new Set();
   for (const pick of squad) {
@@ -657,8 +709,8 @@ export function applyTrialVictory(save, trialId, squad, opts = {}) {
     + (opts.difficulty === 'heroic' ? TRIAL_REWARDS.heroicBonus : 0);
   save.renown = (save.renown || 0) + renownGain;
   const goldGain = (firstClear ? TRIAL_GOLD.firstClear : TRIAL_GOLD.replay)
-    + (opts.difficulty === 'heroic' ? TRIAL_GOLD.heroicBonus : 0);
-  const xpGain = TRIAL_XP + (opts.difficulty === 'heroic' ? 5 : 0);
+    + (opts.difficulty === 'heroic' ? TRIAL_GOLD.heroicBonus : 0) + realm.gold;
+  const xpGain = TRIAL_XP + (opts.difficulty === 'heroic' ? 5 : 0) + realm.xp;
   const spoils = awardSpoils(save, squad, { goldGain, xpGain });
   const rested = recoverBenchedEnergy(save, squad);
   if (!Array.isArray(save.trials)) save.trials = [];

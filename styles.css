@@ -1817,3 +1817,34 @@ code {
   font-weight: 600;
 }
 .train-actions { display: flex; flex-direction: column; gap: 5px; align-items: stretch; }
+
+/* --- kingdom facilities --------------------------------------------------------- */
+.realm-summary { margin: -2px 0 10px; color: #f4d98e; font-weight: 600; }
+.realm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin-bottom: 26px;
+}
+.realm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1b1611, #13100c);
+}
+.realm-card.locked { opacity: 0.58; }
+.realm-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--serif); font-size: 14px; color: #f4ead6; }
+.realm-card select {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: #14110d;
+  color: #ecdfc5;
+  font-family: var(--sans);
+  font-size: 11.5px;
+}
+.realm-card p { margin: 0; }
