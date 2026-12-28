@@ -9,6 +9,7 @@ import {
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
   EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK,
+  ENERGY_MAX, ENERGY_BATTLE_COST, REST_COST, REST_AMOUNT,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -68,14 +69,19 @@ function openMarket() {
     const info = Save.xpInfo(save, id);
     const canTrain = (save.produce || 0) >= TRAIN_COST && !info.maxed;
     const bonus = `+${(info.level - 1) * LEVEL_STATS.hp} HP / +${(info.level - 1) * LEVEL_STATS.atk} ATK from levels`;
+    const energy = Save.energyOf(save, id);
+    const canRest = energy < ENERGY_MAX && (save.gold || 0) >= REST_COST;
     return `<li class="train-row" style="--tc:${TYPES[b.type].color}">
       ${medallion(id, 'sm')}
       <div class="train-body">
-        <b>${esc(b.name)}</b> <span class="lvl-tag">Lv ${info.level}</span>
+        <b>${esc(b.name)}</b> <span class="lvl-tag">Lv ${info.level}</span> <span class="energy-tag${energy <= 0 ? ' empty' : ''}">⚡ ${energy}/${ENERGY_MAX}</span>
         ${xpBar(info)}
         <span class="muted small">${info.maxed ? 'Max level' : `XP ${info.xp} / ${info.next}`} · ${bonus}</span>
       </div>
-      <button class="btn small" type="button" data-train="${id}"${canTrain ? '' : ' disabled'}>Train · ${TRAIN_COST} Produce (+${TRAIN_XP} XP)</button>
+      <div class="train-actions">
+        <button class="btn small" type="button" data-train="${id}"${canTrain ? '' : ' disabled'}>Train · ${TRAIN_COST} Produce (+${TRAIN_XP} XP)</button>
+        <button class="btn small" type="button" data-rest="${id}"${canRest ? '' : ' disabled'}>Rest · ${REST_COST} Gold (+${REST_AMOUNT} Energy)</button>
+      </div>
     </li>`;
   }).join('');
   const pips = Array.from({ length: FARM_PLOTS_MAX }, (_, i) => `<span class="pip ${i < plots ? 'on' : ''}"></span>`).join('');
@@ -141,6 +147,9 @@ function openMarket() {
   modal.querySelectorAll('[data-recruit]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.recruitMinion(app.save, btn.dataset.recruit)) rerender(); });
   });
+  modal.querySelectorAll('[data-rest]').forEach((btn) => {
+    btn.addEventListener('click', () => { if (Save.restBoss(app.save, btn.dataset.rest)) rerender(); });
+  });
 }
 
 function openHelp() {
@@ -172,6 +181,7 @@ function openHelp() {
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
+      <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest in Market &amp; Training costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource.</li>
     </ol>
     <h3>The element cycle</h3>
@@ -401,12 +411,13 @@ function mapRosterCard(bossId) {
   const relic = relicId ? RELIC_BY_ID[relicId] : null;
   const ascended = link >= LINK_MAX;
   const evolved = link >= EVOLUTION.link && link < LINK_MAX;
+  const energy = Save.energyOf(app.save, bossId);
   return `
   <article class="roster-card static" style="--tc:${TYPES[b.type].color}">
     ${medallion(bossId, `lg${evolved ? ' evolved' : ''}`, ascended)}
     <div class="rc-body">
       <div class="rc-name">${esc(b.name)}</div>
-      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span>${ascended ? ` <span class="ascend-tag">★ Ascended</span>` : evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
+      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span><span class="energy-tag${energy <= 0 ? ' empty' : ''}">⚡ ${energy}/${ENERGY_MAX}</span>${ascended ? ` <span class="ascend-tag">★ Ascended</span>` : evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
       ${linkBar(link)}
       ${xpBar(xp)}
       <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
@@ -636,6 +647,8 @@ function pickerCard(bossId) {
   const st = R.playerStats(bossId, link, app.save.buildings, lvl);
   const idx = app.squad.findIndex((p) => p.bossId === bossId);
   const selected = idx >= 0;
+  const energy = Save.energyOf(app.save, bossId);
+  const resting = energy <= 0 && !selected;
   const full = app.squad.length >= SQUAD_CAP && !selected;
   const pick = selected ? app.squad[idx] : null;
   const ascended = link >= LINK_MAX;
@@ -662,12 +675,13 @@ function pickerCard(bossId) {
     return `<option value="${r.id}"${sel}${usedByOther ? ' disabled' : ''}>${esc(r.name)} — ${esc(r.desc)}${usedByOther ? ' (equipped)' : ''}</option>`;
   }).join('');
   return `
-  <div class="roster-card pick ${selected ? 'selected' : ''} ${full ? 'dim' : ''}" data-boss="${bossId}" role="button" tabindex="0" aria-pressed="${selected}" style="--tc:${TYPES[b.type].color}">
+  <div class="roster-card pick ${selected ? 'selected' : ''} ${full ? 'dim' : ''} ${resting ? 'resting' : ''}" data-boss="${bossId}" role="button" tabindex="0" aria-pressed="${selected}" style="--tc:${TYPES[b.type].color}">
     <div class="rc-head">
       ${medallion(bossId, `lg${evolved ? ' evolved' : ''}`, ascended)}
       <div class="rc-body">
         <div class="rc-name">${esc(b.name)} <em>${esc(b.epithet)}</em></div>
-        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span>${ascended ? ' <span class="ascend-tag">★ Ascended</span>' : evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${perfect ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}</div>
+        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span><span class="energy-tag${energy <= 0 ? ' empty' : ''}">⚡ ${energy}/${ENERGY_MAX}</span>${ascended ? ' <span class="ascend-tag">★ Ascended</span>' : evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${perfect ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}</div>
+        ${resting ? '<div class="rest-note">Resting — restore Energy in Market &amp; Training.</div>' : ''}
         ${linkBar(link)}
         ${xpBar(xp)}
       </div>
@@ -748,6 +762,7 @@ function togglePick(bossId) {
   const i = app.squad.findIndex((p) => p.bossId === bossId);
   if (i >= 0) app.squad.splice(i, 1);
   else {
+    if (Save.energyOf(app.save, bossId) <= 0) return;
     if (app.squad.length >= SQUAD_CAP) return;
     app.squad.push({ bossId, championId: freeChampion() });
   }
@@ -760,8 +775,8 @@ function showSquad(stageId) {
     app.squad = [];
     app.squadStageId = stageId;
   }
-  // Drop picks for bosses no longer owned and heal champion collisions.
-  app.squad = app.squad.filter((p) => p.bossId in app.save.roster).slice(0, SQUAD_CAP);
+  // Drop picks for bosses no longer owned or out of Energy, and heal champion collisions.
+  app.squad = app.squad.filter((p) => (p.bossId in app.save.roster) && Save.energyOf(app.save, p.bossId) > 0).slice(0, SQUAD_CAP);
   {
     const used = new Set();
     for (const p of app.squad) {
@@ -771,7 +786,8 @@ function showSquad(stageId) {
   }
   // Fresh visit: pre-select the strongest available warband so one click starts the fight.
   if (app.squad.length === 0) {
-    app.squad = Save.rosterIds(app.save).slice(0, SQUAD_CAP)
+    const ready = Save.rosterIds(app.save).filter((id) => Save.energyOf(app.save, id) > 0);
+    app.squad = ready.slice(0, SQUAD_CAP)
       .map((bossId, i) => ({ bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id }));
   }
 
@@ -884,11 +900,15 @@ function startDailyBattle(challenge) {
 
 function startBattle(stageId) {
   if (app.squad.length === 0) return;
-  const squad = app.squad.map((p) => ({
-    ...p,
-    relicId: Save.equippedRelic(app.save, p.bossId),
-    itemId: Save.consumeItemForBattle(app.save, p.bossId),
-  }));
+  if (app.squad.some((p) => Save.energyOf(app.save, p.bossId) < ENERGY_BATTLE_COST)) return;
+  const squad = app.squad.map((p) => {
+    Save.spendEnergy(app.save, p.bossId, ENERGY_BATTLE_COST);
+    return {
+      ...p,
+      relicId: Save.equippedRelic(app.save, p.bossId),
+      itemId: Save.consumeItemForBattle(app.save, p.bossId),
+    };
+  });
   Save.persistSave(app.save);
   app.battle = R.createBattle({
     stageId, squad, linkMap: app.save.roster,

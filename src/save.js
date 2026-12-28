@@ -8,6 +8,7 @@ import {
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
   NEW_GAME_PLUS, CHAMPION_BY_ID, PERFECT_LINK, ITEMS, ITEM_BY_ID,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
+  ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
@@ -46,6 +47,7 @@ export function freshSave() {
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
     items: freshItems(), itemEquip: {},
+    energy: {},
     gauntletBest: 0,
     ngPlus: 0,
     daily: freshDaily(), trials: [], version: 1,
@@ -132,6 +134,14 @@ export function sanitise(data) {
       if (it.id in data.items) items[it.id] = Math.min(99, toNonNegInt(data.items[it.id]));
     }
   }
+  const energy = {};
+  if (data.energy && typeof data.energy === 'object') {
+    for (const [bossId, raw] of Object.entries(data.energy)) {
+      if (!BOSSES[bossId]) continue;
+      const n = Number(raw);
+      if (Number.isFinite(n)) energy[bossId] = Math.max(0, Math.min(ENERGY_MAX, Math.floor(n)));
+    }
+  }
   const itemEquip = {};
   if (data.itemEquip && typeof data.itemEquip === 'object') {
     const usedCount = {};
@@ -164,6 +174,7 @@ export function sanitise(data) {
     xp,
     items,
     itemEquip,
+    energy,
     gauntletBest,
     ngPlus,
     daily,
@@ -336,10 +347,11 @@ export function applyGauntletResult(save, { cleared = 0, wave = 1, squad = [], d
   }
   const renownGain = newBest && clearedSafe > 0 ? 2 : 0;
   if (renownGain) save.renown = (save.renown || 0) + renownGain;
+  const rested = clearedSafe > 0 ? recoverBenchedEnergy(save, squad) : [];
   persistSave(save);
   return {
     gauntlet: true, cleared: clearedSafe, reached: Math.max(1, Math.floor(Number(wave) || 1)),
-    newBest, best: save.gauntletBest, goldGain, produceGain, renownGain, xpGains,
+    newBest, best: save.gauntletBest, goldGain, produceGain, renownGain, xpGains, rested,
   };
 }
 
@@ -517,6 +529,52 @@ export function consumeItemForBattle(save, bossId) {
   return id;
 }
 
+// ---------------------------------------------------------------------------
+// Energy / stamina
+// ---------------------------------------------------------------------------
+export function energyOf(save, bossId) {
+  const raw = save.energy ? save.energy[bossId] : undefined;
+  const n = Number(raw);
+  return Number.isFinite(n) ? Math.max(0, Math.min(ENERGY_MAX, Math.floor(n))) : ENERGY_MAX;
+}
+
+export function setEnergy(save, bossId, value) {
+  if (!save.energy || typeof save.energy !== 'object') save.energy = {};
+  save.energy[bossId] = Math.max(0, Math.min(ENERGY_MAX, Math.floor(Number(value) || 0)));
+}
+
+export function spendEnergy(save, bossId, amount = ENERGY_BATTLE_COST) {
+  const before = energyOf(save, bossId);
+  const after = Math.max(0, before - Math.max(0, Math.floor(amount)));
+  setEnergy(save, bossId, after);
+  return before - after;
+}
+
+export function restBoss(save, bossId) {
+  if (!(bossId in save.roster)) return false;
+  const before = energyOf(save, bossId);
+  if (before >= ENERGY_MAX) return false;
+  if ((save.gold || 0) < REST_COST) return false;
+  save.gold -= REST_COST;
+  setEnergy(save, bossId, before + REST_AMOUNT);
+  persistSave(save);
+  return true;
+}
+
+// Benched bosses recover 1 Energy after a victory (participants do not).
+function recoverBenchedEnergy(save, squad) {
+  const fought = new Set(squad.map(p => p && p.bossId));
+  const rested = [];
+  for (const bossId of Object.keys(save.roster)) {
+    if (fought.has(bossId)) continue;
+    const before = energyOf(save, bossId);
+    if (before >= ENERGY_MAX) continue;
+    setEnergy(save, bossId, before + ENERGY_BENCH_RECOVERY);
+    rested.push(bossId);
+  }
+  return rested;
+}
+
 export function trainBoss(save, bossId) {
   if (!(bossId in save.roster)) return false;
   if ((save.produce || 0) < TRAIN_COST) return false;
@@ -562,9 +620,10 @@ export function applyVictory(save, stageId, squad, opts = {}) {
     + (save.ngPlus || 0) * NEW_GAME_PLUS.goldBonusPerLevel;
   const xpGain = xpForAct(stage.index) + (opts.difficulty === 'heroic' ? 5 : 0);
   const spoils = awardSpoils(save, squad, { goldGain, xpGain });
+  const rested = recoverBenchedEnergy(save, squad);
   if (!save.cleared.includes(stageId)) save.cleared.push(stageId);
   persistSave(save);
-  return { linkGains, newBoss, stageId, renownGain, firstClear, ...spoils };
+  return { linkGains, newBoss, stageId, renownGain, firstClear, rested, ...spoils };
 }
 
 export function markHelpSeen(save) {
@@ -601,10 +660,11 @@ export function applyTrialVictory(save, trialId, squad, opts = {}) {
     + (opts.difficulty === 'heroic' ? TRIAL_GOLD.heroicBonus : 0);
   const xpGain = TRIAL_XP + (opts.difficulty === 'heroic' ? 5 : 0);
   const spoils = awardSpoils(save, squad, { goldGain, xpGain });
+  const rested = recoverBenchedEnergy(save, squad);
   if (!Array.isArray(save.trials)) save.trials = [];
   if (!save.trials.includes(trialId)) save.trials.push(trialId);
   persistSave(save);
-  return { linkGains, renownGain, firstClear, trialId, ...spoils };
+  return { linkGains, renownGain, firstClear, trialId, rested, ...spoils };
 }
 
 // Records a Daily Trial attempt. The first win for `dateKey` awards Renown once;

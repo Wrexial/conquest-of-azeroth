@@ -56,6 +56,10 @@ learn the cycle and the eight realms fall in order.
 - **3 save slots** — each slot keeps its own bosses, Link, Renown, relics, upgrades and
   Daily Trial record; switch slots from **How to play → Save data** (slot 1 keeps the
   original storage key). The war map shows which slot is active.
+- **Energy & rest** — bosses have 5 Energy and spend 1 to deploy in campaign, trial or
+  gauntlet battles; benched bosses recover 1 after a victory, and **Rest** in Market &
+  Training costs 10 Gold for +2 Energy. Bosses at 0 Energy show as Resting and can't be
+  picked until rested.
 - **Endless Gauntlet** — after clearing Act 3, enter the Maelstrom Arena for endless
   deterministic waves (boss waves every 3rd, escalating scale). Cleared waves pay Gold,
   XP and Produce; setting a new best wave adds +2 Renown. Runs end when the warband falls.
@@ -166,7 +170,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 100 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 101 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the difficulty toggle, the keyboard cursor, the Threat overlay and enemy intent), then seeds a full roster and checks the Ulduar act, relic equip + battle effect, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -199,7 +203,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    100 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, affinity/evolution, champion evolution, held items, minion recruitment, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, save slots + import/export, AI, previews, portraits)
+tests/engine.test.mjs    101 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, affinity/evolution, champion evolution, held items, minion recruitment, energy/rest, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, save slots + import/export, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -210,7 +214,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.20. The full design document — pillars, systems spec,
+The current build is v0.21. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

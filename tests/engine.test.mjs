@@ -11,6 +11,7 @@ import {
   NEW_GAME_PLUS, EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID,
   POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
+  ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
@@ -24,6 +25,7 @@ import {
   itemStock, availableItemCount, equippedItem, buyItem, setEquippedItem, consumeItemForBattle,
   canRecruitMinion, recruitMinion, minionRecruitInfo,
   isGauntletUnlocked, applyGauntletResult,
+  energyOf, setEnergy, spendEnergy, restBoss,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
@@ -3068,4 +3070,54 @@ test('gauntlet save: unlocks after Act 3, pays Gold/XP/Produce/Renown for cleare
   assert.deepEqual(r3.xpGains, []);
   assert.equal(sanitise({ gauntletBest: 9999 }).gauntletBest, 999);
   assert.equal(sanitise({ gauntletBest: -3 }).gauntletBest, 0);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.21: Energy / stamina & resting
+// ---------------------------------------------------------------------------
+test('energy: deployment spends Energy, benched bosses recover after wins, resting costs Gold, sanitise clamps', () => {
+  const save = freshSave();
+  assert.deepEqual(save.energy, {});
+  assert.equal(energyOf(save, 'patchwerk'), ENERGY_MAX);
+  assert.equal(spendEnergy(save, 'patchwerk'), ENERGY_BATTLE_COST);
+  assert.equal(energyOf(save, 'patchwerk'), ENERGY_MAX - ENERGY_BATTLE_COST);
+  assert.equal(spendEnergy(save, 'sindragosa', 10), ENERGY_MAX, 'spend clamps at zero');
+  assert.equal(energyOf(save, 'sindragosa'), 0);
+
+  save.gold = REST_COST - 1;
+  assert.equal(restBoss(save, 'sindragosa'), false, 'needs Gold to rest');
+  save.gold = 25;
+  assert.equal(restBoss(save, 'sindragosa'), true);
+  assert.equal(energyOf(save, 'sindragosa'), REST_AMOUNT);
+  assert.equal(save.gold, 25 - REST_COST);
+  setEnergy(save, 'alakir', ENERGY_MAX);
+  save.gold = 100;
+  assert.equal(restBoss(save, 'alakir'), false, 'cannot rest at full Energy');
+  assert.equal(save.gold, 100);
+
+  // Bench recovery: participants stay where they are; benched bosses +1.
+  setEnergy(save, 'patchwerk', 3);
+  setEnergy(save, 'sindragosa', 2);
+  setEnergy(save, 'alakir', 2);
+  const squad = [{ bossId: 'patchwerk', championId: null }];
+  const res = applyVictory(save, 'molten-core', squad, { difficulty: 'normal' });
+  assert.equal(energyOf(save, 'patchwerk'), 3, 'participants do not recover from the bench');
+  assert.equal(energyOf(save, 'sindragosa'), 2 + ENERGY_BENCH_RECOVERY);
+  assert.equal(energyOf(save, 'alakir'), 2 + ENERGY_BENCH_RECOVERY);
+  assert.deepEqual(res.rested.sort(), ['alakir', 'sindragosa']);
+  assert.equal(energyOf(save, 'ragnaros'), ENERGY_MAX, 'newly recruited boss starts at full Energy');
+
+  setEnergy(save, 'sindragosa', 1);
+  applyTrialVictory(save, 'trial-escape', squad, { difficulty: 'normal' });
+  assert.equal(energyOf(save, 'sindragosa'), 2, 'trials also let benched bosses recover');
+  setEnergy(save, 'sindragosa', 1);
+  applyGauntletResult(save, { cleared: 1, wave: 2, squad, difficulty: 'normal' });
+  assert.equal(energyOf(save, 'sindragosa'), 2, 'gauntlet runs also recover benched bosses');
+
+  const clean = sanitise({ energy: { patchwerk: 99, sindragosa: -4, alakir: 2.9, nope: 3 } });
+  assert.equal(clean.energy.patchwerk, ENERGY_MAX);
+  assert.equal(clean.energy.sindragosa, 0);
+  assert.equal(clean.energy.alakir, 2);
+  assert.ok(!('nope' in clean.energy));
 });

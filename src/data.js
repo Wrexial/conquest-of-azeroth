@@ -211,6 +211,14 @@ export const POTION_HEAL = 25;
 export const GUARD_SHIELD = 15;
 export const BOOSTER_ATK = 3;
 export const BOOSTER_DEF = 3;
+// Energy / stamina (Conquest-style deployment fatigue): each boss spends 1
+// Energy to enter a campaign/trial/gauntlet battle; benched bosses recover 1
+// after a victory, and resting in Market & Training restores 2 for 10 Gold.
+export const ENERGY_MAX = 5;
+export const ENERGY_BATTLE_COST = 1;
+export const ENERGY_BENCH_RECOVERY = 1;
+export const REST_COST = 10;
+export const REST_AMOUNT = 2;
 export const ITEMS = [
   { id: 'potion', name: 'Potion', cost: 20, desc: `Held: restores ${POTION_HEAL} HP once when the holder falls to half HP or below.` },
   { id: 'guard', name: 'Guard Charm', cost: 25, desc: `Held: the holder starts each battle with a ${GUARD_SHIELD}-point Shield.` },

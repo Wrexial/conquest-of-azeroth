@@ -530,14 +530,14 @@ async function main() {
 
       // Economy, farming & levelling: victory spoils, then Market & Training.
       const econ0 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
-      if (econ0.gold !== 25 || econ0.produce !== 0 || econ0.farm !== 0 || econ0.xp?.patchwerk !== 15) {
-        throw new Error(`victory spoils wrong: ${JSON.stringify({ gold: econ0.gold, produce: econ0.produce, farm: econ0.farm, xp: econ0.xp })}`);
+      if (econ0.gold !== 25 || econ0.produce !== 0 || econ0.farm !== 0 || econ0.xp?.patchwerk !== 15 || econ0.energy?.patchwerk !== 4) {
+        throw new Error(`victory spoils wrong: ${JSON.stringify({ gold: econ0.gold, produce: econ0.produce, farm: econ0.farm, xp: econ0.xp, energy: econ0.energy })}`);
       }
       await cdp.eval(`document.querySelector('[data-market]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
       await sleep(180);
-      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length })`);
-      if (marketUi.title !== 'Market & Training' || marketUi.train !== 4 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false || marketUi.shopItems !== 3 || marketUi.recruits !== 4) {
+      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length })`);
+      if (marketUi.title !== 'Market & Training' || marketUi.train !== 4 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false || marketUi.shopItems !== 3 || marketUi.recruits !== 4 || marketUi.rests !== 4) {
         throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
       }
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
@@ -548,12 +548,19 @@ async function main() {
       if (econ1.gold !== 10 || econ1.produce !== 0 || econ1.xp?.patchwerk !== 30) {
         throw new Error(`market/training transactions wrong: ${JSON.stringify({ gold: econ1.gold, produce: econ1.produce, xp: econ1.xp })}`);
       }
+      // Rest Patchwerk: 10 Gold -> +2 Energy (4 -> 5 capped).
+      await cdp.eval(`document.querySelector('[data-rest="patchwerk"]').click()`);
+      await sleep(220);
+      const econ2 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
+      if (econ2.gold !== 0 || econ2.energy?.patchwerk !== 5) {
+        throw new Error(`rest transaction wrong: ${JSON.stringify({ gold: econ2.gold, energy: econ2.energy })}`);
+      }
       await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
       await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'market modal close');
       await sleep(160);
       const lvlTag = await cdp.eval(`document.querySelector('.roster-strip .roster-card .lvl-tag')?.innerText || ''`);
       if (lvlTag !== 'Lv 2') throw new Error(`trained boss should show Lv 2 on the map: ${lvlTag}`);
-      log('   market & training: bought 1 Produce (15 Gold), trained Patchwerk to Lv 2');
+      log('   market & training: Produce -> Lv 2 Patchwerk, rested Energy 4 -> 5');
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);
