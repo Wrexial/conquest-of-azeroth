@@ -181,6 +181,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
     move: stats.move, range: stats.range,
     link, scale, isBoss,
     moved: false, acted: false,
+    phase: 1,
     recruitTarget: team === 'enemy' && !!recruitTarget,
     turnX: x, turnY: y, // where this turn started (for undo move)
     skillCd: 0, skillCdMax,
@@ -877,6 +878,29 @@ function handleDeath(state, target, events) {
     target.hp = Math.max(1, Math.round(target.maxHp * REVIVE_HP_PCT));
     events.push({ type: 'revive', uid: target.uid, x: target.x, y: target.y, amount: target.hp });
     log(state, `${target.name}'s Revive Sigil flares — back on their feet!`);
+    return false;
+  }
+  // Two-phase bosses (Deathwing): rise once as their second phase with adds.
+  const bossDef = BOSSES[target.bossId];
+  if (target.team === 'enemy' && bossDef && bossDef.phase2 && (target.phase || 1) === 1) {
+    const cfg = bossDef.phase2;
+    target.phase = 2;
+    target.phaseName = cfg.name;
+    target.hp = Math.max(1, Math.round(target.maxHp * (cfg.hpPct || 0.5)));
+    if (cfg.atkMult) target.atk = Math.round(target.atk * cfg.atkMult);
+    target.skillCd = 0;
+    events.push({ type: 'phase', uid: target.uid, x: target.x, y: target.y, name: cfg.name });
+    log(state, `${target.name} falls — and rises as ${cfg.name}!`);
+    for (const addBoss of cfg.adds || []) {
+      const tile = freeTileNear(state, 9, 0);
+      if (!tile) continue;
+      const uid = `e${state.units.filter(u => u.team === 'enemy').length}`;
+      const add = makeUnit({
+        uid, bossId: addBoss, team: 'enemy', x: tile.x, y: tile.y, scale: target.scale,
+      });
+      state.units.push(add);
+    }
+    if (cfg.adds && cfg.adds.length) log(state, `${cfg.name} calls his brood to the field!`);
     return false;
   }
   target.alive = false;

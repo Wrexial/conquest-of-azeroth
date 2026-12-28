@@ -105,6 +105,8 @@ export const BOSSES = {
     blurb: 'The final boss. A mountain of molten plate that reshapes the land around it.',
     skill: { name: 'Cataclysm', cd: 4, shape: 'burst', range: 3, radius: 1, power: 2.1, pull: 1,
       desc: 'Detonates a plus-shaped area within 3 tiles for 210% ATK and drags enemies hit 1 tile toward Deathwing.' },
+    phase2: { name: 'Deathwing, the Worldbreaker', hpPct: 0.45, atkMult: 1.05, adds: ['flamewaker', 'flamewaker'],
+      desc: 'Once per battle, when Deathwing would fall he rises as the Worldbreaker with renewed strength and calls his brood.' },
   },
   thunderaan: {
     id: 'thunderaan', name: 'Thunderaan', epithet: 'Prince of Air', type: 'storm',
@@ -606,7 +608,7 @@ export const STAGES = [
       { text: 'Slay the Destroyer himself. His servants do not matter — and lava will reshape the field.' },
     ],
     objective: { type: 'assassinate' },
-    scale: 1.25,
+    scale: 0.95, // lowered to compensate for Deathwing's second phase and summoned brood
     reward: 'deathwing',
     rewardLine: 'The Destroyer is broken and bound. The realms are yours.',
     terrain: [

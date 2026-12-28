@@ -3317,3 +3317,45 @@ test('expanded items: Full Restore heals + cleanses, Revive Sigil revives once, 
   assert.ok(sh.order.includes(summoned.uid), 'summoned ally is in the turn order');
   assert.ok(sh.log.some(l => l.text.includes('answers the Calling Horn')));
 });
+
+
+// ---------------------------------------------------------------------------
+// v0.26: two-phase finale boss (Deathwing, the Worldbreaker)
+// ---------------------------------------------------------------------------
+test('finale: Deathwing rises once as the Worldbreaker with summoned brood; both phases must be defeated', () => {
+  const cfg = BOSSES.deathwing.phase2;
+  assert.ok(cfg && cfg.name && cfg.hpPct > 0 && Array.isArray(cfg.adds) && cfg.adds.length >= 1);
+  for (const id of cfg.adds) assert.ok(BOSSES[id], `phase 2 add ${id} exists`);
+
+  const s = R.createBattle({ stageId: 'dragon-soul', squad: [{ bossId: 'ragnaros', championId: null }] });
+  const boss = R.objectiveBoss(s);
+  assert.equal(boss.bossId, 'deathwing');
+  assert.equal(boss.phase, 1);
+  const initialEnemyUids = new Set(s.units.filter(u => u.team === 'enemy').map(u => u.uid));
+  const baseAtk = boss.atk;
+  place(s, 'p0', boss.x - 1, boss.y);
+  boss.hp = 1;
+  R._debugSetActive(s, 'p0');
+  const ev = R.performAttack(s, 'p0', boss.uid);
+  assert.ok(ev.some(e => e.type === 'phase' && e.uid === boss.uid), 'phase transition event');
+  assert.ok(!ev.some(e => e.type === 'kill' && e.uid === boss.uid), 'phase 1 does not kill Deathwing');
+  assert.equal(boss.alive, true);
+  assert.equal(boss.phase, 2);
+  assert.equal(boss.phaseName, cfg.name);
+  assert.equal(boss.hp, Math.max(1, Math.round(boss.maxHp * cfg.hpPct)));
+  assert.equal(boss.atk, Math.round(baseAtk * (cfg.atkMult || 1)));
+  const added = s.units.filter(u => u.team === 'enemy' && !initialEnemyUids.has(u.uid));
+  assert.equal(added.length, cfg.adds.length, 'brood spawned');
+  assert.ok(added.every(u => u.team === 'enemy' && u.alive && cfg.adds.includes(u.bossId)));
+  assert.equal(new Set(added.map(u => `${u.x},${u.y}`)).size, added.length, 'brood spawns on distinct tiles');
+  assert.ok(s.log.some(l => l.text.includes(cfg.name)));
+  assert.equal(R.checkResult(s), null, 'assassinate does not win while phase 2 lives');
+
+  boss.hp = 1;
+  R._debugSetActive(s, 'p0');
+  const ev2 = R.performAttack(s, 'p0', boss.uid);
+  assert.ok(ev2.some(e => e.type === 'kill' && e.uid === boss.uid));
+  assert.ok(!ev2.some(e => e.type === 'phase'));
+  assert.equal(boss.alive, false);
+  assert.equal(R.checkResult(s), 'win');
+});

@@ -225,6 +225,8 @@ export class BattleView {
         add('RECRUIT', '#8fe3c0', 13, 18);
       } else if (e.type === 'revive') {
         add(`+${e.amount} REVIVE`, '#ffe28a', 14, 12);
+      } else if (e.type === 'phase') {
+        add('PHASE 2', '#ff8a6a', 16, -4);
       } else if (e.type === 'cleanse') {
         add('CLEANSED', '#b6f2c4', 12, 14);
       } else if (e.type === 'buff') {
@@ -624,6 +626,15 @@ export class BattleView {
         ctx.lineTo(cx, cy - 30);
         ctx.closePath();
         ctx.fill();
+      }
+
+      // second-phase boss aura
+      if (u.phase > 1) {
+        ctx.strokeStyle = 'rgba(255,120,80,.82)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 28, 0, TAU);
+        ctx.stroke();
       }
 
       // recruit target marker
