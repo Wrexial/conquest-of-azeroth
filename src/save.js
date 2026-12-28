@@ -6,6 +6,7 @@ import {
   BUILDING_BY_ID, BUILDINGS, RENOWN_REWARDS, LINK_MAX, TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
+  NEW_GAME_PLUS,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 
@@ -42,6 +43,7 @@ export function freshSave() {
     roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY,
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
+    ngPlus: 0,
     daily: freshDaily(), trials: [], version: 1,
   };
 }
@@ -112,6 +114,7 @@ export function sanitise(data) {
   const gold = toNonNegInt(data.gold);
   const produce = toNonNegInt(data.produce);
   const farm = Math.min(FARM_PLOTS_MAX, toNonNegInt(data.farm));
+  const ngPlus = Math.min(NEW_GAME_PLUS.maxLevel, toNonNegInt(data.ngPlus));
   const xp = {};
   if (data.xp && typeof data.xp === 'object') {
     for (const [bossId, raw] of Object.entries(data.xp)) {
@@ -131,6 +134,7 @@ export function sanitise(data) {
     produce,
     farm,
     xp,
+    ngPlus,
     daily,
     trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
     version: 1,
@@ -258,6 +262,26 @@ export function isCampaignComplete(save) {
   return STAGES.every(s => save.cleared.includes(s.id));
 }
 
+export const MAX_NG_PLUS = NEW_GAME_PLUS.maxLevel;
+
+export function ngPlusMult(save) {
+  return 1 + (save.ngPlus || 0) * NEW_GAME_PLUS.scalePerLevel;
+}
+
+export function canBeginNewGamePlus(save) {
+  return isCampaignComplete(save) && (save.ngPlus || 0) < MAX_NG_PLUS;
+}
+
+// Starts a fresh campaign lap: locks acts again (cleared = []), raises ngPlus
+// and keeps all meta-progression intact.
+export function beginNewGamePlus(save) {
+  if (!canBeginNewGamePlus(save)) return false;
+  save.ngPlus = (save.ngPlus || 0) + 1;
+  save.cleared = [];
+  persistSave(save);
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Mutation
 // ---------------------------------------------------------------------------
@@ -376,7 +400,8 @@ export function applyVictory(save, stageId, squad, opts = {}) {
     + (opts.difficulty === 'heroic' ? RENOWN_REWARDS.heroicBonus : 0);
   save.renown = (save.renown || 0) + renownGain;
   const goldGain = (firstClear ? GOLD_REWARDS.firstClear : GOLD_REWARDS.replay)
-    + (opts.difficulty === 'heroic' ? GOLD_REWARDS.heroicBonus : 0);
+    + (opts.difficulty === 'heroic' ? GOLD_REWARDS.heroicBonus : 0)
+    + (save.ngPlus || 0) * NEW_GAME_PLUS.goldBonusPerLevel;
   const xpGain = xpForAct(stage.index) + (opts.difficulty === 'heroic' ? 5 : 0);
   const spoils = awardSpoils(save, squad, { goldGain, xpGain });
   if (!save.cleared.includes(stageId)) save.cleared.push(stageId);

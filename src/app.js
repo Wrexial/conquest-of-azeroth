@@ -135,7 +135,7 @@ function openHelp() {
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, and spend Produce to train bosses for XP.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
-      <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round.</li>
+      <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource.</li>
     </ol>
     <h3>The element cycle</h3>
     <table class="type-table"><thead><tr><th>Element</th><th>Strong against</th><th>Weak against</th></tr></thead><tbody>${rows}</tbody></table>
@@ -420,6 +420,7 @@ function showMap() {
   const daily = dailyChallenge(todayKey());
   const dailyStage = STAGE_BY_ID[daily.stageId];
   const dailyCleared = !!(save.daily && save.daily.date === daily.dateKey && save.daily.cleared);
+  const ngPlus = save.ngPlus || 0;
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
 
@@ -432,12 +433,14 @@ function showMap() {
       <div class="hero-actions">
         ${nextStage
           ? `<a class="btn primary big" href="#/squad/${nextStage.id}">${clearedCount === 0 ? 'Begin the campaign' : 'Continue the campaign'} →</a>`
-          : `<span class="complete-pill">All ${STAGES.length} acts cleared</span>`}
+          : (Save.canBeginNewGamePlus(save)
+            ? `<button class="btn primary big" type="button" data-ngplus>Begin New Game+ ${ngPlus + 1} →</button><span class="complete-pill">All ${STAGES.length} acts cleared</span>`
+            : `<span class="complete-pill">All ${STAGES.length} acts cleared · NG+${ngPlus} max</span>`)}
         <button class="btn" type="button" data-help>How to play</button>
         <button class="btn" type="button" data-codex>Boss codex</button>
         <button class="btn" type="button" data-market>Market &amp; Training</button>
       </div>
-      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete ? ' · the realms are yours' : ''}</p>
+      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared${ngPlus > 0 ? ` · <span class="ng-tag">NG+${ngPlus}</span>` : ''} · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete && ngPlus === 0 ? ' · the realms are yours' : ''}</p>
       <div class="difficulty-row">
         <span class="muted small">Difficulty</span>
         <div class="seg" role="group" aria-label="Difficulty">${diffButtons}</div>
@@ -522,6 +525,17 @@ function showMap() {
     });
     const dailyBtn = screen.querySelector('[data-daily]');
     if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
+    const ngBtn = screen.querySelector('[data-ngplus]');
+    if (ngBtn) ngBtn.addEventListener('click', () => {
+      const next = ngPlus + 1;
+      if (!window.confirm(`Begin New Game+ ${next}? Enemy power rises by +15% per NG+ level and the acts lock again, but you keep every boss, Link, level, relic, upgrade and resource.`)) return;
+      if (Save.beginNewGamePlus(app.save)) {
+        app.squad = [];
+        app.squadStageId = null;
+        app.battle = null;
+        showMap();
+      }
+    });
   }
   return null;
 }
@@ -684,7 +698,8 @@ function showSquad(stageId) {
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const bossDef = bossEntry ? BOSSES[bossEntry.boss] : null;
   const diff = difficultyDef(app.save.difficulty);
-  const scale = stage.scale * diff.mult;
+  const ngPlus = app.save.ngPlus || 0;
+  const scale = stage.scale * diff.mult * Save.ngPlusMult(app.save);
 
   // Only advertise element advantages the player can actually field right now.
   const enemyTypes = [...new Set(stage.enemies.map((e) => BOSSES[e.boss].type))];
@@ -707,7 +722,7 @@ function showSquad(stageId) {
     <a class="back" href="#/map">← War map</a>
     <div class="stage-head">
       <div class="stage-head-main">
-        <p class="kicker">${stage.index ? `Act ${stage.index}` : 'Side Trial'} · ${esc(stage.region)}${diff.id !== 'normal' ? ` · ${esc(diff.name)}` : ''}</p>
+        <p class="kicker">${stage.index ? `Act ${stage.index}` : 'Side Trial'} · ${esc(stage.region)}${diff.id !== 'normal' ? ` · ${esc(diff.name)}` : ''}${ngPlus > 0 ? ` · NG+${ngPlus}` : ''}</p>
         <h1>${esc(stage.name)}</h1>
         <p class="lede">${esc(stage.intro)}</p>
         <p class="objective-line"><b>Objective</b> ${esc(objectiveText(stage.objective, bossDef ? bossDef.name : ''))}</p>
@@ -794,6 +809,7 @@ function startBattle(stageId) {
     difficulty: app.save.difficulty,
     upgrades: app.save.buildings,
     levels: levelMapFor(),
+    ngPlus: app.save.ngPlus || 0,
   });
   if (TRIAL_BY_ID[stageId]) {
     app.battle.isTrial = true;
@@ -806,7 +822,7 @@ function startBattle(stageId) {
 // ---------------------------------------------------------------------------
 // Screen: battle
 // ---------------------------------------------------------------------------
-function battleHtml(stage, difficultyName, isDaily = false) {
+function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const objective = stage.objective.type === 'assassinate'
     ? `Slay ${esc(BOSSES[bossEntry.boss].name)}`
@@ -814,6 +830,7 @@ function battleHtml(stage, difficultyName, isDaily = false) {
   const diffTag = difficultyName && difficultyName !== 'Normal'
     ? `<span class="diff-tag">${esc(difficultyName)}</span>` : '';
   const dailyTag = isDaily ? '<span class="diff-tag daily-tag">Daily Trial</span>' : '';
+  const ngTag = ngPlus > 0 ? `<span class="diff-tag ng-tag">NG+${ngPlus}</span>` : '';
   return `
   <section class="screen battle-screen">
     <div class="battle-top">
@@ -821,7 +838,7 @@ function battleHtml(stage, difficultyName, isDaily = false) {
       <div class="battle-title">
         <h1>${esc(stage.name)}</h1>
         <span class="obj-tag">${objective}</span>
-        ${diffTag}${dailyTag}
+        ${diffTag}${ngTag}${dailyTag}
         <span id="obj-progress" class="obj-progress"></span>
       </div>
       <div class="round-badge">Round <strong id="round-num">1</strong></div>
@@ -1471,7 +1488,7 @@ function renderResult(result, summary, st) {
         </div>` : ''}
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">— spend them on upgrades, farm plots and training</span></p>` : ''}
-        ${complete ? '<p class="complete-note">All ${STAGES.length} realms are yours. Replay any act with a stronger warband — every boss can reach Link 100%.</p>' : ''}
+        ${complete ? `<p class="complete-note">All ${STAGES.length} realms are yours. Replay any act with a stronger warband — or begin New Game+ from the war map to face +15% enemy power per lap while keeping everything you have built.</p>` : ''}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
           <a class="btn" href="#/squad/${stage.id}">Battle again</a>
@@ -1701,7 +1718,7 @@ function showBattle() {
     cursor: null,
   };
   app.ui = ui;
-  $('#screen').innerHTML = battleHtml(st.stage, difficultyDef(st.difficulty || app.save.difficulty).name, !!st.isDaily);
+  $('#screen').innerHTML = battleHtml(st.stage, difficultyDef(st.difficulty || app.save.difficulty).name, !!st.isDaily, st.ngPlus || 0);
 
   const el = {
     roundNum: $('#round-num'),

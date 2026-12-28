@@ -8,6 +8,7 @@ import {
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
+  NEW_GAME_PLUS,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
@@ -17,6 +18,7 @@ import {
   activeSlot, setActiveSlot, loadSave, persistSave, resetSave, slotInfo, SLOT_KEYS,
   isTrialUnlocked, isTrialCleared, applyTrialVictory,
   xpOf, xpInfo, levelOf, grantXP, farmCost, buyFarmPlot, buyProduce, trainBoss,
+  canBeginNewGamePlus, beginNewGamePlus, MAX_NG_PLUS, ngPlusMult,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 
@@ -2656,4 +2658,69 @@ test('levels: +2 HP / +1 ATK per level stacks with Link, Ascension, facilities a
   assert.equal(p.atk, base.atk + 2 * LEVEL_STATS.atk + 1);
   assert.equal(R.getUnit(s, 'e0').level, 1, 'enemies ignore player levels');
   assert.equal(R.getUnit(s, 'e0').maxHp, fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]).units.find(u => u.uid === 'e0').maxHp);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.17: New Game+
+// ---------------------------------------------------------------------------
+test('new game+: requires full campaign, resets clears, keeps all meta progression, awards bonus Gold and sanitises', () => {
+  const save = freshSave();
+  assert.equal(save.ngPlus, 0);
+  assert.equal(canBeginNewGamePlus(save), false);
+  assert.equal(beginNewGamePlus(save), false);
+
+  save.roster.ragnaros = 42;
+  save.gold = 77; save.produce = 5; save.farm = 2; save.renown = 9;
+  save.buildings.forge = 2;
+  save.xp.patchwerk = 30;
+  save.equipment.patchwerk = 'warsong';
+  save.trials = ['trial-escape'];
+  save.cleared = STAGES.map(s => s.id);
+  assert.equal(canBeginNewGamePlus(save), true);
+  assert.equal(beginNewGamePlus(save), true);
+  assert.equal(save.ngPlus, 1);
+  assert.deepEqual(save.cleared, [], 'acts lock again on the new lap');
+  assert.equal(save.roster.ragnaros, 42);
+  assert.equal(save.gold, 77);
+  assert.equal(save.produce, 5);
+  assert.equal(save.farm, 2);
+  assert.equal(save.renown, 9);
+  assert.equal(save.buildings.forge, 2);
+  assert.equal(save.xp.patchwerk, 30);
+  assert.equal(save.equipment.patchwerk, 'warsong');
+  assert.deepEqual(save.trials, ['trial-escape']);
+  assert.equal(canBeginNewGamePlus(save), false, 'must clear the campaign again before another NG+');
+  assert.equal(ngPlusMult(save), 1 + NEW_GAME_PLUS.scalePerLevel);
+
+  assert.equal(sanitise({ ngPlus: 999 }).ngPlus, MAX_NG_PLUS);
+  assert.equal(sanitise({ ngPlus: -3 }).ngPlus, 0);
+  assert.equal(sanitise({ ngPlus: 'x' }).ngPlus, 0);
+
+  const s2 = freshSave();
+  s2.ngPlus = 2;
+  const res = applyVictory(s2, 'molten-core', [{ bossId: 'patchwerk', championId: null }], { difficulty: 'normal' });
+  assert.equal(res.goldGain, GOLD_REWARDS.firstClear + 2 * NEW_GAME_PLUS.goldBonusPerLevel);
+  assert.equal(s2.ngPlus, 2, 'a campaign victory never changes ngPlus');
+});
+
+test('new game+: enemy scaling stacks with stage scale and Heroic, never affects players, and clamps', () => {
+  const stage = STAGE_BY_ID['molten-core'];
+  const normal = fresh('molten-core', SQUAD3);
+  const ng1 = R.createBattle({ stageId: 'molten-core', squad: SQUAD3, ngPlus: 1 });
+  const hng = R.createBattle({ stageId: 'molten-core', squad: SQUAD3, difficulty: 'heroic', ngPlus: 2 });
+  const nRag = normal.units.find(u => u.uid === 'e0');
+  const gRag = ng1.units.find(u => u.uid === 'e0');
+  const hRag = hng.units.find(u => u.uid === 'e0');
+  assert.equal(ng1.ngPlus, 1);
+  assert.equal(gRag.maxHp, Math.round(BOSSES.ragnaros.hp * stage.scale * (1 + NEW_GAME_PLUS.scalePerLevel)));
+  assert.equal(gRag.atk, Math.round(BOSSES.ragnaros.atk * stage.scale * (1 + NEW_GAME_PLUS.scalePerLevel)));
+  assert.equal(
+    hRag.maxHp,
+    Math.round(BOSSES.ragnaros.hp * stage.scale * 1.15 * (1 + 2 * NEW_GAME_PLUS.scalePerLevel)),
+    'Heroic and NG+ multiply together',
+  );
+  assert.equal(ng1.units.find(u => u.uid === 'p0').maxHp, normal.units.find(u => u.uid === 'p0').maxHp);
+  assert.equal(R.createBattle({ stageId: 'molten-core', squad: SQUAD3, ngPlus: 999 }).ngPlus, MAX_NG_PLUS);
+  assert.equal(R.createBattle({ stageId: 'molten-core', squad: SQUAD3, ngPlus: 'x' }).ngPlus, 0);
 });

@@ -4,7 +4,7 @@
 import {
   BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
   typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDING_BY_ID,
-  TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL,
+  TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL, NEW_GAME_PLUS,
 } from './data.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -170,12 +170,13 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, team,
   };
 }
 
-export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null }) {
+export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0 }) {
   const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId];
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
   const diff = difficultyDef(difficulty);
-  const scale = stage.scale * diff.mult;
+  const ng = Math.max(0, Math.min(NEW_GAME_PLUS.maxLevel, Math.floor(Number(ngPlus) || 0)));
+  const scale = stage.scale * diff.mult * (1 + ng * NEW_GAME_PLUS.scalePerLevel);
   const obstacles = {};
   for (let y = 0; y < MAP_H; y++) {
     for (let x = 0; x < MAP_W; x++) {
@@ -220,7 +221,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     obstacles,
     waves: (stage.waves || []).map(w => ({ ...w, spawned: false })),
     events: (stage.events || []).map(e => ({ ...e, spawned: false })),
-    scale, difficulty: diff.id,
+    scale, difficulty: diff.id, ngPlus: ng,
   };
   startRound(state);
   return state;

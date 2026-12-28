@@ -227,6 +227,11 @@ export function xpForAct(index) {
   return 10 + 5 * index;
 }
 
+// New Game+: after clearing the campaign, replay it with stronger enemies
+// while keeping the whole meta-progression (roster, Link, levels, relics,
+// buildings, resources, trials).
+export const NEW_GAME_PLUS = { scalePerLevel: 0.15, maxLevel: 10, goldBonusPerLevel: 5 };
+
 // ---------------------------------------------------------------------------
 // Champions. Each one carries a single one-use battle skill that affects the
 // whole warband. A champion can only ride one boss per battle.
