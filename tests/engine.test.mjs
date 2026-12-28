@@ -3806,3 +3806,39 @@ test('boss rush save: unlocks after Dragon Soul, pays rewards, tracks best/full 
   assert.equal(sanitise({ bossRushBest: -2 }).bossRushBest, 0);
   assert.equal(sanitise({ bossRushCleared: 1 }).bossRushCleared, true);
 });
+
+
+// ---------------------------------------------------------------------------
+// v0.33: visual effect event payloads (skill areas, kill portraits, trails)
+// ---------------------------------------------------------------------------
+test('visual events: skill casts expose affected tiles and kills carry portrait metadata', () => {
+  const s = fresh('molten-core', [{ bossId: 'ragnaros', championId: null }]);
+  noStatuses(s);
+  place(s, 'p0', 4, 8);
+  const target = place(s, 'e1', 5, 8);
+  target.maxHp = 200; target.hp = 200;
+  place(s, 'e0', 8, 0); place(s, 'e2', 8, 1);
+  R._debugSetActive(s, 'p0');
+  const ev = R.useBossSkill(s, 'p0', { x: 5, y: 8 });
+  const fx = ev.find(e => e.type === 'skillfx');
+  assert.ok(fx, 'skill cast emits a skillfx event');
+  assert.equal(fx.x, 4);
+  assert.equal(fx.y, 8);
+  assert.equal(fx.unitType, 'fire');
+  assert.ok(Array.isArray(fx.tiles) && fx.tiles.some(t => t.x === 5 && t.y === 8), 'area includes target tile');
+  assert.ok(fx.tiles.some(t => t.x === 4 && t.y === 8), 'Ragnaros burst plus covers adjacent tiles');
+  assert.ok(ev.some(e => e.type === 'damage' && e.uid === 'e1' && e.fromUid === 'p0' && e.fromType === 'fire'));
+
+  const s2 = fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s2);
+  place(s2, 'p0', 3, 8);
+  const foe = place(s2, 'e0', 4, 8);
+  foe.maxHp = 1; foe.hp = 1;
+  R._debugSetActive(s2, 'p0');
+  const kev = R.performAttack(s2, 'p0', 'e0');
+  const kill = kev.find(e => e.type === 'kill');
+  assert.ok(kill);
+  assert.equal(kill.bossId, 'ragnaros');
+  assert.equal(kill.team, 'enemy');
+  assert.equal(kill.unitType, 'fire');
+});

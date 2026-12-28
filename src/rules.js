@@ -951,7 +951,10 @@ function handleDeath(state, target, events) {
     return false;
   }
   target.alive = false;
-  events.push({ type: 'kill', uid: target.uid, x: target.x, y: target.y });
+  events.push({
+    type: 'kill', uid: target.uid, x: target.x, y: target.y,
+    bossId: target.bossId, unitType: target.type, team: target.team,
+  });
   if (target.recruitTarget) events.push({ type: 'recruit', uid: target.uid, x: target.x, y: target.y });
   return true;
 }
@@ -1095,6 +1098,8 @@ export function useBossSkill(state, uid, tile) {
   const statuses = skillStatuses(skill);
   let drained = 0;
   const power = skillPowerOf(u);
+  const areaTiles = skillAreaTilesFrom(state, u, u.x, u.y, tile.x, tile.y);
+  events.push({ type: 'skillfx', uid: u.uid, x: u.x, y: u.y, unitType: u.type, tiles: areaTiles });
   for (const t of targets) {
     const res = damageUnit(state, u, t, power, events);
     if (res.killed) log(state, `${t.name} falls.`);
@@ -1125,7 +1130,7 @@ export function useBossSkill(state, uid, tile) {
   }
   // Blast/skill areas also chip cracked walls they cover.
   const wallDmg = Math.max(1, Math.round(effAtk(u) * power * terrainDamageMult(state, u)));
-  for (const wt of skillAreaTilesFrom(state, u, u.x, u.y, tile.x, tile.y)) {
+  for (const wt of areaTiles) {
     if (terrainAt(state, wt.x, wt.y) === 'cracked') damageObstacle(state, wt.x, wt.y, wallDmg, events);
   }
   log(state, `${u.name} uses ${skill.name} — ${targets.length} target${targets.length > 1 ? 's' : ''} hit.`);

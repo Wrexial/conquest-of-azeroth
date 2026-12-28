@@ -125,6 +125,9 @@ export class BattleView {
     this.floaties = [];
     this.particles = [];
     this.trails = [];
+    this.skillFx = [];
+    this.deaths = [];
+    this.lunges = new Map();
     this.visPos = new Map();
     this.lastFrame = 0;
     this.flashes = new Map();
@@ -214,8 +217,23 @@ export class BattleView {
       const cx = (e.x + 0.5) * TILE + (n % 2 === 0 ? -6 : 6);
       const cy = (e.y + 0.5) * TILE;
       n += 1;
+      if (e.type === 'skillfx') {
+        this.skillFx.push({
+          tiles: e.tiles || [],
+          color: e.unitType && TYPES[e.unitType] ? TYPES[e.unitType].color : '#ffe9c2',
+          t0: now,
+        });
+        continue;
+      }
       if (e.type === 'damage') {
         burst(cx, cy, e.mult > 1 ? '255,190,90' : '255,230,200', e.mult > 1 ? 10 : 5);
+        if (typeof e.toHp === 'number' && typeof e.amount === 'number' && e.amount > e.toHp) {
+          burst(cx, cy, '143,227,255', 5, 45);
+        }
+        if (e.fromUid && typeof e.fromX === 'number' && typeof e.fromY === 'number') {
+          const sx = Math.sign(e.x - e.fromX), sy = Math.sign(e.y - e.fromY);
+          if (sx !== 0 || sy !== 0) this.lunges.set(e.fromUid, { dx: sx, dy: sy, t0: now });
+        }
         if (e.mult > 1) shake(2.4, 150);
         if (e.fromUid && typeof e.fromX === 'number' && typeof e.fromY === 'number' && e.fromType) {
           this.trails.push({
@@ -229,6 +247,11 @@ export class BattleView {
         burst(cx, cy, '143,224,143', 7, 38);
       } else if (e.type === 'kill') {
         burst(cx, cy, '255,130,110', 12, 75);
+        this.deaths.push({
+          bossId: e.bossId, x: e.x, y: e.y,
+          color: e.unitType && TYPES[e.unitType] ? TYPES[e.unitType].color : '#ffe9c2',
+          t0: now,
+        });
         shake(2.2, 180);
       } else if (e.type === 'phase') {
         burst(cx, cy, '255,120,80', 22, 95);
@@ -315,11 +338,88 @@ export class BattleView {
     this.drawAmbient(state, now);
     this.drawObjectives(state, now);
     this.drawHighlights(state, ui, now);
+    this.drawSkillFx(now);
     this.drawUnits(state, ui, now);
+    this.drawDeaths(now);
     this.drawTrails(now);
     this.drawParticles(now);
     this.drawFloaties(now);
     this.drawCursor(ui);
+  }
+
+  // Element-coloured flash over the tiles a Boss Skill covered.
+  drawSkillFx(now) {
+    if (!this.skillFx.length) return;
+    const ctx = this.ctx;
+    const alive = [];
+    for (const fx of this.skillFx) {
+      const age = now - fx.t0;
+      const dur = 420;
+      if (age >= dur) continue;
+      alive.push(fx);
+      const t = age / dur;
+      ctx.save();
+      for (const tile of fx.tiles || []) {
+        const px = tile.x * TILE, py = tile.y * TILE;
+        const inset = 2 + t * 7;
+        ctx.fillStyle = `rgba(255,255,255,${(1 - t) * 0.10})`;
+        roundRect(ctx, px + 3, py + 3, TILE - 6, TILE - 6, 6);
+        ctx.fill();
+        ctx.globalAlpha = (1 - t) * 0.7;
+        ctx.strokeStyle = fx.color;
+        ctx.lineWidth = 2.2;
+        roundRect(ctx, px + inset, py + inset, TILE - inset * 2, TILE - inset * 2, 6);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    this.skillFx = alive;
+  }
+
+  // Fading portrait ghosts left behind by defeated units.
+  drawDeaths(now) {
+    if (!this.deaths.length) return;
+    const ctx = this.ctx;
+    const alive = [];
+    for (const d of this.deaths) {
+      const age = now - d.t0;
+      const dur = 640;
+      if (age >= dur) continue;
+      alive.push(d);
+      const t = age / dur;
+      const cx = (d.x + 0.5) * TILE;
+      const cy = (d.y + 0.5) * TILE - 3 - t * 16;
+      const r = 18.8 * (1 - 0.35 * t);
+      ctx.save();
+      ctx.globalAlpha = (1 - t) * 0.78;
+      const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, r + 7);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,.5)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 7, 0, TAU);
+      ctx.fill();
+      const img = d.bossId ? portraitImage(d.bossId) : null;
+      if (img && img.complete && img.naturalWidth > 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, TAU);
+        ctx.clip();
+        ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2);
+      } else {
+        ctx.fillStyle = d.color;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 0.7, 0, TAU);
+        ctx.fill();
+      }
+      ctx.strokeStyle = d.color;
+      ctx.globalAlpha *= 0.6;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 1.5, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    this.deaths = alive;
   }
 
   // Smoothly interpolate unit positions between tiles so moves, pushes, pulls
@@ -367,6 +467,10 @@ export class BattleView {
       ctx.fillStyle = tr.color;
       ctx.beginPath();
       ctx.arc(px, py, tr.strong ? 5 : 3.6, 0, TAU);
+      ctx.fill();
+      ctx.globalAlpha = (1 - t) * 0.28;
+      ctx.beginPath();
+      ctx.arc(px, py, tr.strong ? 11 : 8, 0, TAU);
       ctx.fill();
       ctx.restore();
     }
@@ -791,8 +895,25 @@ export class BattleView {
       const vp = this.visPos.get(u.uid) || { x: (u.x + 0.5) * TILE, y: (u.y + 0.5) * TILE - 3 };
       const phase = [...u.uid].reduce((a, c) => a + c.charCodeAt(0), 0);
       const bob = Math.sin(now / 520 + phase) * 1.2;
-      const cx = vp.x;
-      const cy = vp.y + bob;
+      let ox = 0, oy = 0;
+      const lunge = this.lunges.get(u.uid);
+      if (lunge) {
+        const age = now - lunge.t0;
+        if (age < 170) {
+          const k = 1 - age / 170;
+          ox += lunge.dx * 4.6 * k;
+          oy += lunge.dy * 4.6 * k;
+        } else {
+          this.lunges.delete(u.uid);
+        }
+      }
+      const flashAt = this.flashes.get(u.uid);
+      if (flashAt) {
+        const age = now - flashAt;
+        if (age < 230) ox += Math.sin(age / 22) * 1.6 * (1 - age / 230);
+      }
+      const cx = vp.x + ox;
+      const cy = vp.y + bob + oy;
       const shadowY = vp.y + 22;
       const tc = TYPES[u.type].color;
       const isActive = state.activeUid === u.uid;

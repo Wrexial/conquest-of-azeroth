@@ -28,11 +28,11 @@ learn the cycle and the eight realms fall in order.
 - **Hand-drawn portraits for every unit** — 37 original SVG illustrations (bosses,
   pre-fight commanders and minions), drawn as element-tinted circular tokens on the war
   map, in the warband picker, on the battle board and in the turn order.
-- **Visual themes & effects** — each of the 8 acts has its own battlefield palette and
-  ambient particles (embers, snow, fel motes, sand, wind, stars, sun motes, ash), plus
-  impact particle bursts and subtle hit-shake on strong hits, kills and phase changes.
-  Units now **bob idly**, **glide smoothly** between tiles on moves/pushes/pulls/summons,
-  and attacks/skills draw **element-coloured projectile trails** from attacker to target.
+- **Visual themes & effects** — each act has its own battlefield palette and ambient
+  particles, plus impact bursts, hit-shake, **element-coloured skill-area flashes**,
+  **attack lunges and hit wobble**, shield-break sparks, **fading portrait ghosts** when
+  units fall, **glowing projectile trails** from attacker to target, smooth tile gliding
+  and idle bobbing.
 - **Quality of life** — **↩ Undo** takes back a move before you act, a **Speed** toggle
   makes enemy turns and animations 2.5× faster (remembered between sessions), an enemy
   **Threat** overlay shows every tile foes can hit next turn, full **keyboard play**
@@ -200,7 +200,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 117 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 118 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays all three Act 1 battles (two new pre-fights + Ragnaros) with real mouse clicks (including Undo, Speed, keyboard cursor, Threat overlay, enemy intent and Sound), then seeds a full roster and checks Ulduar, relics, items, trials/gauntlet pickers, Yogg's cone targeting, and finally exercises `__conquestReset()`. Verifies saves, unlocks, deep links, mobile layout and every portrait; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -233,7 +233,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    117 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, boss rush, save slots + import/export, audio/sound, animation events, AI, previews, portraits)
+tests/engine.test.mjs    118 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, boss rush, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -244,7 +244,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.32. The full design document — pillars, systems spec,
+The current build is v0.33. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
