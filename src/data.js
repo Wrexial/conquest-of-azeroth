@@ -209,7 +209,8 @@ export const CHAMPION_BY_ID = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
 //          '%' rubble (costs 2 to enter) |
 //          'w' water (impassable to units and knockback, but ranged attacks,
 //              beams and blasts fly straight over it) |
-//          '^' high ground (a raised dais: units standing on it deal +25% damage)
+//          '^' high ground (a raised dais: units standing on it deal +25% damage) |
+//          'x' cracked wall (destructible: 20 HP, blocks movement & LOS until broken)
 // Objectives:
 //   rout       — defeat every enemy.
 //   assassinate — defeat the stage boss.
@@ -373,11 +374,11 @@ export const STAGES = [
     terrain: [
       '..........',
       '.%%....%%.',
-      '..~....~..',
+      '.x~....~x.',
       '...#..#...',
       '..........',
       '...#..#...',
-      '..~....~..',
+      '.x~....~x.',
       '.%%....%%.',
       '..........',
     ],
@@ -404,11 +405,11 @@ export const STAGES = [
     terrain: [
       '.~......~.',
       '...%%%%...',
-      '..#....#..',
+      '..#.x..#..',
       '....^^....',
       '..~.##.~..',
       '....^^....',
-      '..#....#..',
+      '..#.x..#..',
       '...%%%%...',
       '.~......~.',
     ],

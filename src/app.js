@@ -76,6 +76,7 @@ function openHelp() {
       <li><b>Lava</b> — costs 2 movement to enter. Ends your turn at 5 damage… unless you are Fire, which heals 3 instead. Fire bosses love it here.</li>
       <li><b>Water</b> — impassable to units and knockback, but ranged attacks, beams, blasts and cones fly straight across it.</li>
       <li><b>High ground</b> — a raised dais. Units standing on it deal <b>+25%</b> damage (previews include it).</li>
+      <li><b>Cracked walls</b> — destructible pillars (20 HP). They block movement and line of sight until you break them with a basic attack or a skill blast.</li>
       <li><b>Rubble</b> — costs 2 movement to enter.</li>
       <li><b>Walls</b> — block movement and line of sight for ranged attacks, beams and blasts.</li>
     </ul>
@@ -97,7 +98,7 @@ function openHelp() {
     <p class="muted small">Enemy elites can carry champions too — later acts field foes with Rally, Bulwark or Mend. Silence them (or kill them first) to stop it. Some acts also send <b>reinforcement waves</b> at the start of later rounds.</p>
     <h3>Controls</h3>
     <ul class="help-list">
-      <li>Click a blue tile to move, click an enemy in range to attack, or use the action bar under the board.</li>
+      <li>Click a blue tile to move, click an enemy in range to attack, or use the action bar under the board. In Attack mode, cracked walls in range are also valid targets.</li>
       <li><b>Keyboard:</b> arrow keys move a gold cursor (and inspect/preview on that tile), <b>Enter</b> confirms, <b>A</b> attack, <b>S</b> Boss Skill, <b>C</b> champion skill, <b>U</b> undo move, <b>E</b> end turn, <b>T</b> toggles the enemy Threat overlay.</li>
       <li><b>Esc</b> or right-click cancels targeting. Hover any unit to inspect it; the sidebar shows turn order and the battle log.</li>
       <li><b>Speed</b> (top right of the battle) makes enemy turns and animations 2.5× faster. Your preference is remembered. <b>Threat</b> (next to it) overlays every tile the enemy could hit next turn.</li>
@@ -735,6 +736,15 @@ function previewHtml(st, ui, u) {
         const label = effectivenessLabel(p.mult);
         return `<span class="pv-lead">Attack →</span> ${previewChip(p)} <span class="dim">${label}</span>`;
       }
+      if (R.terrainAt(st, ui.hover.x, ui.hover.y) === 'cracked') {
+        const po = R.previewObstacle(st, u.uid, ui.hover.x, ui.hover.y);
+        if (po) {
+          const tail = po.breaks
+            ? '<span class="pv-kill">BREAK</span>'
+            : `<span class="pv-note">→ ${po.hpAfter}/${R.CRACKED_WALL_HP} HP</span>`;
+          return `<span class="pv-lead">Attack →</span> <span class="pv"><b>Cracked wall</b> −${po.amount} ${tail}</span>`;
+        }
+      }
     }
     return 'Choose a target in range. <span class="dim">Esc or right-click cancels.</span>';
   }
@@ -839,6 +849,7 @@ function computeHighlights() {
     }
     if (ui.mode === 'attack') {
       for (const e of R.attackTargets(st, u.uid)) hl.targets[`${e.x},${e.y}`] = true;
+      for (const o of R.obstacleTargetsFrom(st, u, u.x, u.y)) hl.targets[`${o.x},${o.y}`] = true;
     } else if (ui.mode === 'skill') {
       for (const t of R.skillTargets(st, u.uid)) hl.targets[`${t.x},${t.y}`] = true;
     }
@@ -898,7 +909,7 @@ function refresh() {
   const isPlayerTurn = !!u && u.team === 'player' && !st.result && !ui.busy;
   const canAct = isPlayerTurn && !u.acted;
   const skill = u ? BOSSES[u.bossId].skill : null;
-  const attackOk = canAct && R.attackTargets(st, u.uid).length > 0;
+  const attackOk = canAct && (R.attackTargets(st, u.uid).length > 0 || R.obstacleTargetsFrom(st, u, u.x, u.y).length > 0);
   const skillOk = canAct && R.skillTargets(st, u.uid).length > 0;
   const champ = u && u.championId ? CHAMPION_BY_ID[u.championId] : null;
   const silenced = !!u && R.hasStatus(u, 'silence');
@@ -1134,6 +1145,8 @@ function handleTileClick(tile) {
   if (ui.mode === 'attack') {
     const target = R.attackTargets(st, u.uid).find((e) => e.x === tile.x && e.y === tile.y);
     if (target) { performPlayerAction(() => R.performAttack(st, u.uid, target.uid)); return; }
+    const wall = R.obstacleTargetsFrom(st, u, u.x, u.y).find((o) => o.x === tile.x && o.y === tile.y);
+    if (wall) { performPlayerAction(() => R.attackObstacle(st, u.uid, tile.x, tile.y)); return; }
     ui.mode = 'idle'; refresh(); return;
   }
   if (ui.mode === 'skill') {
@@ -1153,6 +1166,8 @@ function handleTileClick(tile) {
   if (!u.acted) {
     const target = R.attackTargets(st, u.uid).find((e) => e.x === tile.x && e.y === tile.y);
     if (target) { performPlayerAction(() => R.performAttack(st, u.uid, target.uid)); return; }
+    const wall = R.obstacleTargetsFrom(st, u, u.x, u.y).find((o) => o.x === tile.x && o.y === tile.y);
+    if (wall) { performPlayerAction(() => R.attackObstacle(st, u.uid, tile.x, tile.y)); return; }
   }
 }
 
@@ -1212,7 +1227,7 @@ function toggleAttackMode() {
   const u = R.activeUnit(st);
   if (!u || u.team !== 'player' || u.acted) return;
   if (ui.mode === 'attack') ui.mode = 'idle';
-  else if (R.attackTargets(st, u.uid).length > 0) ui.mode = 'attack';
+  else if (R.attackTargets(st, u.uid).length > 0 || R.obstacleTargetsFrom(st, u, u.x, u.y).length > 0) ui.mode = 'attack';
   refresh();
 }
 

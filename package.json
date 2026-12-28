@@ -1,6 +1,6 @@
 {
   "name": "conquest-of-azeroth",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "A fan-made tactical boss-battler in the spirit of Pokemon Conquest, starring World of Warcraft raid bosses.",
   "type": "module",

@@ -217,6 +217,10 @@ export class BattleView {
         add('THROWN', '#cfe0ff', 12, -4);
       } else if (e.type === 'pull') {
         add('DRAGGED', '#cfe0ff', 12, -4);
+      } else if (e.type === 'crack') {
+        add(`-${e.amount} wall`, '#d8c7a8', 14, -2);
+      } else if (e.type === 'break') {
+        add('WALL BROKEN', '#ffd98a', 14, -2);
       } else if (e.type === 'cleanse') {
         add('CLEANSED', '#b6f2c4', 12, 14);
       } else if (e.type === 'buff') {
@@ -372,6 +376,56 @@ export class BattleView {
             ctx.stroke();
           }
           ctx.strokeStyle = 'rgba(0,0,0,.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+          continue;
+        }
+
+        if (t === 'cracked') {
+          // Cracked pillar: stone block with visible fissures and an HP bar.
+          ctx.fillStyle = '#0d0a08';
+          ctx.fillRect(px, py, TILE, TILE);
+          const g = ctx.createLinearGradient(px, py, px, py + TILE);
+          g.addColorStop(0, '#5b4a37');
+          g.addColorStop(0.5, '#44372a');
+          g.addColorStop(1, '#2b221a');
+          ctx.fillStyle = g;
+          roundRect(ctx, px + 5, py + 5, TILE - 10, TILE - 10, 5);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(240,205,110,.22)';
+          ctx.lineWidth = 1.4;
+          roundRect(ctx, px + 5.5, py + 5.5, TILE - 11, TILE - 11, 5);
+          ctx.stroke();
+          // fissures
+          ctx.strokeStyle = 'rgba(12,8,5,.75)';
+          ctx.lineWidth = 1.8;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(px + 18, py + 12);
+          ctx.lineTo(px + 27, py + 26);
+          ctx.lineTo(px + 22, py + 34);
+          ctx.lineTo(px + 32, py + 46);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(px + 42, py + 14);
+          ctx.lineTo(px + 37, py + 25);
+          ctx.lineTo(px + 45, py + 32);
+          ctx.stroke();
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(240,205,110,.12)';
+          ctx.beginPath();
+          ctx.moveTo(px + 26, py + 25);
+          ctx.lineTo(px + 30, py + 16);
+          ctx.stroke();
+          // HP bar
+          const hp = (state.obstacles && typeof state.obstacles[`${x},${y}`] === 'number') ? state.obstacles[`${x},${y}`] : 20;
+          const bw = 38, bh = 4;
+          const bx0 = px + (TILE - bw) / 2, by0 = py + TILE - 12;
+          ctx.fillStyle = 'rgba(0,0,0,.65)';
+          ctx.fillRect(bx0 - 1.5, by0 - 1.5, bw + 3, bh + 3);
+          ctx.fillStyle = '#c9a86a';
+          ctx.fillRect(bx0, by0, Math.max(1, Math.round(bw * Math.max(0, hp) / 20)), bh);
+          ctx.strokeStyle = 'rgba(0,0,0,.32)';
           ctx.lineWidth = 1;
           ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
           continue;

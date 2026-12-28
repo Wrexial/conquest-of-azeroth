@@ -9,8 +9,11 @@ import {
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MAX_ROUNDS = 80;
 
-const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough', 'w': 'water', '^': 'high' };
+const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough', 'w': 'water', '^': 'high', 'x': 'cracked' };
 const TERRAIN_COST = { floor: 1, rough: 2, lava: 2, high: 1 };
+// Cracked walls are destructible: they block movement and line of sight like
+// walls, have 20 HP, and can be broken by basic attacks or skill blasts.
+export const CRACKED_WALL_HP = 20;
 
 export const key = (x, y) => `${x},${y}`;
 export const parseKey = (k) => k.split(',').map(Number);
@@ -29,8 +32,17 @@ export const terrainAt = (state, x, y) => (inBounds(state, x, y) ? state.terrain
 // Water is impassable like a wall, but (unlike a wall) it does not block line of sight.
 export const blocksMovement = (state, x, y) => {
   const t = terrainAt(state, x, y);
-  return t === 'wall' || t === 'water';
+  return t === 'wall' || t === 'water' || t === 'cracked';
 };
+// Walls and intact cracked walls block line of sight and beams; water does not.
+export const blocksLos = (state, x, y) => {
+  const t = terrainAt(state, x, y);
+  return t === 'wall' || t === 'cracked';
+};
+export function obstacleHp(state, x, y) {
+  const hp = state.obstacles ? state.obstacles[key(x, y)] : undefined;
+  return typeof hp === 'number' ? hp : 0;
+}
 // Units standing on high ground deal +25% damage. This multiplies the whole
 // attack (melee or skill), so previews and AI scores include it automatically.
 export const HIGH_GROUND_BONUS = 1.25;
@@ -124,6 +136,12 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
   const diff = difficultyDef(difficulty);
   const scale = stage.scale * diff.mult;
+  const obstacles = {};
+  for (let y = 0; y < MAP_H; y++) {
+    for (let x = 0; x < MAP_W; x++) {
+      if (terrain[y][x] === 'cracked') obstacles[key(x, y)] = CRACKED_WALL_HP;
+    }
+  }
 
   const units = [];
   squad.slice(0, Math.min(squad.length, stage.playerSpawns.length)).forEach((pick, i) => {
@@ -146,6 +164,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     objective: stage.objective, result: null, log: [],
     runes: (stage.runes || []).map(([x, y]) => ({ x, y })),
     progress: 0,
+    obstacles,
     waves: (stage.waves || []).map(w => ({ ...w, spawned: false })),
     events: (stage.events || []).map(e => ({ ...e, spawned: false })),
     scale, difficulty: diff.id,
@@ -213,7 +232,9 @@ function resolveRoundStart(state) {
     ev.spawned = true;
     if (ev.type === 'terrain') {
       for (const [x, y] of ev.tiles || []) {
-        if (inBounds(state, x, y)) state.terrain[y][x] = ev.to;
+        if (!inBounds(state, x, y)) continue;
+        if (terrainAt(state, x, y) === 'cracked' && state.obstacles) delete state.obstacles[key(x, y)];
+        state.terrain[y][x] = ev.to;
       }
       log(state, ev.text || 'The battlefield shifts.');
     } else if (ev.type === 'status') {
@@ -404,7 +425,7 @@ export function hasLos(state, x1, y1, x2, y2) {
     const x = Math.round(x1 + dx * t);
     const y = Math.round(y1 + dy * t);
     if ((x === x1 && y === y1) || (x === x2 && y === y2)) continue;
-    if (terrainAt(state, x, y) === 'wall') return false;
+    if (blocksLos(state, x, y)) return false;
   }
   return true;
 }
@@ -421,6 +442,106 @@ export function attackTargets(state, uid) {
   const u = getUnit(state, uid);
   if (!u || !u.alive || u.acted) return [];
   return attackTargetsFrom(state, u, u.x, u.y);
+}
+
+// ---------------------------------------------------------------------------
+// Destructible cracked walls
+// ---------------------------------------------------------------------------
+export function obstacleTargetsFrom(state, u, ox, oy) {
+  const out = [];
+  for (let y = 0; y < state.h; y++) {
+    for (let x = 0; x < state.w; x++) {
+      if (terrainAt(state, x, y) !== 'cracked') continue;
+      const d = Math.abs(x - ox) + Math.abs(y - oy);
+      if (d === 0 || d > u.range) continue;
+      if (u.range > 1 && !hasLos(state, ox, oy, x, y)) continue;
+      out.push({ x, y });
+    }
+  }
+  return out;
+}
+
+function damageObstacle(state, x, y, amount, events) {
+  if (terrainAt(state, x, y) !== 'cracked') return false;
+  const k = key(x, y);
+  const before = obstacleHp(state, x, y) || CRACKED_WALL_HP;
+  const hp = before - amount;
+  if (hp <= 0) {
+    if (state.obstacles) delete state.obstacles[k];
+    state.terrain[y][x] = 'floor';
+    events.push({ type: 'break', x, y });
+    log(state, 'A cracked wall shatters.');
+    return true;
+  }
+  if (state.obstacles) state.obstacles[k] = hp;
+  events.push({ type: 'crack', x, y, amount, hp, maxHp: CRACKED_WALL_HP });
+  return false;
+}
+
+// Basic attack against a cracked wall tile. Consumes the unit's action.
+export function attackObstacle(state, uid, x, y) {
+  const u = validateTurn(state, uid);
+  if (!u) return [];
+  if (!obstacleTargetsFrom(state, u, u.x, u.y).some(t => t.x === x && t.y === y)) return [];
+  const events = [];
+  const amount = Math.max(1, Math.round(effAtk(u) * terrainDamageMult(state, u)));
+  damageObstacle(state, x, y, amount, events);
+  log(state, `${u.name} strikes the cracked wall for ${amount}.`);
+  u.acted = true;
+  return events;
+}
+
+export function previewObstacle(state, uid, x, y) {
+  const u = getUnit(state, uid);
+  if (!u) return null;
+  const amount = Math.max(1, Math.round(effAtk(u) * terrainDamageMult(state, u)));
+  const hp = obstacleHp(state, x, y);
+  return { x, y, amount, hp, hpAfter: Math.max(0, hp - amount), breaks: amount >= hp };
+}
+
+// Every board tile a skill's area covers (used to damage cracked walls in the
+// blast; enemy hits are still computed by skillHitsFrom).
+export function skillAreaTilesFrom(state, u, ox, oy, tx, ty) {
+  const s = BOSSES[u.bossId].skill;
+  const out = [];
+  const seen = new Set();
+  const push = (x, y) => {
+    if (!inBounds(state, x, y)) return;
+    const k = key(x, y);
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ x, y });
+  };
+  if (s.shape === 'single') {
+    push(tx, ty);
+  } else if (s.shape === 'burst' || s.shape === 'self') {
+    const cx = s.shape === 'burst' ? tx : ox;
+    const cy = s.shape === 'burst' ? ty : oy;
+    for (let dy = -s.radius; dy <= s.radius; dy++) {
+      for (let dx = -s.radius; dx <= s.radius; dx++) {
+        if (Math.abs(dx) + Math.abs(dy) > s.radius) continue;
+        push(cx + dx, cy + dy);
+      }
+    }
+  } else if (s.shape === 'line') {
+    const dx = Math.sign(tx - ox), dy = Math.sign(ty - oy);
+    if ((dx !== 0 && dy !== 0) || (dx === 0 && dy === 0)) return out;
+    for (let i = 1; i <= s.length; i++) {
+      const x = ox + dx * i, y = oy + dy * i;
+      if (!inBounds(state, x, y)) break;
+      const t = terrainAt(state, x, y);
+      if (t === 'wall') break;
+      push(x, y);
+      if (t === 'cracked') break;
+      if (x === tx && y === ty) break;
+    }
+  } else if (s.shape === 'cone') {
+    const dx = Math.sign(tx - ox), dy = Math.sign(ty - oy);
+    if ((dx !== 0 && dy !== 0) || (dx === 0 && dy === 0)) return out;
+    const reach = Math.min(s.length, Math.abs(tx - ox) + Math.abs(ty - oy));
+    for (const t of coneTilesFrom(state, ox, oy, dx, dy, reach)) push(t.x, t.y);
+  }
+  return out;
 }
 
 // All tiles `unit` could hit next turn with a basic attack: every tile it can
@@ -482,9 +603,11 @@ export function coneTilesFrom(state, ox, oy, dx, dy, length) {
       const x = ox + dx * a + px * p;
       const y = oy + dy * a + py * p;
       if (!inBounds(state, x, y)) break;
-      if (terrainAt(state, x, y) === 'wall') break;
+      const t = terrainAt(state, x, y);
+      if (t === 'wall') break;
       const k = key(x, y);
       if (!seen.has(k)) { seen.add(k); tiles.push({ x, y }); }
+      if (t === 'cracked') break;
     }
   }
   return tiles;
@@ -525,7 +648,7 @@ export function skillTargetsFrom(state, u, ox, oy) {
       for (let i = 1; i <= s.length; i++) {
         const x = ox + dx * i, y = oy + dy * i;
         if (!inBounds(state, x, y)) break;
-        if (terrainAt(state, x, y) === 'wall') break;
+        if (blocksLos(state, x, y)) break;
         if (enemies.some(e => e.x === x && e.y === y)) out.push({ x, y });
       }
     }
@@ -536,7 +659,7 @@ export function skillTargetsFrom(state, u, ox, oy) {
       let reach = 0;
       for (let i = 1; i <= s.length; i++) {
         const x = ox + dx * i, y = oy + dy * i;
-        if (!inBounds(state, x, y) || terrainAt(state, x, y) === 'wall') break;
+        if (!inBounds(state, x, y) || blocksLos(state, x, y)) break;
         reach = i;
       }
       if (reach === 0) continue;
@@ -576,6 +699,7 @@ export function skillHitsFrom(state, u, ox, oy, tx, ty) {
       const x = ox + dx * i, y = oy + dy * i;
       if (!inBounds(state, x, y)) break;
       if (terrainAt(state, x, y) === 'wall') break;
+      if (blocksLos(state, x, y)) break;
       for (const e of enemies) if (e.x === x && e.y === y) hits.push(e);
       if (x === tx && y === ty) break;
     }
@@ -748,6 +872,11 @@ export function useBossSkill(state, uid, tile) {
   if (drained > 0) {
     events.push({ type: 'heal', uid: u.uid, x: u.x, y: u.y, amount: drained });
     log(state, `${u.name} drains ${drained} HP.`);
+  }
+  // Blast/skill areas also chip cracked walls they cover.
+  const wallDmg = Math.max(1, Math.round(effAtk(u) * skill.power * terrainDamageMult(state, u)));
+  for (const wt of skillAreaTilesFrom(state, u, u.x, u.y, tile.x, tile.y)) {
+    if (terrainAt(state, wt.x, wt.y) === 'cracked') damageObstacle(state, wt.x, wt.y, wallDmg, events);
   }
   log(state, `${u.name} uses ${skill.name} — ${targets.length} target${targets.length > 1 ? 's' : ''} hit.`);
   u.acted = true;

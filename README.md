@@ -37,7 +37,8 @@ learn the cycle and the eight realms fall in order.
   too — silence or kill them before their buffs land.
 - **Terrain that matters** — walls block line of sight, lava burns (Fire units heal on it),
   rubble slows you down, deep **water** blocks movement and knockback while beams and
-  ranged attacks still fly across it, and **high ground** gives +25% damage.
+  ranged attacks still fly across it, **high ground** gives +25% damage, and **cracked
+  walls** (20 HP) block movement and LOS until you smash them with an attack or a blast.
 - **Four objective types** — rout the enemy, assassinate the boss, **survive** a set number
   of rounds (with **reinforcement waves**), or **charge binding runes** by holding them at
   the end of each round.
@@ -124,7 +125,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 70 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 73 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the keyboard cursor and the Threat overlay), then seeds a full roster and checks the Ulduar act, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -157,7 +158,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    70 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, waves, events, enemy champions, difficulty, save, AI, previews, portraits)
+tests/engine.test.mjs    73 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, save, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -168,7 +169,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.6. The full design document — pillars, systems spec,
+The current build is v0.7. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

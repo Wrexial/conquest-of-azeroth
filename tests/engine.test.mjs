@@ -44,9 +44,9 @@ test('data: every stage map is well formed and spawns are valid', () => {
     assert.equal(s.terrain.length, MAP_H, `${s.id}: row count`);
     s.terrain.forEach((row, y) => {
       assert.equal(row.length, MAP_W, `${s.id}: row ${y} width`);
-      for (const ch of row) assert.ok('. # ~ % w ^'.includes(ch), `${s.id}: bad char ${ch}`);
+      for (const ch of row) assert.ok('. # ~ % w ^ x'.includes(ch), `${s.id}: bad char ${ch}`);
     });
-    const walkable = (x, y) => s.terrain[y][x] !== '#' && s.terrain[y][x] !== 'w';
+    const walkable = (x, y) => !'#wx'.includes(s.terrain[y][x]);
 
     const spawnKeys = new Set();
     assert.equal(s.playerSpawns.length, 4, `${s.id}: needs 4 player spawns`);
@@ -1878,4 +1878,78 @@ test('predictAiIntent: predicts an enemy plan without mutating the live battle o
   assert.equal(rag.statuses.length, 0);
   rag.alive = false;
   assert.deepEqual(predictAiIntent(s, 'e0'), [], 'dead units have no intent');
+});
+
+// ---------------------------------------------------------------------------
+// v0.7: destructible cracked walls
+// ---------------------------------------------------------------------------
+test('cracked walls: block movement and LOS, take two basic hits to break, then become floor', () => {
+  const s = fresh('sunwell', [{ bossId: 'patchwerk', championId: null }]);
+  noStatuses(s);
+  assert.equal(R.terrainAt(s, 4, 2), 'cracked');
+  assert.equal(R.terrainAt(s, 3, 2), 'floor');
+  assert.equal(R.terrainAt(s, 5, 2), 'floor');
+  assert.equal(R.obstacleHp(s, 4, 2), R.CRACKED_WALL_HP);
+  assert.equal(R.blocksMovement(s, 4, 2), true);
+  assert.equal(R.blocksLos(s, 4, 2), true);
+  assert.equal(R.hasLos(s, 3, 2, 5, 2), false, 'intact cracked wall blocks LOS');
+
+  const p = place(s, 'p0', 3, 2);
+  p.moved = false;
+  assert.ok(!R.reachableTiles(s, 'p0').has('4,2'), 'cannot walk into a cracked wall');
+  const targets = R.obstacleTargetsFrom(s, p, 3, 2);
+  assert.deepEqual(targets, [{ x: 4, y: 2 }], 'adjacent cracked wall is a valid basic-attack target');
+
+  R._debugSetActive(s, 'p0');
+  const preview = R.previewObstacle(s, 'p0', 4, 2);
+  assert.equal(preview.amount, Math.round(R.effAtk(p)));
+  const ev1 = R.attackObstacle(s, 'p0', 4, 2);
+  assert.ok(ev1.some(e => e.type === 'crack'));
+  assert.equal(R.obstacleHp(s, 4, 2), R.CRACKED_WALL_HP - preview.amount);
+  assert.equal(R.terrainAt(s, 4, 2), 'cracked', 'still intact after one hit');
+  assert.equal(p.acted, true);
+  assert.deepEqual(R.attackObstacle(s, 'p0', 4, 2), [], 'cannot attack twice in a turn');
+
+  R._debugSetActive(s, 'p0');
+  const ev2 = R.attackObstacle(s, 'p0', 4, 2);
+  assert.ok(ev2.some(e => e.type === 'break'));
+  assert.equal(R.terrainAt(s, 4, 2), 'floor');
+  assert.equal(R.blocksMovement(s, 4, 2), false);
+  assert.equal(R.blocksLos(s, 4, 2), false);
+  assert.equal(R.hasLos(s, 3, 2, 5, 2), true, 'LOS opens once the wall is broken');
+  p.moved = false;
+  R._debugSetActive(s, 'p0');
+  assert.ok(R.reachableTiles(s, 'p0').has('4,2'), 'the shattered tile can be entered');
+});
+
+test('cracked walls: skill blasts damage them too and open up the map', () => {
+  const s = fresh('sunwell', [{ bossId: 'ragnaros', championId: null }]);
+  noStatuses(s);
+  const rag = place(s, 'p0', 5, 3); // high ground next to the cracked wall at (4,2)
+  const enemy = place(s, 'e0', 5, 2);
+  enemy.maxHp = 200; enemy.hp = 200;
+  place(s, 'e1', 9, 0); place(s, 'e2', 9, 8); place(s, 'e3', 8, 0); place(s, 'e4', 8, 8);
+  R._debugSetActive(s, 'p0');
+  assert.equal(R.terrainAt(s, 4, 2), 'cracked');
+  const ev = R.useBossSkill(s, 'p0', { x: 5, y: 2 });
+  assert.ok(ev.some(e => e.type === 'damage' && e.uid === 'e0'), 'enemy still hit');
+  assert.ok(ev.some(e => e.type === 'break'), 'blast shatters the adjacent cracked wall');
+  assert.equal(R.terrainAt(s, 4, 2), 'floor');
+});
+
+test('cracked walls: ranged attacks and beams are blocked until the wall is broken', () => {
+  const s = fresh('sunwell', [{ bossId: 'sindragosa', championId: null }]);
+  noStatuses(s);
+  const caster = place(s, 'p0', 3, 2); // range 2, facing a cracked wall at (4,2)
+  const target = place(s, 'e0', 5, 2);
+  assert.equal(R.hasLos(s, 3, 2, 5, 2), false);
+  assert.ok(!R.attackTargetsFrom(s, caster, 3, 2).some(e => e.uid === target.uid), 'wall blocks the shot');
+  // Break the wall, then the shot is clear.
+  R._debugSetActive(s, 'p0');
+  while (R.terrainAt(s, 4, 2) === 'cracked') {
+    R._debugSetActive(s, 'p0');
+    R.attackObstacle(s, 'p0', 4, 2);
+  }
+  assert.equal(R.terrainAt(s, 4, 2), 'floor');
+  assert.ok(R.attackTargetsFrom(s, caster, 3, 2).some(e => e.uid === target.uid), 'LOS restored after breaking');
 });
