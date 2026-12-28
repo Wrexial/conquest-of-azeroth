@@ -86,6 +86,11 @@ learn the cycle and the eight realms fall in order.
   shared header holds the Continue button, resources and tool buttons (Market & Training,
   Boss Codex, Medals, Chronicle, How to play); each tab is deep-linkable
   (`#/map`, `#/warband`, `#/challenges`, `#/realm`).
+- **Scrollable combat inspection** — hovering a unit opens a rich **Inspecting**
+  tooltip card (stats, terrain, matchups, skill breakdown, enemy intent) with its own
+  scrollable body and sticky header. It stays open when the pointer leaves the board
+  so you can scroll/read it and still hover other enemies; click **✕** or press **Esc**
+  to clear it (clicking a unit also pins it). Scrollbars are restyled to stay visible.
 - **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
   completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
   Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
@@ -266,7 +271,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.38. The full design document — pillars, systems spec,
+The current build is v0.39. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

@@ -486,6 +486,21 @@ async function main() {
             throw new Error(`inspected enemy missing rich info: ${JSON.stringify(richEnemy)}`);
           }
           log('   enemy panel: tile, matchups vs active, and skill breakdown shown');
+          const panelUi = await cdp.eval(`(() => { const body = document.querySelector('#inspect-card .inspect-body'); const cs = body ? getComputedStyle(body) : null; return { has: document.querySelector('#inspect-card')?.classList.contains('has-unit'), head: !!document.querySelector('#inspect-card .inspect-head'), close: !!document.querySelector('#inspect-card [data-clear-inspect]'), overflow: cs?.overflowY || '', maxH: cs?.maxHeight || '' }; })()`);
+          if (!panelUi.has || !panelUi.head || !panelUi.close || panelUi.overflow !== 'auto' || panelUi.maxH === 'none') {
+            throw new Error(`inspect panel should be a scrollable persistent tooltip: ${JSON.stringify(panelUi)}`);
+          }
+          const sidePt = await cdp.eval(`(() => { const r = document.querySelector('.battle-side').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 16) }; })()`);
+          await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sidePt.x, y: sidePt.y });
+          await sleep(150);
+          const sticky = await cdp.eval(`({ has: document.querySelector('#inspect-card')?.classList.contains('has-unit'), hover: window.__conquest.app.ui?.hover ?? null })`);
+          if (!sticky.has || sticky.hover !== null) throw new Error(`inspect panel did not stay open when leaving the board: ${JSON.stringify(sticky)}`);
+          log('   inspect panel: scrollable body, stays open while pointer is on the sidebar');
+          await cdp.eval(`document.querySelector('#inspect-card [data-clear-inspect]').click()`);
+          await sleep(100);
+          const clearedInspect = await cdp.eval(`({ has: document.querySelector('#inspect-card')?.classList.contains('has-unit'), prompt: document.querySelector('#inspect-card .inspect-empty')?.innerText || '' })`);
+          if (clearedInspect.has || !/Hover a unit/.test(clearedInspect.prompt)) throw new Error(`inspect clear button failed: ${JSON.stringify(clearedInspect)}`);
+          log('   inspect panel: clear (✕) resets tooltip and range overlay');
             log(`   enemy intent: ${intent.replace(/\s+/g, ' ').slice(0, 70)}`);
           }
         }

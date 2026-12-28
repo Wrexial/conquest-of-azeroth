@@ -1730,14 +1730,40 @@ function refresh() {
   el.activeCard.classList.toggle('enemy', !!(u && u.team === 'enemy'));
   el.activeCard.classList.toggle('hidden', !u);
 
+  const inspEl = el.inspectCard;
+  const scrollBody = inspEl.querySelector('.inspect-body');
+  const prevInsp = scrollBody && inspEl.dataset.uid
+    ? { uid: inspEl.dataset.uid, top: scrollBody.scrollTop }
+    : ui.inspectScroll;
   const ins = ui.inspectUid ? R.getUnit(st, ui.inspectUid) : null;
   if (ins && ins.alive && (!u || ins.uid !== u.uid)) {
     const intent = ins.team === 'enemy' && !ui.busy && !st.result ? intentHtml(st, ins) : '';
-    el.inspectCard.innerHTML = `<h3 class="card-h">Inspecting</h3>${unitCardHtml(ins, st)}${intent}<div class="inspect-hint">Range overlay shows every tile this unit can hit next turn.${ins.team === 'player' ? '' : ''}</div>`;
-    el.inspectCard.classList.add('has-unit');
+    const uidKey = String(ins.uid);
+    const kind = ins.team === 'player' ? 'player' : 'enemy';
+    inspEl.dataset.uid = uidKey;
+    inspEl.innerHTML = `<div class="inspect-head">
+      <h3 class="card-h">Inspecting</h3>
+      <span class="inspect-kind ${kind}">${kind === 'player' ? 'Ally' : 'Enemy'}</span>
+      <button class="inspect-close" type="button" data-clear-inspect title="Clear inspected unit (Esc)" aria-label="Clear inspected unit">✕</button>
+    </div>
+    <div class="inspect-body">
+      ${unitCardHtml(ins, st)}${intent}
+      <div class="inspect-hint">Range overlay shows every tile this unit can hit next turn. Stays open while you scroll.</div>
+    </div>`;
+    inspEl.classList.add('has-unit');
+    const nextBody = inspEl.querySelector('.inspect-body');
+    if (nextBody) {
+      const keep = prevInsp && prevInsp.uid === uidKey ? prevInsp.top : 0;
+      nextBody.scrollTop = keep;
+      ui.inspectScroll = keep ? { uid: uidKey, top: keep } : null;
+    }
   } else {
-    el.inspectCard.innerHTML = '<h3 class="card-h">Inspecting</h3><p class="muted small">Hover any unit on the field to read its stats and skills.</p>';
-    el.inspectCard.classList.remove('has-unit');
+    if (ui.inspectUid && (!ins || !ins.alive)) ui.inspectUid = null;
+    inspEl.dataset.uid = '';
+    inspEl.innerHTML = `<div class="inspect-head"><h3 class="card-h">Inspecting</h3></div>
+      <div class="inspect-body inspect-empty"><p class="muted small">Hover a unit on the field to inspect it. It stays open while you read or scroll — click ✕ or press Esc to clear.</p></div>`;
+    inspEl.classList.remove('has-unit');
+    ui.inspectScroll = null;
   }
 
   el.queueCard.innerHTML = queueHtml(st);
@@ -2169,14 +2195,25 @@ function handleHover(tile) {
   if (!st || !ui) return;
   ui.hover = tile;
   const occ = tile ? R.unitAt(st, tile.x, tile.y) : null;
-  ui.inspectUid = occ ? occ.uid : null;
+  // Hovering a unit switches inspection; leaving the canvas or crossing empty
+  // tiles keeps the last inspected unit open so its details can be scrolled.
+  if (occ) {
+    if (ui.inspectUid !== occ.uid) ui.inspectScroll = null;
+    ui.inspectUid = occ.uid;
+  }
   refresh();
 }
 
 function handleCancel() {
   const ui = app.ui;
   if (!ui) return;
-  if (ui.mode !== 'idle') { ui.mode = 'idle'; refresh(); }
+  if (ui.mode !== 'idle') { ui.mode = 'idle'; refresh(); return; }
+  if (ui.inspectUid) {
+    ui.inspectUid = null;
+    ui.inspectScroll = null;
+    ui.hover = null;
+    refresh();
+  }
 }
 
 function handleTileClick(tile) {
@@ -2339,6 +2376,7 @@ function showBattle() {
     mode: 'idle',
     hover: null,
     inspectUid: null,
+    inspectScroll: null,
     hl: { move: {}, targets: {} },
     aoe: [],
     busy: true,
@@ -2391,6 +2429,20 @@ function showBattle() {
   el.speedBtn.addEventListener('click', toggleSpeed);
   el.threatBtn.addEventListener('click', toggleThreat);
   el.soundBtn.addEventListener('click', toggleSound);
+  el.inspectCard.addEventListener('scroll', (e) => {
+    const body = e.target && e.target.closest ? e.target.closest('.inspect-body') : null;
+    if (body && el.inspectCard.dataset.uid) {
+      ui.inspectScroll = { uid: el.inspectCard.dataset.uid, top: body.scrollTop };
+    }
+  }, true);
+  el.inspectCard.addEventListener('click', (e) => {
+    if (e.target.closest('[data-clear-inspect]')) {
+      ui.inspectUid = null;
+      ui.inspectScroll = null;
+      ui.hover = null;
+      refresh();
+    }
+  });
   window.addEventListener('keydown', handleBattleKey);
 
   window.scrollTo(0, 0);

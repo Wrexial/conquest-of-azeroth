@@ -2245,3 +2245,68 @@ a.pf-pill:hover { border-color: var(--gold); color: var(--gold-2); }
 @media (max-width: 720px) {
   .map-hero-main { align-items: flex-start; flex-direction: column; }
 }
+
+/* --- combat inspect panel: sticky, independently scrollable ----------------------- */
+.inspect-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.inspect-head .card-h { margin: 0; }
+.inspect-kind {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.inspect-kind.player { color: #82c3f5; border-color: rgba(130, 195, 245, 0.3); background: rgba(130, 195, 245, 0.08); }
+.inspect-kind.enemy { color: #f0958c; border-color: rgba(240, 149, 140, 0.3); background: rgba(240, 149, 140, 0.08); }
+.inspect-close {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.inspect-close:hover { color: #f6ecd8; border-color: var(--line-2); background: rgba(255, 255, 255, 0.06); }
+.inspect-card.has-unit { padding-bottom: 8px; }
+.inspect-body {
+  max-height: 340px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--gold) rgba(255, 255, 255, 0.06);
+}
+.inspect-body.inspect-empty { max-height: none; overflow: visible; padding-right: 0; }
+.inspect-body::-webkit-scrollbar,
+.battle-side::-webkit-scrollbar { width: 8px; }
+.inspect-body::-webkit-scrollbar-track,
+.battle-side::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.06); border-radius: 4px; }
+.inspect-body::-webkit-scrollbar-thumb,
+.battle-side::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 4px; }
+.inspect-body::-webkit-scrollbar-thumb:hover,
+.battle-side::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+.battle-side {
+  position: sticky;
+  top: 10px;
+  max-height: calc(100vh - 20px);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) rgba(255, 255, 255, 0.05);
+}
+@media (max-width: 1080px) {
+  .battle-side { position: static; max-height: none; overflow: visible; padding-right: 0; }
+  .inspect-body { max-height: 45vh; }
+}
