@@ -5,7 +5,7 @@
 import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
   SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
-  DIFFICULTIES, difficultyDef,
+  DIFFICULTIES, difficultyDef, RELIC_BY_ID,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -67,6 +67,7 @@ function openHelp() {
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
       <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK. Defeated bosses join your roster.</li>
+      <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round.</li>
     </ol>
     <h3>The element cycle</h3>
@@ -174,12 +175,14 @@ function mapRosterCard(bossId) {
   const b = BOSSES[bossId];
   const link = Save.linkOf(app.save, bossId);
   const st = R.playerStats(bossId, link);
+  const relicId = Save.equippedRelic(app.save, bossId);
+  const relic = relicId ? RELIC_BY_ID[relicId] : null;
   return `
   <article class="roster-card static" style="--tc:${TYPES[b.type].color}">
     ${medallion(bossId, 'lg')}
     <div class="rc-body">
       <div class="rc-name">${esc(b.name)}</div>
-      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span></div>
+      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span>${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
       ${linkBar(link)}
       <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
     </div>
@@ -311,10 +314,17 @@ function pickerCard(bossId) {
   const selected = idx >= 0;
   const full = app.squad.length >= SQUAD_CAP && !selected;
   const pick = selected ? app.squad[idx] : null;
+  const ownedRelics = Save.unlockedRelics(app.save);
+  const equipped = Save.equippedRelic(app.save, bossId);
   const options = CHAMPIONS.map((c) => {
     const usedByOther = app.squad.some((p) => p.bossId !== bossId && p.championId === c.id);
     const sel = pick && pick.championId === c.id ? ' selected' : '';
     return `<option value="${c.id}"${sel}${usedByOther ? ' disabled' : ''}>${esc(c.name)} · ${esc(c.skill.name)}${usedByOther ? ' (taken)' : ''}</option>`;
+  }).join('');
+  const relicOptions = ownedRelics.map((r) => {
+    const usedByOther = app.save.equipment && Object.entries(app.save.equipment).some(([bid, rid]) => bid !== bossId && rid === r.id);
+    const sel = equipped === r.id ? ' selected' : '';
+    return `<option value="${r.id}"${sel}${usedByOther ? ' disabled' : ''}>${esc(r.name)} — ${esc(r.desc)}${usedByOther ? ' (equipped)' : ''}</option>`;
   }).join('');
   return `
   <div class="roster-card pick ${selected ? 'selected' : ''} ${full ? 'dim' : ''}" data-boss="${bossId}" role="button" tabindex="0" aria-pressed="${selected}" style="--tc:${TYPES[b.type].color}">
@@ -330,6 +340,7 @@ function pickerCard(bossId) {
     <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
     <div class="rc-skill"><b>${esc(b.skill.name)}</b> <span class="muted">(CD ${b.skill.cd})</span><br>${esc(b.skill.desc)}</div>
     ${selected ? `<label class="champ-row" data-stop="1"><span>Champion</span><select data-champ="${bossId}" aria-label="Champion for ${esc(b.name)}">${options}</select></label>` : ''}
+    ${selected && ownedRelics.length ? `<label class="champ-row relic-row" data-stop="1"><span>Relic</span><select data-relic="${bossId}" aria-label="Relic for ${esc(b.name)}"><option value="">None</option>${relicOptions}</select></label>` : ''}
   </div>`;
 }
 
@@ -346,9 +357,11 @@ function renderSquadPickers() {
       : app.squad.map((p, i) => {
         const b = BOSSES[p.bossId];
         const c = CHAMPION_BY_ID[p.championId];
+        const relId = Save.equippedRelic(app.save, p.bossId);
+        const rel = relId ? RELIC_BY_ID[relId] : null;
         return `<li style="--tc:${TYPES[b.type].color}">
           ${medallion(p.bossId, 'sm')}
-          <div class="wb-body"><b>${esc(b.name)}</b><span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}</span></div>
+          <div class="wb-body"><b>${esc(b.name)}</b><span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}${rel ? ` · ${esc(rel.name)}` : ''}</span></div>
           <span class="order-num">${i + 1}</span>
         </li>`;
       }).join('');
@@ -368,6 +381,14 @@ function freeChampion() {
   const used = new Set(app.squad.map((p) => p.championId));
   const c = CHAMPIONS.find((ch) => !used.has(ch.id));
   return (c || CHAMPIONS[0]).id;
+}
+
+function setRelic(bossId, relicId) {
+  if (!app.save.equipment) app.save.equipment = {};
+  if (!relicId) delete app.save.equipment[bossId];
+  else app.save.equipment[bossId] = relicId;
+  Save.persistSave(app.save);
+  renderSquadPickers();
 }
 
 function togglePick(bossId) {
@@ -468,6 +489,8 @@ function showSquad(stageId) {
     if (card) { e.preventDefault(); togglePick(card.dataset.boss); }
   });
   grid.addEventListener('change', (e) => {
+    const relicSel = e.target.closest('select[data-relic]');
+    if (relicSel) { setRelic(relicSel.dataset.relic, relicSel.value); return; }
     const sel = e.target.closest('select[data-champ]');
     if (!sel) return;
     const pick = app.squad.find((p) => p.bossId === sel.dataset.champ);
@@ -485,8 +508,12 @@ function showSquad(stageId) {
 
 function startBattle(stageId) {
   if (app.squad.length === 0) return;
+  const squad = app.squad.map((p) => ({
+    ...p,
+    relicId: Save.equippedRelic(app.save, p.bossId),
+  }));
   app.battle = R.createBattle({
-    stageId, squad: app.squad, linkMap: app.save.roster,
+    stageId, squad, linkMap: app.save.roster,
     difficulty: app.save.difficulty,
   });
   app.ui = null;
@@ -644,6 +671,7 @@ function unitCardHtml(u) {
   const cdText = u.skillCd > 0 ? `Cooling down · ${u.skillCd} turn${u.skillCd > 1 ? 's' : ''}` : 'Ready';
   const statusTags = statusTagsHtml(u);
   const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
+  const relic = u.relicId ? RELIC_BY_ID[u.relicId] : null;
   return `
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
     ${medallion(u.bossId, 'md')}
@@ -666,6 +694,7 @@ function unitCardHtml(u) {
     <div class="sk-head"><b>${esc(skill.name)}</b><span class="cd ${u.skillCd > 0 ? 'cool' : 'ready'}">${cdText}</span></div>
     <p>${esc(skill.desc)}</p>
   </div>
+  ${relic ? `<div class="relic-block"><b>${esc(relic.name)}</b> — ${esc(relic.desc)}</div>` : ''}
   ${champ ? `<div class="skill-block champ">
     <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : 'Once per battle'}</span></div>
     <p>${esc(champ.skill.desc)}</p>

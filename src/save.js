@@ -1,7 +1,7 @@
 // Persistence via localStorage. Everything is defensive: a corrupt or partial
 // save falls back to a fresh profile instead of crashing the game.
 
-import { STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY } from './data.js';
+import { STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY, RELICS, RELIC_BY_ID } from './data.js';
 
 const KEY = 'conquest-of-azeroth.save.v1';
 export const LINK_PER_WIN = 12;
@@ -10,7 +10,7 @@ export const NEW_BOSS_LINK = 10;
 export function freshSave() {
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
-  return { roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY, version: 1 };
+  return { roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY, equipment: {}, version: 1 };
 }
 
 export function sanitise(data) {
@@ -28,9 +28,23 @@ export function sanitise(data) {
   const cleared = Array.isArray(data.cleared)
     ? [...new Set(data.cleared.filter(id => STAGES.some(s => s.id === id)))]
     : [];
+  const equipment = {};
+  if (data.equipment && typeof data.equipment === 'object') {
+    const used = new Set();
+    for (const [bossId, relicId] of Object.entries(data.equipment)) {
+      if (!(bossId in roster)) continue;
+      const relic = RELIC_BY_ID[relicId];
+      if (!relic) continue;
+      if (!cleared.includes(relic.unlockedBy)) continue; // relic not unlocked yet
+      if (used.has(relicId)) continue; // each relic rides one boss at a time
+      equipment[bossId] = relicId;
+      used.add(relicId);
+    }
+  }
   return {
     roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast,
     difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
+    equipment,
     version: 1,
   };
 }
@@ -69,6 +83,15 @@ export function rosterIds(save) {
 
 export function linkOf(save, bossId) {
   return save.roster[bossId] || 0;
+}
+
+export function unlockedRelics(save) {
+  return RELICS.filter(r => save.cleared.includes(r.unlockedBy));
+}
+
+export function equippedRelic(save, bossId) {
+  const id = save.equipment ? save.equipment[bossId] : null;
+  return id && RELIC_BY_ID[id] ? id : null;
 }
 
 export function isStageUnlocked(save, stageId) {

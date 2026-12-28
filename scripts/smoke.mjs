@@ -486,9 +486,11 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'act 2 squad screen');
       await sleep(400);
       await shot('10-squad-act2');
-      const info2 = await cdp.eval(`({ cards: document.querySelectorAll('.roster-card.pick').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enemies: document.querySelectorAll('.enemy-list li').length })`);
+      const info2 = await cdp.eval(`({ cards: document.querySelectorAll('.roster-card.pick').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enemies: document.querySelectorAll('.enemy-list li').length, relicSelects: document.querySelectorAll('select[data-relic]').length, relicOptions: [...document.querySelectorAll('select[data-relic] option')].map(o => o.value) })`);
       log('  ', JSON.stringify(info2));
       if (info2.cards !== 4 || info2.picked !== 4 || info2.enemies !== 4) throw new Error(`Act 2 picker wrong: ${JSON.stringify(info2)}`);
+      if (info2.relicSelects !== 4 || !info2.relicOptions.includes('warsong')) throw new Error(`Act 2 should offer the unlocked relic: ${JSON.stringify(info2)}`);
+      log('   relics: warsong select shown on selected cards');
 
       // Reload on the squad route: deep link should still work and keep saved progress.
       log('7. Reload / deep-link check');
@@ -548,6 +550,16 @@ async function main() {
       await sleep(250);
       const chosen = await cdp.eval(`[...document.querySelectorAll('.roster-card.pick.selected')].map(e => e.dataset.boss)`);
       if ([...chosen].sort().join(',') !== 'illidan,lichking,thunderaan,yogg') throw new Error(`late-game pick failed: ${chosen}`);
+      // Equip the Timeless Hourglass relic on Yogg-Saron and confirm it persists.
+      const relicSelectCount = await cdp.eval(`document.querySelectorAll('select[data-relic]').length`);
+      if (relicSelectCount !== 4) throw new Error(`expected 4 relic selects, got ${relicSelectCount}`);
+      await cdp.eval(`(() => { const sel = document.querySelector('select[data-relic="yogg"]'); sel.value = 'hourglass'; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await sleep(220);
+      const relicEq = await cdp.eval(`({ saved: JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').equipment, selected: document.querySelector('select[data-relic="yogg"]')?.value })`);
+      if (!relicEq.saved || relicEq.saved.yogg !== 'hourglass' || relicEq.selected !== 'hourglass') {
+        throw new Error(`relic equip failed: ${JSON.stringify(relicEq)}`);
+      }
+      log('   relic equipped: yogg -> Timeless Hourglass');
       await checkPortraits('Ulduar picker', 16); // 11 roster cards + 5 enemy rows
       await shot('12-squad-ulduar');
 
@@ -559,6 +571,9 @@ async function main() {
       log('  ', JSON.stringify(ulduar));
       if (ulduar.enemies !== 'cultist,cultist,ghoul,stormcaller,yogg') throw new Error(`Ulduar enemies wrong: ${ulduar.enemies}`);
       if (ulduar.players !== 'yogg,illidan,thunderaan,lichking') throw new Error(`Ulduar warband wrong: ${ulduar.players}`);
+      const relicBattle = await cdp.eval(`(() => { const { app } = window.__conquest; const u = app.battle.units.find(x => x.team === 'player' && x.bossId === 'yogg'); return u ? { relicId: u.relicId, cd: u.skillCdMax } : null; })()`);
+      if (!relicBattle || relicBattle.relicId !== 'hourglass' || relicBattle.cd !== 2) throw new Error(`relic not applied in battle: ${JSON.stringify(relicBattle)}`);
+      log('   relic applied in battle: yogg skill cooldown 3 -> 2');
       await checkPortraits('Ulduar battle', 7);
       await shot('13-battle-ulduar');
 

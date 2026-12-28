@@ -50,6 +50,10 @@ learn the cycle and the eight realms fall in order.
   Throne of the Four Winds, Ulduar, Sunwell Plateau, Dragon Soul.
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
+- **Relics** — each act's first clear unlocks a relic (Warsong Banner, Titanic Plating,
+  Bastion Sigil, Windrider Feather, Keen Eye Lens, Timeless Hourglass, Vampiric Fang,
+  Worldbreaker Shard). Equip one relic per boss on the warband picker; relics add stats,
+  cut a Boss Skill cooldown or add a passive effect (Vampiric Fang heals on basic attacks).
 - **No RNG in combat** — damage previews are exact and shown before you commit.
 - **Instant play** — static site, no build step, no accounts; progress saves in your browser.
   Works on desktop and phones.
@@ -125,9 +129,9 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 73 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 75 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
-| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the keyboard cursor and the Threat overlay), then seeds a full roster and checks the Ulduar act, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
+| `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays Act 1 with real mouse clicks (including Undo, the Speed toggle, the difficulty toggle, the keyboard cursor, the Threat overlay and enemy intent), then seeds a full roster and checks the Ulduar act, relic equip + battle effect, Yogg's cone targeting, and the capture/wave picker copy. Verifies saves, unlocks, deep links, mobile layout and that every portrait loads; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
 The smoke test needs Chrome or Edge installed (override the path with `CHROME_PATH`).
 
@@ -158,7 +162,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    73 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, save, AI, previews, portraits)
+tests/engine.test.mjs    75 tests (data integrity, chart, turns, moves, LOS, skills, statuses, objectives, terrain, cracked walls, waves, events, enemy champions, difficulty, relics, save, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -169,7 +173,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.7. The full design document — pillars, systems spec,
+The current build is v0.8. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

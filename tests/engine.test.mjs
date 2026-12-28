@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import {
   BOSSES, CHAMPIONS, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, STARTER_BOSSES,
   TYPES, TYPE_ORDER, MAP_W, MAP_H, typeMult, objectiveText, DIFFICULTIES,
+  RELICS, RELIC_BY_ID,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
-import { freshSave, sanitise } from '../src/save.js';
+import { freshSave, sanitise, unlockedRelics, equippedRelic } from '../src/save.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -1952,4 +1953,99 @@ test('cracked walls: ranged attacks and beams are blocked until the wall is brok
   }
   assert.equal(R.terrainAt(s, 4, 2), 'floor');
   assert.ok(R.attackTargetsFrom(s, caster, 3, 2).some(e => e.uid === target.uid), 'LOS restored after breaking');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.8: relics
+// ---------------------------------------------------------------------------
+test('relics: data is valid, unlock by clearing acts, and sanitise enforces ownership and uniqueness', () => {
+  const ids = new Set();
+  for (const r of RELICS) {
+    assert.ok(!ids.has(r.id), `duplicate relic ${r.id}`);
+    ids.add(r.id);
+    assert.ok(r.name && r.desc, `${r.id}: needs name and desc`);
+    assert.ok(STAGE_BY_ID[r.unlockedBy], `${r.id}: unknown unlock stage ${r.unlockedBy}`);
+    const effect = (r.hp || 0) + (r.atk || 0) + (r.def || 0) + (r.move || 0) + (r.range || 0) + (r.cd || 0) + (r.lifesteal || 0);
+    assert.ok(effect > 0, `${r.id}: has no effect`);
+  }
+  assert.equal(RELICS.length, 8);
+
+  const fresh = freshSave();
+  assert.deepEqual(fresh.equipment, {});
+  assert.equal(unlockedRelics(fresh).length, 0);
+  fresh.cleared = ['molten-core'];
+  assert.deepEqual(unlockedRelics(fresh).map(r => r.id), ['warsong']);
+
+  const clean = sanitise({
+    roster: { patchwerk: 10, sindragosa: 20, alakir: 30 },
+    cleared: ['molten-core', 'icecrown'],
+    equipment: {
+      patchwerk: 'warsong',
+      sindragosa: 'warsong', // duplicate relic -> dropped
+      alakir: 'titanic',
+      ragnaros: 'keen', // boss not in roster -> dropped
+    },
+  });
+  assert.deepEqual(clean.equipment, { patchwerk: 'warsong', alakir: 'titanic' });
+  assert.equal(equippedRelic(clean, 'patchwerk'), 'warsong');
+  assert.equal(equippedRelic(clean, 'ragnaros'), null);
+
+  // A relic whose act has not been cleared is dropped.
+  const locked = sanitise({
+    roster: { patchwerk: 0, sindragosa: 0, alakir: 0 },
+    cleared: ['molten-core'],
+    equipment: { patchwerk: 'titanic' },
+  });
+  assert.deepEqual(locked.equipment, {});
+});
+
+test('relics: equipped relics modify stats, cooldown, range/move and Vampiric Fang heals on basic attacks', () => {
+  const mk = (relicId) => R.createBattle({
+    stageId: 'molten-core',
+    squad: [{ bossId: 'patchwerk', championId: null, relicId }],
+    linkMap: {},
+  });
+  const base = mk(null).units.find(u => u.uid === 'p0');
+  assert.equal(base.relicId, null);
+
+  for (const [id, field, delta] of [
+    ['warsong', 'atk', 3],
+    ['titanic', 'maxHp', 14],
+    ['bastion', 'def', 3],
+    ['windrider', 'move', 1],
+    ['keen', 'range', 1],
+  ]) {
+    const u = mk(id).units.find(x => x.uid === 'p0');
+    assert.equal(u.relicId, id);
+    assert.equal(u[field], base[field] + delta, `${id} should add ${delta} ${field}`);
+  }
+
+  // Timeless Hourglass reduces the cooldown and the next skill use honours it.
+  const h = mk('hourglass');
+  const hu = h.units.find(u => u.uid === 'p0');
+  assert.equal(hu.skillCdMax, BOSSES.patchwerk.skill.cd - 1);
+  noStatuses(h);
+  const foe = R.getUnit(h, 'e0');
+  foe.x = 1; foe.y = 8;
+  R._debugSetActive(h, 'p0');
+  const ev = R.useBossSkill(h, 'p0', { x: 0, y: 8 });
+  assert.ok(ev.some(e => e.type === 'damage' && e.uid === 'e0'));
+  assert.equal(R.getUnit(h, 'p0').skillCd, 2, 'cooldown starts at the relic-reduced value');
+
+  // Vampiric Fang: basic attack heals 15% of damage dealt.
+  const f = mk('fang');
+  noStatuses(f);
+  const att = R.getUnit(f, 'p0');
+  const target = R.getUnit(f, 'e0');
+  att.x = 3; att.y = 8; target.x = 4; target.y = 8;
+  R.getUnit(f, 'e1').alive = false; R.getUnit(f, 'e2').alive = false;
+  att.hp = 10;
+  R._debugSetActive(f, 'p0');
+  const ev2 = R.performAttack(f, 'p0', 'e0');
+  const dmg = ev2.find(e => e.type === 'damage' && e.uid === 'e0').amount;
+  const heal = Math.round(dmg * 0.15);
+  assert.ok(heal > 0);
+  assert.equal(att.hp, 10 + heal);
+  assert.ok(ev2.some(e => e.type === 'heal' && e.uid === 'p0' && e.amount === heal));
 });

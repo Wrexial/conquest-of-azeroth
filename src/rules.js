@@ -3,7 +3,7 @@
 
 import {
   BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
-  typeMult, MAP_W, MAP_H, difficultyDef,
+  typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID,
 } from './data.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -105,7 +105,7 @@ export function playerStats(bossId, link = 0) {
   return { hp: Math.round(b.hp * mul), atk: Math.round(b.atk * mul), def: b.def, spd: b.spd, move: b.move, range: b.range };
 }
 
-export function makeUnit({ uid, bossId, championId = null, team, x, y, link = 0, scale = 1, isBoss = false }) {
+export function makeUnit({ uid, bossId, championId = null, relicId = null, team, x, y, link = 0, scale = 1, isBoss = false }) {
   const b = BOSSES[bossId];
   if (!b) throw new Error(`Unknown boss: ${bossId}`);
   const stats = team === 'player'
@@ -114,16 +114,27 @@ export function makeUnit({ uid, bossId, championId = null, team, x, y, link = 0,
       hp: Math.round(b.hp * scale), atk: Math.round(b.atk * scale),
       def: b.def, spd: b.spd, move: b.move, range: b.range,
     };
+  // Relics are player-only loadout items applied on top of Link stats.
+  const relic = team === 'player' && relicId ? RELIC_BY_ID[relicId] : null;
+  let skillCdMax = b.skill.cd;
+  if (relic) {
+    if (relic.hp) stats.hp += relic.hp;
+    if (relic.atk) stats.atk += relic.atk;
+    if (relic.def) stats.def += relic.def;
+    if (relic.move) stats.move += relic.move;
+    if (relic.range) stats.range += relic.range;
+    if (relic.cd) skillCdMax = Math.max(1, skillCdMax - relic.cd);
+  }
   return {
     uid, bossId, name: b.name, epithet: b.epithet, type: b.type,
-    championId, team, x, y,
+    championId, relicId: relic ? relic.id : null, team, x, y,
     hp: stats.hp, maxHp: stats.hp,
     atk: stats.atk, def: stats.def, spd: stats.spd,
     move: stats.move, range: stats.range,
     link, scale, isBoss,
     moved: false, acted: false,
     turnX: x, turnY: y, // where this turn started (for undo move)
-    skillCd: 0, skillCdMax: b.skill.cd,
+    skillCd: 0, skillCdMax,
     championUsed: false,
     statuses: [],
     alive: true,
@@ -148,6 +159,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     const [x, y] = stage.playerSpawns[i];
     units.push(makeUnit({
       uid: `p${i}`, bossId: pick.bossId, championId: pick.championId || null,
+      relicId: pick.relicId || null,
       team: 'player', x, y, link: linkMap[pick.bossId] || 0,
     }));
   });
@@ -776,6 +788,16 @@ export function performAttack(state, uid, targetUid) {
   const tag = res.mult > 1 ? ' — super effective!' : res.mult < 1 ? ' — resisted.' : '';
   log(state, `${u.name} hits ${target.name} for ${res.amount}${tag}`);
   if (res.killed) log(state, `${target.name} falls.`);
+  const relic = u.relicId ? RELIC_BY_ID[u.relicId] : null;
+  if (relic && relic.lifesteal && res.amount > 0) {
+    const before = u.hp;
+    u.hp = Math.min(u.maxHp, u.hp + Math.round(res.amount * relic.lifesteal));
+    const healed = u.hp - before;
+    if (healed > 0) {
+      events.push({ type: 'heal', uid: u.uid, x: u.x, y: u.y, amount: healed });
+      log(state, `${u.name} leeches ${healed} HP.`);
+    }
+  }
   u.acted = true;
   return events;
 }
@@ -880,7 +902,7 @@ export function useBossSkill(state, uid, tile) {
   }
   log(state, `${u.name} uses ${skill.name} — ${targets.length} target${targets.length > 1 ? 's' : ''} hit.`);
   u.acted = true;
-  u.skillCd = skill.cd;
+  u.skillCd = u.skillCdMax || skill.cd;
   return events;
 }
 

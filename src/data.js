@@ -203,6 +203,22 @@ export const CHAMPIONS = [
 export const CHAMPION_BY_ID = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
 
 // ---------------------------------------------------------------------------
+// Relics. Clearing an act unlocks its relic; each relic can be equipped to one
+// boss at a time (and each boss carries at most one relic).
+// ---------------------------------------------------------------------------
+export const RELICS = [
+  { id: 'warsong', name: 'Warsong Banner', desc: '+3 ATK.', atk: 3, unlockedBy: 'molten-core' },
+  { id: 'titanic', name: 'Titanic Plating', desc: '+14 max HP.', hp: 14, unlockedBy: 'icecrown' },
+  { id: 'bastion', name: 'Bastion Sigil', desc: '+3 DEF.', def: 3, unlockedBy: 'black-temple' },
+  { id: 'windrider', name: 'Windrider Feather', desc: '+1 Move.', move: 1, unlockedBy: 'ahnqiraj' },
+  { id: 'keen', name: 'Keen Eye Lens', desc: '+1 Range.', range: 1, unlockedBy: 'four-winds' },
+  { id: 'hourglass', name: 'Timeless Hourglass', desc: 'Boss Skill cooldown −1 turn (minimum 1).', cd: 1, unlockedBy: 'ulduar' },
+  { id: 'fang', name: 'Vampiric Fang', desc: 'Basic attacks heal for 15% of damage dealt.', lifesteal: 0.15, unlockedBy: 'sunwell' },
+  { id: 'worldbreaker', name: 'Worldbreaker Shard', desc: '+20 max HP and +4 ATK.', hp: 20, atk: 4, unlockedBy: 'dragon-soul' },
+];
+export const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
+
+// ---------------------------------------------------------------------------
 // Campaign. Each stage is a 10x9 field.
 // Terrain: '.' floor | '#' wall (blocks movement & line of sight) |
 //          '~' lava  (costs 2 to enter; 5 damage at end of turn, Fire heals 3) |
