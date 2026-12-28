@@ -16,6 +16,7 @@ import { BattleView } from './battleView.js';
 import { portraitUrl, preloadPortraits } from './portraits.js';
 import * as Save from './save.js';
 import { dailyChallenge, todayKey } from './daily.js';
+import { GAUNTLET_ID, GAUNTLET_STAGE, GAUNTLET_UNLOCK_STAGE, gauntletWave } from './gauntlet.js';
 
 // ---------------------------------------------------------------------------
 // Tiny helpers
@@ -170,6 +171,7 @@ function openHelp() {
       <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa): pairing them at Link 100 evolves the champion's skill too. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market &amp; Training for Gold.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
+      <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource.</li>
     </ol>
     <h3>The element cycle</h3>
@@ -361,8 +363,11 @@ function router() {
   closeModal();
   const { route, arg } = parseHash();
 
-  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg])) {
-    const unlocked = STAGE_BY_ID[arg] ? Save.isStageUnlocked(app.save, arg) : Save.isTrialUnlocked(app.save, arg);
+  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || arg === GAUNTLET_ID)) {
+    let unlocked;
+    if (STAGE_BY_ID[arg]) unlocked = Save.isStageUnlocked(app.save, arg);
+    else if (TRIAL_BY_ID[arg]) unlocked = Save.isTrialUnlocked(app.save, arg);
+    else unlocked = Save.isGauntletUnlocked(app.save);
     if (!unlocked) { navigate('#/map'); return; }
     app.teardown = showSquad(arg);
     return;
@@ -458,6 +463,8 @@ function showMap() {
   const dailyStage = STAGE_BY_ID[daily.stageId];
   const dailyCleared = !!(save.daily && save.daily.date === daily.dateKey && save.daily.cleared);
   const ngPlus = save.ngPlus || 0;
+  const gauntletUnlocked = Save.isGauntletUnlocked(save);
+  const gauntletBest = save.gauntletBest || 0;
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
 
@@ -517,6 +524,19 @@ function showMap() {
           : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[t.unlockedBy].name)} to unlock</span>`}
       </article>`;
     }).join('')}</div>
+
+    <section class="daily-banner gauntlet-banner">
+      <div class="daily-info">
+        <p class="kicker">Endless Gauntlet</p>
+        <h3>The Maelstrom Arena <span class="muted small">· Best: ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'} cleared</span></h3>
+        <p class="muted small">Survive escalating deterministic waves — each cleared wave pays Gold and XP; a new best adds +2 Renown. The run ends when your warband falls.</p>
+      </div>
+      <div class="daily-action">
+        ${gauntletUnlocked
+          ? `<a class="btn primary" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet →</a>`
+          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[GAUNTLET_UNLOCK_STAGE].name)} to unlock</span>`}
+      </div>
+    </section>
 
     <h2 class="section-title">Realm upgrades <span class="muted">— spend Renown earned in battle</span></h2>
     <div class="building-grid">${BUILDINGS.map((b) => {
@@ -578,7 +598,7 @@ function showMap() {
 }
 
 const BOSSES_COUNT_TOTAL = () => Object.keys(BOSSES).length; // 11 bosses + 4 recruitable minions
-const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id];
+const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null);
 const levelMapFor = () => {
   const out = {};
   for (const id of Save.rosterIds(app.save)) out[id] = Save.levelOf(app.save, id);
@@ -760,7 +780,8 @@ function showSquad(stageId) {
   const bossDef = bossEntry ? BOSSES[bossEntry.boss] : null;
   const diff = difficultyDef(app.save.difficulty);
   const ngPlus = app.save.ngPlus || 0;
-  const scale = stage.scale * diff.mult * Save.ngPlusMult(app.save);
+  const scale = stage.scale * diff.mult * Save.ngPlusMult(app.save) * (stage.gauntlet ? gauntletWave(1).scale : 1);
+  const modeLabel = stage.gauntlet ? 'Endless Gauntlet' : stage.index ? `Act ${stage.index}` : 'Side Trial';
 
   // Only advertise element advantages the player can actually field right now.
   const enemyTypes = [...new Set(stage.enemies.map((e) => BOSSES[e.boss].type))];
@@ -783,7 +804,7 @@ function showSquad(stageId) {
     <a class="back" href="#/map">← War map</a>
     <div class="stage-head">
       <div class="stage-head-main">
-        <p class="kicker">${stage.index ? `Act ${stage.index}` : 'Side Trial'} · ${esc(stage.region)}${diff.id !== 'normal' ? ` · ${esc(diff.name)}` : ''}${ngPlus > 0 ? ` · NG+${ngPlus}` : ''}</p>
+        <p class="kicker">${modeLabel} · ${esc(stage.region)}${diff.id !== 'normal' ? ` · ${esc(diff.name)}` : ''}${ngPlus > 0 ? ` · NG+${ngPlus}` : ''}</p>
         <h1>${esc(stage.name)}</h1>
         <p class="lede">${esc(stage.intro)}</p>
         <p class="objective-line"><b>Objective</b> ${esc(objectiveText(stage.objective, bossDef ? bossDef.name : ''))}</p>
@@ -880,6 +901,7 @@ function startBattle(stageId) {
     app.battle.isTrial = true;
     app.battle.trialId = stageId;
   }
+  if (stageId === GAUNTLET_ID) app.battle.isGauntlet = true;
   app.ui = null;
   navigate(`#/battle/${stageId}`);
 }
@@ -1291,6 +1313,8 @@ function refresh() {
       const players = R.aliveUnits(st, 'player');
       const atGates = players.filter((p) => R.isGateTile(st, p.x, p.y)).length;
       prog = `Gate ${atGates} / ${players.length}`;
+    } else if (st.objective.type === 'gauntlet') {
+      prog = st.result ? `Cleared ${st.gauntletCleared || 0} wave${(st.gauntletCleared || 0) === 1 ? '' : 's'}` : `Wave ${st.gauntletWave || 1} · ${st.gauntletCleared || 0} cleared`;
     }
     if (el.objProgress.textContent !== prog) el.objProgress.textContent = prog;
   }
@@ -1472,6 +1496,13 @@ function finishBattle() {
       rounds: st.round,
       survivors: st.units.filter((u) => u.team === 'player' && u.alive).length,
     });
+  } else if (st.isGauntlet) {
+    summary = Save.applyGauntletResult(app.save, {
+      cleared: st.gauntletCleared || 0,
+      wave: st.gauntletWave || 1,
+      squad: app.squad,
+      difficulty: st.difficulty || app.save.difficulty,
+    });
   } else if (st.isTrial) {
     if (result === 'win') summary = Save.applyTrialVictory(app.save, st.trialId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   } else if (result === 'win') {
@@ -1563,6 +1594,26 @@ function renderResult(result, summary, st) {
       </div>`;
   } else {
     const stalemate = result === 'draw';
+    if (st.isGauntlet) {
+      const s = summary || {};
+      const cleared = s.cleared || 0;
+      const rewardBits = [];
+      if (s.goldGain) rewardBits.push(`+${s.goldGain} Gold`);
+      if (s.produceGain) rewardBits.push(`+${s.produceGain} Produce`);
+      if (s.renownGain) rewardBits.push(`+${s.renownGain} Renown`);
+      el.innerHTML = `
+        <div class="result-inner lose">
+          <p class="kicker">Endless Gauntlet · Best ${app.save.gauntletBest || 0} wave${(app.save.gauntletBest || 0) === 1 ? '' : 's'}</p>
+          <h2>${stalemate ? 'The gauntlet stalls' : 'The gauntlet ends'}</h2>
+          <p class="result-line">You reached wave ${s.reached || st.gauntletWave || 1} and cleared ${cleared} wave${cleared === 1 ? '' : 's'}${s.newBest ? ' — a new best!' : ''}.</p>
+          ${rewardBits.length ? `<p class="renown-note">${rewardBits.join(' · ')}</p>` : '<p class="muted small">Clear at least one wave to earn rewards.</p>'}
+          <div class="result-actions">
+            <a class="btn primary" href="#/map">Return to the war map</a>
+            <a class="btn" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet again</a>
+          </div>
+        </div>`;
+      return;
+    }
     if (dailyRun) {
       el.innerHTML = `
         <div class="result-inner lose">

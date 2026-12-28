@@ -7,6 +7,7 @@ import {
   TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL, NEW_GAME_PLUS,
   EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
 } from './data.js';
+import { GAUNTLET_STAGE, GAUNTLET_ID, gauntletWave } from './gauntlet.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MAX_ROUNDS = 80;
@@ -192,12 +193,14 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
 }
 
 export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0 }) {
-  const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId];
+  const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null);
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
   const diff = difficultyDef(difficulty);
   const ng = Math.max(0, Math.min(NEW_GAME_PLUS.maxLevel, Math.floor(Number(ngPlus) || 0)));
-  const scale = stage.scale * diff.mult * (1 + ng * NEW_GAME_PLUS.scalePerLevel);
+  const baseScale = stage.scale * diff.mult * (1 + ng * NEW_GAME_PLUS.scalePerLevel);
+  const firstWave = stage.objective.type === 'gauntlet' ? gauntletWave(1) : null;
+  const scale = baseScale * (firstWave ? firstWave.scale : 1);
   const obstacles = {};
   for (let y = 0; y < MAP_H; y++) {
     for (let x = 0; x < MAP_W; x++) {
@@ -242,7 +245,10 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     obstacles,
     waves: (stage.waves || []).map(w => ({ ...w, spawned: false })),
     events: (stage.events || []).map(e => ({ ...e, spawned: false })),
-    scale, difficulty: diff.id, ngPlus: ng,
+    scale, baseScale, difficulty: diff.id, ngPlus: ng,
+    gauntletWave: stage.objective.type === 'gauntlet' ? 1 : 0,
+    gauntletCleared: 0,
+    gauntletPending: false,
   };
   startRound(state);
   return state;
@@ -332,7 +338,29 @@ function resolveRoundStart(state) {
   }
 }
 
+function spawnNextGauntletWave(state) {
+  const nextWave = (state.gauntletWave || 1) + 1;
+  const info = gauntletWave(nextWave);
+  state.gauntletWave = nextWave;
+  state.gauntletCleared = (state.gauntletCleared || 0) + 1;
+  state.gauntletPending = false;
+  const spawned = [];
+  for (const e of info.enemies) {
+    const tile = freeTileNear(state, e.x, e.y);
+    if (!tile) continue;
+    const uid = `e${state.units.filter(u => u.team === 'enemy').length}`;
+    state.units.push(makeUnit({
+      uid, bossId: e.boss, team: 'enemy', x: tile.x, y: tile.y,
+      scale: (state.baseScale || state.scale) * info.scale,
+      isBoss: !!e.isBoss,
+    }));
+    spawned.push(BOSSES[e.boss] ? BOSSES[e.boss].name : e.boss);
+  }
+  log(state, `Gauntlet wave ${nextWave} arrives — ${spawned.join(', ')}.`);
+}
+
 function startRound(state) {
+  if (state.objective.type === 'gauntlet' && state.gauntletPending) spawnNextGauntletWave(state);
   resolveRoundStart(state);
   spawnWavesForRound(state);
   state.order = state.units
@@ -411,6 +439,9 @@ export function checkResult(state) {
     const ward = protectedAlly(state);
     if (!ward || !ward.alive) state.result = 'lose';
     else if (enemies.length === 0 || state.round > state.objective.rounds) state.result = 'win';
+  }
+  else if (state.objective.type === 'gauntlet') {
+    if (enemies.length === 0) state.gauntletPending = true; // next wave spawns at round start
   }
   else if (enemies.length === 0) state.result = 'win';
   else if (state.objective.type === 'assassinate') {

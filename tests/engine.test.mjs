@@ -23,8 +23,10 @@ import {
   canBeginNewGamePlus, beginNewGamePlus, MAX_NG_PLUS, ngPlusMult,
   itemStock, availableItemCount, equippedItem, buyItem, setEquippedItem, consumeItemForBattle,
   canRecruitMinion, recruitMinion, minionRecruitInfo,
+  isGauntletUnlocked, applyGauntletResult,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
+import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -2958,4 +2960,112 @@ test('minion recruitment: cleared acts unlock minions for Gold; each can be hire
   const xg = grantXP(save, 'flamewaker', 15);
   assert.equal(xg.bossId, 'flamewaker');
   assert.equal(xg.after, 15);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.20: Endless Gauntlet
+// ---------------------------------------------------------------------------
+test('gauntlet: deterministic waves, valid arena map, escalating scale and boss waves every 3rd wave', () => {
+  assert.equal(GAUNTLET_STAGE.id, GAUNTLET_ID);
+  assert.equal(GAUNTLET_STAGE.objective.type, 'gauntlet');
+  assert.equal(GAUNTLET_STAGE.terrain.length, MAP_H);
+  GAUNTLET_STAGE.terrain.forEach((row) => {
+    assert.equal(row.length, MAP_W);
+    for (const ch of row) assert.ok('. # ~ % w ^ x'.includes(ch));
+  });
+  const walkable = (x, y) => !'#wx'.includes(GAUNTLET_STAGE.terrain[y][x]);
+  const occupied = new Set();
+  for (const [x, y] of GAUNTLET_STAGE.playerSpawns) {
+    assert.ok(walkable(x, y));
+    const k = `${x},${y}`;
+    assert.ok(!occupied.has(k));
+    occupied.add(k);
+  }
+  for (const w of [1, 2, 3, 4, 5, 6]) {
+    const a = gauntletWave(w);
+    assert.deepEqual(a, gauntletWave(w), 'deterministic per wave');
+    assert.equal(a.wave, w);
+    assert.ok(a.enemies.length >= 2 && a.enemies.length <= 6);
+    assert.equal(new Set(a.enemies.map(e => `${e.x},${e.y}`)).size, a.enemies.length, 'unique spawn spots');
+    for (const e of a.enemies) {
+      assert.ok(BOSSES[e.boss], `valid boss ${e.boss}`);
+      assert.ok(walkable(e.x, e.y));
+      assert.ok(!occupied.has(`${e.x},${e.y}`), 'does not overlap player spawns');
+    }
+    assert.ok(a.scale > 0);
+    if (w % 3 === 0) {
+      assert.equal(a.bossWave, true);
+      assert.equal(a.enemies.filter(e => e.isBoss).length, 1);
+      assert.equal(a.enemies[0].isBoss, true);
+    } else {
+      assert.equal(a.bossWave, false);
+      assert.equal(a.enemies.filter(e => e.isBoss).length, 0);
+    }
+  }
+  assert.ok(gauntletWave(2).scale > gauntletWave(1).scale);
+  assert.ok(gauntletWave(5).scale > gauntletWave(2).scale);
+});
+
+test('gauntlet battle: clearing a wave never wins; the next wave arrives at round start; wiping loses', () => {
+  const s = R.createBattle({ stageId: GAUNTLET_ID, squad: [{ bossId: 'patchwerk', championId: null }] });
+  assert.equal(s.objective.type, 'gauntlet');
+  assert.equal(s.gauntletWave, 1);
+  assert.equal(s.gauntletCleared, 0);
+  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, gauntletWave(1).enemies.length);
+
+  for (const e of s.units.filter(u => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+  assert.equal(R.checkResult(s), null, 'clearing wave 1 does not end the run');
+  assert.equal(s.gauntletPending, true);
+  endRound(s);
+  assert.equal(s.gauntletWave, 2);
+  assert.equal(s.gauntletCleared, 1);
+  const wave2 = s.units.filter(u => u.team === 'enemy' && u.alive);
+  assert.equal(wave2.length, gauntletWave(2).enemies.length);
+  assert.ok(wave2.every(u => u.hp > 0));
+  assert.ok(s.log.some(l => l.text.includes('Gauntlet wave 2')));
+
+  for (const p of s.units.filter(u => u.team === 'player')) { p.alive = false; p.hp = 0; }
+  assert.equal(R.checkResult(s), 'lose');
+});
+
+test('gauntlet save: unlocks after Act 3, pays Gold/XP/Produce/Renown for cleared waves and tracks the best', () => {
+  const save = freshSave();
+  assert.equal(save.gauntletBest, 0);
+  assert.equal(isGauntletUnlocked(save), false);
+  save.cleared = ['black-temple'];
+  assert.equal(isGauntletUnlocked(save), true);
+  save.farm = 2;
+  const squad = [{ bossId: 'patchwerk', championId: null }, { bossId: 'sindragosa', championId: null }];
+
+  const r1 = applyGauntletResult(save, { cleared: 3, wave: 4, squad, difficulty: 'normal' });
+  assert.equal(r1.newBest, true);
+  assert.equal(r1.best, 3);
+  assert.equal(save.gauntletBest, 3);
+  assert.equal(r1.goldGain, 18);
+  assert.equal(save.gold, 18);
+  assert.equal(r1.produceGain, 2 * PRODUCE_PER_PLOT);
+  assert.equal(save.produce, 2 * PRODUCE_PER_PLOT);
+  assert.equal(r1.renownGain, 2);
+  assert.equal(save.renown, 2);
+  assert.equal(r1.xpGains.find(g => g.bossId === 'patchwerk').xpGain, 10 + 3 * 4);
+  assert.equal(save.xp.patchwerk, 22);
+  assert.equal(levelOf(save, 'patchwerk'), 2);
+
+  const r2 = applyGauntletResult(save, { cleared: 2, wave: 3, squad, difficulty: 'heroic' });
+  assert.equal(r2.newBest, false);
+  assert.equal(save.gauntletBest, 3, 'best record is kept');
+  assert.equal(r2.renownGain, 0);
+  assert.equal(r2.goldGain, 2 * 6 + 5);
+  assert.equal(save.gold, 18 + 17);
+  assert.equal(r2.xpGains.find(g => g.bossId === 'patchwerk').xpGain, 10 + 2 * 4);
+  assert.equal(save.xp.patchwerk, 22 + 18);
+
+  const r3 = applyGauntletResult(save, { cleared: 0, wave: 1, squad, difficulty: 'normal' });
+  assert.equal(r3.goldGain, 0);
+  assert.equal(r3.produceGain, 0);
+  assert.equal(r3.renownGain, 0);
+  assert.deepEqual(r3.xpGains, []);
+  assert.equal(sanitise({ gauntletBest: 9999 }).gauntletBest, 999);
+  assert.equal(sanitise({ gauntletBest: -3 }).gauntletBest, 0);
 });

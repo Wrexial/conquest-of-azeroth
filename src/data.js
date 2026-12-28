@@ -642,6 +642,7 @@ export function objectiveText(objective, bossName) {
   if (objective.type === 'capture') return `Charge the binding runes: control runes at the end of rounds until ${objective.need} charge is reached.`;
   if (objective.type === 'escape') return 'Get every surviving unit onto a gate tile — or defeat every enemy.';
   if (objective.type === 'protect') return `Keep ${objective.ally || 'the ally'} alive for ${objective.rounds} rounds — or defeat every enemy.`;
+  if (objective.type === 'gauntlet') return 'Hold out against endless escalating waves — every cleared wave pays out.';
   return 'Defeat every enemy on the field.';
 }
 
@@ -651,6 +652,7 @@ export function objectiveShort(objective) {
   if (objective.type === 'capture') return `Bind runes (${objective.need})`;
   if (objective.type === 'escape') return 'Reach the gate';
   if (objective.type === 'protect') return `Protect ${objective.ally || 'ally'}`;
+  if (objective.type === 'gauntlet') return 'Endless Gauntlet';
   return 'Rout the enemy';
 }
 

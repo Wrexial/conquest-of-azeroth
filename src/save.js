@@ -10,6 +10,7 @@ import {
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
+import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
 
 const KEY = 'conquest-of-azeroth.save.v1';
 export const SAVE_SLOTS = 3;
@@ -45,6 +46,7 @@ export function freshSave() {
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
     items: freshItems(), itemEquip: {},
+    gauntletBest: 0,
     ngPlus: 0,
     daily: freshDaily(), trials: [], version: 1,
   };
@@ -123,6 +125,7 @@ export function sanitise(data) {
   const produce = toNonNegInt(data.produce);
   const farm = Math.min(FARM_PLOTS_MAX, toNonNegInt(data.farm));
   const ngPlus = Math.min(NEW_GAME_PLUS.maxLevel, toNonNegInt(data.ngPlus));
+  const gauntletBest = Math.min(999, toNonNegInt(data.gauntletBest));
   const items = freshItems();
   if (data.items && typeof data.items === 'object') {
     for (const it of ITEMS) {
@@ -161,6 +164,7 @@ export function sanitise(data) {
     xp,
     items,
     itemEquip,
+    gauntletBest,
     ngPlus,
     daily,
     trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
@@ -301,6 +305,42 @@ export function minionRecruitInfo(save) {
     unlocked: save.cleared.includes(def.unlockedBy),
     affordable: (save.gold || 0) >= def.cost,
   }));
+}
+
+export function isGauntletUnlocked(save) {
+  return save.cleared.includes(GAUNTLET_UNLOCK_STAGE);
+}
+
+// Endless Gauntlet payout: Gold/XP (and Produce from farm plots) per cleared
+// wave, +2 Renown for setting a new best, and updates the saved best record.
+export function applyGauntletResult(save, { cleared = 0, wave = 1, squad = [], difficulty = 'normal' } = {}) {
+  const clearedSafe = Math.max(0, Math.floor(Number(cleared) || 0));
+  const prevBest = save.gauntletBest || 0;
+  const newBest = clearedSafe > prevBest;
+  if (newBest) save.gauntletBest = clearedSafe;
+  const goldGain = clearedSafe > 0 ? clearedSafe * 6 + (difficulty === 'heroic' ? 5 : 0) : 0;
+  const xpGain = clearedSafe > 0 ? 10 + clearedSafe * 4 : 0;
+  const produceGain = clearedSafe > 0 ? (save.farm || 0) * PRODUCE_PER_PLOT : 0;
+  if (goldGain) save.gold = (save.gold || 0) + goldGain;
+  if (produceGain) save.produce = (save.produce || 0) + produceGain;
+  const xpGains = [];
+  if (xpGain > 0) {
+    const seen = new Set();
+    for (const pick of squad) {
+      if (!pick || seen.has(pick.bossId)) continue;
+      seen.add(pick.bossId);
+      if (!(pick.bossId in save.roster)) continue;
+      const g = grantXP(save, pick.bossId, xpGain);
+      if (g) xpGains.push(g);
+    }
+  }
+  const renownGain = newBest && clearedSafe > 0 ? 2 : 0;
+  if (renownGain) save.renown = (save.renown || 0) + renownGain;
+  persistSave(save);
+  return {
+    gauntlet: true, cleared: clearedSafe, reached: Math.max(1, Math.floor(Number(wave) || 1)),
+    newBest, best: save.gauntletBest, goldGain, produceGain, renownGain, xpGains,
+  };
 }
 
 export function isTrialUnlocked(save, trialId) {

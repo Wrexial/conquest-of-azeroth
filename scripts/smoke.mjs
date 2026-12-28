@@ -257,6 +257,11 @@ async function main() {
     const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.trial-card').length, locked: document.querySelectorAll('.trial-card.locked').length })`);
     if (trialsInfo.cards !== 2 || trialsInfo.locked !== 2) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
     log('   side trials: 2 cards shown, both locked on a fresh save');
+    const gauntletInfo = await cdp.eval(`({ banner: !!document.querySelector('.gauntlet-banner'), text: document.querySelector('.gauntlet-banner')?.innerText || '' })`);
+    if (!gauntletInfo.banner || !/endless gauntlet/i.test(gauntletInfo.text) || !/Black Temple/i.test(gauntletInfo.text)) {
+      throw new Error(`gauntlet banner wrong on fresh map: ${JSON.stringify(gauntletInfo)}`);
+    }
+    log('   endless gauntlet: banner shown, locked until Black Temple');
     await shot('01-map');
 
     // Help modal from the map
@@ -605,6 +610,13 @@ async function main() {
       const trialObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
       if (!/gate/i.test(trialObj.obj) || !/Side Trial/i.test(trialObj.kicker)) throw new Error(`escape trial picker wrong: ${JSON.stringify(trialObj)}`);
       log('   side trial picker: The Frozen Escape unlocked, escape objective shown');
+      await cdp.eval(`location.hash = '#/squad/gauntlet'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Endless Gauntlet'`), 5000, 'gauntlet picker');
+      const gauntletPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enabled: !document.querySelector('#begin-btn')?.disabled, picked: document.querySelectorAll('.roster-card.pick.selected').length })`);
+      if (!/Endless Gauntlet/i.test(gauntletPicker.kicker) || !gauntletPicker.enabled || gauntletPicker.picked !== 4) {
+        throw new Error(`gauntlet picker wrong: ${JSON.stringify(gauntletPicker)}`);
+      }
+      log('   endless gauntlet: picker unlocked with auto-picked warband');
       await cdp.eval(`location.hash = '#/squad/ulduar'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'Ulduar picker');
       await sleep(400);
