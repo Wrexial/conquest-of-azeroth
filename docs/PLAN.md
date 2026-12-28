@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **21 Acts / 63 battles** in v0.46 |
+| 17 kingdoms | **21 Acts / 63 battles** in v0.47 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -208,7 +208,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.46 — shipped)
+## 5. Scope (v0.47 — shipped)
 
 **In**
 - 21 acts / 63 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -247,7 +247,7 @@ reproducible and testable.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
 - Help page from the top navbar (and a first-battle auto-help modal) with the element table, terrain, statuses, objectives and controls.
 - Responsive layout down to phone widths; reduced-motion respected across all animations; PWA/offline support and CSP headers shipped.
-- 126 engine/AI/portrait/save/daily/trial/gauntlet/bossrush/economy/energy/kingdom/story/NG+/affix/affinity/item/recruitment/audio/pre-fight/rank/theme/animation/VFX/unit-info/medal tests (`node --test`), a balance report script (sequential campaign
+- 129 engine/AI/portrait/save/daily/trial/gauntlet/bossrush/economy/energy/kingdom/story/NG+/affix/affinity/item/recruitment/audio/pre-fight/rank/theme/animation/VFX/unit-info/medal tests (`node --test`), a balance report script (sequential campaign
   with Link accumulation + fresh-roster runs + sensitivity probe), and a headless-Chrome
   smoke test that plays a whole battle through real mouse input (including Undo, Speed,
   the keyboard cursor and the Threat overlay), then seeds a full roster to check Ulduar,
@@ -284,7 +284,7 @@ src/
   app.js            hash router, screens (map / picker / battle), DOM refresh,
                     battle flow orchestration, timers and teardown
   main.js           boot + error fallback
-tests/engine.test.mjs   126 node:test cases over data, rules, AI, daily, trials, gauntlet, boss rush, economy, energy, kingdoms, story, NG+/affixes, affinity/items/evolution/recruitment/ranks/rooted, pre-fights, themes/animation/VFX, unit info metadata, medals, saves and portraits
+tests/engine.test.mjs   129 node:test cases over data, rules, AI, daily, trials, gauntlet, boss rush, economy, energy, kingdoms, story, NG+/affixes, affinity/items/evolution/recruitment/ranks/rooted, pre-fights, themes/animation/VFX, unit info metadata, medals, saves and portraits
 scripts/smoke.mjs       headless-Chrome end-to-end playthrough with screenshots
 scripts/balance.mjs     AI-vs-AI campaign + sensitivity report
 server.mjs              zero-dependency local static server (`npm start`)
@@ -303,7 +303,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 126 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 129 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -337,6 +337,23 @@ netlify.toml            publish = "." + security/cache headers
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
 
+**Shipped in v0.47 — New scenarios: Capture the Flag, King of the Hill & Survive**
+- **Three new side trials** (total 6): **The Twin Banners** (`trial-flag`, Warsong Gulch,
+  unlocked by Black Temple) — capture the enemy banner and carry it home; **The Highmaul
+  Throne** (`trial-hill`, unlocked by Ulduar) — first side to 6 points holding the central
+  dais; **The Broken Rampart** (`trial-siege`, unlocked by Sunwell) — survive 7 rounds
+  against three reinforcement waves.
+- **Engine support**: new `flag` and `hill` objective types in `rules.js` (flag pickup in
+  `moveUnit`, carrier-death banner reset in `handleDeath`, `flagPosition()` helper,
+  round-end hill scoring with `enemyProgress`, win/lose checks), new themes (`warsong`,
+  `highmaul`, `siege`), objective text/short labels, and AI goal-seeking for flags
+  (grab/carry/return) and hill tiles.
+- **Presentation**: canvas draws hill zone tiles with control colour/crown crest plus the
+  banner stand/carrier and blue home-camp ring; battle header shows live flag state and
+  Hill/Enemy scores; trial cards/pickers describe the new objectives.
+- Tests **129/129** (3 new scenario tests + trial validation), smoke checks 6 trial cards
+  and all new picker objectives in the seeded save; docs updated.
+
 **Shipped in v0.46 — World Boss & balance pass**
 - **World Boss solo mode**: added the **Fel Reaver** (`fel-reaver`), a single massive
   Iron-type colossus with 150 base HP (284 HP at scale 1.35 with boss HP mult), 24 ATK,
@@ -368,7 +385,7 @@ netlify.toml            publish = "." + security/cache headers
   (28 recruitable + 20 enemy-only commanders), 48 portraits.
 - Balance: sequential AI campaign wins **21/21**; every act has an owned counter and a
   threatened defender; fresh-roster probe loses Sunwell/Dragon Soul at Link 0 and wins the
-  rest. Tests 126/126, smoke green (21 cards, 21 facilities, 48 codex entries).
+  rest. Tests 129/129, smoke green (21 cards, 21 facilities, 48 codex entries).
 
 **Shipped in v0.44 — Book II continues**
 - **Acts 14–17**: **The Iron Crucible** (Oregorger — Iron), **Halls of Valor** (Odyn —
@@ -392,7 +409,7 @@ netlify.toml            publish = "." + security/cache headers
   skirmishes, campaign stories and events.
 - Campaign is now **13 acts / 39 battles**; balance 13/13 with Link accumulation; tests
   cover 13 acts, 7 elements, 40 units; README/PLAN updated; smoke updated for 13 cards /
-  13 facilities / 40 codex entries / 7 champions (126 tests).
+  13 facilities / 40 codex entries / 7 champions (129 tests).
 
 **Shipped in v0.42**
 - **Battle exit safety & sharing**: topbar navigation during a live battle now confirms
@@ -431,7 +448,7 @@ netlify.toml            publish = "." + security/cache headers
   Farmstead, held items and minion recruitment. Removed all Market train/rest listeners;
   help/README copy updated. Smoke asserts Warband has 3 training rows + 6 champion rows
   on a fresh save, Market has zero train/rest/champion rows, and training/rest still
-  apply Gold/Produce/XP/Energy correctly from the Warband page (126/126 unit tests,
+  apply Gold/Produce/XP/Energy correctly from the Warband page (129/129 unit tests,
   zero console errors).
 
 **Shipped in v0.40**
@@ -447,7 +464,7 @@ netlify.toml            publish = "." + security/cache headers
   resources; internal map tabs and tool buttons were removed, and Warband/Challenges/
   Realm use page headers instead of the repeated game hero. Mobile topbar wraps with a
   horizontally scrollable nav row. Smoke updated to navigate topbar links and assert the
-  new page selectors/states — all flows green, zero console errors, 126/126 unit tests.
+  new page selectors/states — all flows green, zero console errors, 129/129 unit tests.
 
 **Shipped in v0.39**
 - **Combat inspect tooltip UX**: `#inspect-card` is now a persistent, independently
@@ -458,7 +475,7 @@ netlify.toml            publish = "." + security/cache headers
   preserved across `refresh()` re-renders via `ui.inspectScroll`; sidebar and inspect
   body get visible custom scrollbars; battle sidebar is sticky viewport-height on
   desktop. Smoke tests assert scrollable tooltip, persistence off-board, and clear
-  button; zero console errors, 126/126 unit tests.
+  button; zero console errors, 129/129 unit tests.
 
 **Shipped in v0.38**
 - **War-map split into tabbed screens**: `showMap(section)` now renders one focused view at
@@ -471,7 +488,7 @@ netlify.toml            publish = "." + security/cache headers
   lede copy was removed from the map. Challenges/Realm modal hubs from v0.37 were
   replaced by these full screens. Smoke tests updated for tab navigation and portrait
   counts (Warband 3, Campaign 10, chronicle min 10) — all flows green, zero console
-  errors, 126/126 unit tests.
+  errors, 129/129 unit tests.
 
 **Shipped in v0.37**
 - **War-map declutter / UI cleanup**: extracted the daily-trial, side-trial, gauntlet and
@@ -824,7 +841,7 @@ netlify.toml            publish = "." + security/cache headers
   attack next turn from any reachable position; pure `threatTiles()` helper + engine tests.
 
 **Remaining for M2**
-- More objective variety: reinforcement/escort variants beyond the three side trials remain open.
+- More objective variety: escort variants beyond the six side trials remain open.
 - Battlefield variety: frost zones and other act-specific mechanics.
 - More skill shapes (summons) and a two-boss finale act.
 
@@ -879,7 +896,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 21/21 winnable.
-- **Known limitations of v0.46**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.47**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

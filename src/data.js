@@ -37,6 +37,9 @@ export const THEMES = {
   sanctum:    { floor: [58, 50, 36], rough: [72, 63, 45], wallTop: '#b39a5f', wallMid: '#77673f', wallLow: '#433922', accent: '255,240,190', ambient: 'motes' },
   lightning:  { floor: [30, 38, 54], rough: [40, 50, 68], wallTop: '#4a5f88', wallMid: '#2d3d5c', wallLow: '#18243a', accent: '180,220,255', ambient: 'stars' },
   hellfire:   { floor: [46, 26, 30], rough: [58, 33, 36], wallTop: '#8a3a44', wallMid: '#58252d', wallLow: '#34141a', accent: '160,255,120', ambient: 'fel' },
+  warsong:    { floor: [28, 42, 30], rough: [36, 54, 38], wallTop: '#4f7a4a', wallMid: '#304f2f', wallLow: '#1a2c1a', accent: '190,240,150', ambient: 'motes' },
+  highmaul:   { floor: [50, 42, 30], rough: [63, 53, 38], wallTop: '#927b52', wallMid: '#5c4c33', wallLow: '#33291b', accent: '255,215,140', ambient: 'sand' },
+  siege:      { floor: [34, 38, 48], rough: [44, 49, 62], wallTop: '#5b6478', wallMid: '#394050', wallLow: '#1f2430', accent: '190,220,255', ambient: 'snow' },
 };
 
 export const SUPER_EFFECTIVE = 1.35;
@@ -1468,6 +1471,86 @@ export const TRIALS = [
       { boss: 'ghoul', x: 6, y: 1 },
     ],
   },
+  {
+    id: 'trial-flag', name: 'The Twin Banners', region: 'Warsong Gulch', trial: true,
+    unlockedBy: 'black-temple',
+    intro: 'Seize the enemy banner at the far stand and carry it back to your own camp. If the carrier falls, the banner returns to its stand; routing the enemy host also wins.',
+    objective: { type: 'flag' },
+    scale: 1.05,
+    terrain: [
+      '..........',
+      '..#....#..',
+      '..........',
+      '..........',
+      '...%%.....',
+      '..........',
+      '..........',
+      '..#....#..',
+      '..........',
+    ],
+    flag: [8, 4],
+    flagHome: [2, 8],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    enemies: [
+      { boss: 'gorefiend', x: 8, y: 2, isBoss: true },
+      { boss: 'cultist', x: 6, y: 4 },
+      { boss: 'ghoul', x: 8, y: 6 },
+    ],
+  },
+  {
+    id: 'trial-hill', name: 'The Highmaul Throne', region: 'Highmaul', trial: true,
+    unlockedBy: 'ulduar',
+    intro: 'Hold the central high-ground dais at the end of each round to claim the throne. First side to 6 points wins — enemies on the dais contest it.',
+    objective: { type: 'hill', need: 6 },
+    scale: 1.05,
+    terrain: [
+      '..........',
+      '..##..##..',
+      '..........',
+      '..........',
+      '....^^....',
+      '..........',
+      '..........',
+      '..##..##..',
+      '..........',
+    ],
+    hill: [[4, 4], [5, 4], [4, 5], [5, 5]],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    enemies: [
+      { boss: 'ossirian', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 7, y: 2 },
+      { boss: 'stormcaller', x: 8, y: 6 },
+    ],
+  },
+  {
+    id: 'trial-siege', name: 'The Broken Rampart', region: 'Icecrown Citadel', trial: true,
+    unlockedBy: 'sunwell',
+    intro: 'Hold the broken rampart for 7 rounds while the Scourge throws wave after wave at you, or rout the whole host before it breaks.',
+    objective: { type: 'survive', rounds: 7 },
+    scale: 1.05,
+    terrain: [
+      '..........',
+      '..#....#..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..#....#..',
+      '..........',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    enemies: [
+      { boss: 'marrowgar', x: 8, y: 4, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 2 },
+      { boss: 'cultist', x: 7, y: 6 },
+    ],
+    waves: [
+      { round: 3, enemies: [{ boss: 'ghoul', x: 8, y: 1 }, { boss: 'ghoul', x: 8, y: 7 }] },
+      { round: 5, enemies: [{ boss: 'ghoul', x: 7, y: 4 }, { boss: 'cultist', x: 8, y: 4 }] },
+      { round: 6, enemies: [{ boss: 'ghoul', x: 6, y: 2 }] },
+    ],
+  },
 ];
 export const TRIAL_BY_ID = Object.fromEntries(TRIALS.map(t => [t.id, t]));
 
@@ -2450,7 +2533,13 @@ export function prefightsForAct(actId) {
 }
 
 // Theme inheritance for trials and pre-fight skirmishes.
-TRIALS.forEach((t) => { t.theme = t.id === 'trial-escape' ? 'icecrown' : t.id === 'trial-runes' ? 'blacktemple' : 'fourwinds'; });
+TRIALS.forEach((t) => {
+  t.theme = t.id === 'trial-escape' ? 'icecrown'
+    : t.id === 'trial-runes' ? 'blacktemple'
+      : t.id === 'trial-flag' ? 'warsong'
+        : t.id === 'trial-hill' ? 'highmaul'
+          : t.id === 'trial-siege' ? 'siege' : 'fourwinds';
+});
 PREFIGHTS.forEach((pf) => { pf.theme = STAGE_BY_ID[pf.actId] ? STAGE_BY_ID[pf.actId].theme : 'arena'; });
 
 // Give each skirmish a short 3-line prologue (intro, commander, objective hint).
@@ -2495,6 +2584,8 @@ export function objectiveText(objective, bossName) {
   if (objective.type === 'assassinate') return `Slay ${bossName || 'the boss'} — the rest of his host does not matter.`;
   if (objective.type === 'survive') return `Hold out for ${objective.rounds} rounds — or defeat every enemy.`;
   if (objective.type === 'capture') return `Charge the binding runes: control runes at the end of rounds until ${objective.need} charge is reached.`;
+  if (objective.type === 'flag') return 'Seize the enemy banner and carry it back to your own camp — if the carrier falls, the banner returns to its stand.';
+  if (objective.type === 'hill') return `Hold the hill at the end of rounds to score — first side to ${objective.need} points wins.`;
   if (objective.type === 'escape') return 'Get every surviving unit onto a gate tile — or defeat every enemy.';
   if (objective.type === 'protect') return `Keep ${objective.ally || 'the ally'} alive for ${objective.rounds} rounds — or defeat every enemy.`;
   if (objective.type === 'gauntlet') return 'Hold out against endless escalating waves — every cleared wave pays out.';
@@ -2506,6 +2597,8 @@ export function objectiveShort(objective) {
   if (objective.type === 'assassinate') return 'Slay the boss';
   if (objective.type === 'survive') return `Survive ${objective.rounds} rounds`;
   if (objective.type === 'capture') return `Bind runes (${objective.need})`;
+  if (objective.type === 'flag') return 'Capture the flag';
+  if (objective.type === 'hill') return `King of the hill (${objective.need})`;
   if (objective.type === 'escape') return 'Reach the gate';
   if (objective.type === 'protect') return `Protect ${objective.ally || 'ally'}`;
   if (objective.type === 'gauntlet') return 'Endless Gauntlet';

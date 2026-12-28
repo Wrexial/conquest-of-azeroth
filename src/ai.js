@@ -7,7 +7,7 @@ import {
   DIRS, key, inBounds, terrainAt, blocksMovement, reachableTiles, attackTargetsFrom,
   skillTargetsFrom, skillHitsFrom, calcDamage, shieldOf, moveRange,
   enemiesOf, getUnit, objectiveBoss, executeStep, dist, alliesOf, hasStatus,
-  terrainDamageMult, skillPowerOf, championSkillFor,
+  terrainDamageMult, skillPowerOf, championSkillFor, flagPosition,
 } from './rules.js';
 
 function effectiveHp(u) {
@@ -93,7 +93,22 @@ export function planAiTurn(state, uid) {
   const objectiveMode = objective.type === 'assassinate';
   const boss = objectiveMode ? objectiveBoss(state) : null;
   let goals;
-  if (objective.type === 'escape' && (state.gates || []).length) {
+  if (objective.type === 'flag' && state.flagPos && state.flagHome) {
+    if (u.team === 'player') {
+      if (state.flagCarrier === u.uid) goals = [{ x: state.flagHome.x, y: state.flagHome.y }];
+      else if (!state.flagCarrier) {
+        const fp = flagPosition(state);
+        goals = [{ x: fp.x, y: fp.y }];
+      } else {
+        const carrier = getUnit(state, state.flagCarrier);
+        goals = carrier && carrier.alive ? [{ x: carrier.x, y: carrier.y }] : enemies.map(e => ({ x: e.x, y: e.y }));
+      }
+    } else {
+      goals = enemies.map(e => ({ x: e.x, y: e.y }));
+    }
+  } else if (objective.type === 'hill' && (state.hillTiles || []).length) {
+    goals = state.hillTiles.map(t => ({ x: t.x, y: t.y }));
+  } else if (objective.type === 'escape' && (state.gates || []).length) {
     const free = state.gates.filter(g => !state.units.some(a =>
       a.alive && a.team === u.team && a.uid !== u.uid && a.x === g.x && a.y === g.y));
     goals = (free.length ? free : state.gates).map(g => ({ x: g.x, y: g.y }));

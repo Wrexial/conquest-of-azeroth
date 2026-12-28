@@ -557,9 +557,107 @@ export class BattleView {
   drawObjectives(state, now) {
     const hasRunes = !!(state.runes && state.runes.length);
     const hasGates = !!(state.gates && state.gates.length);
-    if (!hasRunes && !hasGates) return;
+    const hasFlag = !!(state.flagPos && state.flagHome);
+    const hasHill = !!(state.hillTiles && state.hillTiles.length);
+    if (!hasRunes && !hasGates && !hasFlag && !hasHill) return;
     const ctx = this.ctx;
     const pulse = 0.5 + 0.5 * Math.sin(now / 380);
+    if (hasHill) {
+      const occ = state.units.filter(u => u.alive && state.hillTiles.some(t => t.x === u.x && t.y === u.y));
+      const p = occ.some(u => u.team === 'player');
+      const e = occ.some(u => u.team === 'enemy');
+      const col = p && !e ? '120,196,255' : e && !p ? '255,110,96' : p && e ? '240,200,110' : '255,215,120';
+      for (const tile of state.hillTiles) {
+        const cx = (tile.x + 0.5) * TILE, cy = (tile.y + 0.5) * TILE;
+        ctx.save();
+        ctx.fillStyle = `rgba(${col},${0.12 + 0.08 * pulse})`;
+        roundRect(ctx, tile.x * TILE + 3, tile.y * TILE + 3, TILE - 6, TILE - 6, 5);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${col},${0.6 + 0.28 * pulse})`;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 4]);
+        roundRect(ctx, tile.x * TILE + 4, tile.y * TILE + 4, TILE - 8, TILE - 8, 5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // central crown crest on the zone
+        if ((tile.x === state.hillTiles[0].x && tile.y === state.hillTiles[0].y)
+          || (Math.abs(tile.x - state.hillTiles[0].x) + Math.abs(tile.y - state.hillTiles[0].y)) === 0) {
+          ctx.fillStyle = `rgba(${col},${0.45 + 0.25 * pulse})`;
+          ctx.beginPath();
+          ctx.moveTo(cx - 10, cy + 5);
+          ctx.lineTo(cx - 10, cy - 5);
+          ctx.lineTo(cx - 4, cy);
+          ctx.lineTo(cx, cy - 7);
+          ctx.lineTo(cx + 4, cy);
+          ctx.lineTo(cx + 10, cy - 5);
+          ctx.lineTo(cx + 10, cy + 5);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    if (hasFlag) {
+      const carrier = state.flagCarrier ? state.units.find(u => u.uid === state.flagCarrier && u.alive) : null;
+      const fp = carrier ? { x: carrier.x, y: carrier.y } : state.flagPos;
+      // Home camp tile (blue ring with a small pennant)
+      {
+        const hx = (state.flagHome.x + 0.5) * TILE, hy = (state.flagHome.y + 0.5) * TILE;
+        ctx.save();
+        ctx.fillStyle = `rgba(120,196,255,${0.12 + 0.06 * pulse})`;
+        roundRect(ctx, state.flagHome.x * TILE + 3, state.flagHome.y * TILE + 3, TILE - 6, TILE - 6, 5);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(120,196,255,${0.65 + 0.25 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 18 + pulse * 1.5, 0, TAU);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(220,245,255,.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(hx - 5, hy + 8);
+        ctx.lineTo(hx - 5, hy - 9);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(120,196,255,.85)';
+        ctx.beginPath();
+        ctx.moveTo(hx - 5, hy - 9);
+        ctx.lineTo(hx + 7, hy - 5);
+        ctx.lineTo(hx - 5, hy - 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+      // Enemy banner at stand or carried
+      if (fp) {
+        const fx = (fp.x + 0.5) * TILE, fy = (fp.y + 0.5) * TILE;
+        ctx.save();
+        ctx.fillStyle = `rgba(255,190,90,${0.14 + 0.08 * pulse})`;
+        roundRect(ctx, fp.x * TILE + 3, fp.y * TILE + 3, TILE - 6, TILE - 6, 5);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255,190,90,${0.65 + 0.3 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(fx, fy, 16 + pulse * 1.5, 0, TAU);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffe9b0';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(fx - 7, fy + 10);
+        ctx.lineTo(fx - 7, fy - 9);
+        ctx.stroke();
+        ctx.fillStyle = '#ffb347';
+        ctx.beginPath();
+        ctx.moveTo(fx - 7, fy - 9);
+        ctx.lineTo(fx + 9, fy - 4);
+        ctx.lineTo(fx - 7, fy + 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,233,176,.7)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
     if (hasRunes) {
       for (const rune of state.runes) {
         const occ = state.units.filter(u => u.alive && u.x === rune.x && u.y === rune.y);

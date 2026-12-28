@@ -1023,6 +1023,8 @@ test('objective text mentions the boss for assassinate stages', () => {
   assert.match(objectiveText({ type: 'rout' }, null), /every enemy/i);
   assert.match(objectiveText({ type: 'survive', rounds: 6 }, null), /6 rounds/i);
   assert.match(objectiveText({ type: 'capture', need: 8 }, null), /runes/i);
+  assert.match(objectiveText({ type: 'flag' }, null), /banner/i);
+  assert.match(objectiveText({ type: 'hill', need: 6 }, null), /hill/i);
 });
 
 // ---------------------------------------------------------------------------
@@ -2440,8 +2442,8 @@ test('save slots: slot 0 keeps the legacy key, slots are independent, and switch
 // ---------------------------------------------------------------------------
 // v0.15: side trials — escape & protect objectives
 // ---------------------------------------------------------------------------
-test('trials data: three valid side trials with escape/protect/capture setups and unlock acts', () => {
-  assert.equal(TRIALS.length, 3);
+test('trials data: six valid side trials with escape/protect/capture/flag/hill/survive setups and unlock acts', () => {
+  assert.equal(TRIALS.length, 6);
   const ids = new Set();
   for (const t of TRIALS) {
     assert.ok(!ids.has(t.id), `duplicate trial ${t.id}`);
@@ -2498,6 +2500,39 @@ test('trials data: three valid side trials with escape/protect/capture setups an
         assert.ok(walkable(rx, ry), `${t.id}: rune walkable`);
         assert.ok(!occupied.has(`${rx},${ry}`), `${t.id}: rune not occupied`);
       }
+    } else if (t.objective.type === 'flag') {
+      assert.ok(Array.isArray(t.flag) && t.flag.length === 2, `${t.id}: needs flag tile`);
+      assert.ok(Array.isArray(t.flagHome) && t.flagHome.length === 2, `${t.id}: needs flag home`);
+      for (const key of ['flag', 'flagHome']) {
+        const [fx, fy] = t[key];
+        assert.ok(fx >= 0 && fx < MAP_W && fy >= 0 && fy < MAP_H, `${t.id}: ${key} in bounds`);
+        assert.ok(walkable(fx, fy), `${t.id}: ${key} walkable`);
+      }
+      assert.ok(!occupied.has(`${t.flagHome[0]},${t.flagHome[1]}`), `${t.id}: flag home not occupied`);
+    } else if (t.objective.type === 'hill') {
+      assert.ok(t.objective.need >= 1, `${t.id}: hill needs a score target`);
+      assert.ok(Array.isArray(t.hill) && t.hill.length >= 1, `${t.id}: needs hill tiles`);
+      const seenHill = new Set();
+      for (const [hx, hy] of t.hill) {
+        assert.ok(hx >= 0 && hx < MAP_W && hy >= 0 && hy < MAP_H, `${t.id}: hill tile in bounds`);
+        assert.ok(walkable(hx, hy), `${t.id}: hill tile walkable`);
+        const hk = `${hx},${hy}`;
+        assert.ok(!seenHill.has(hk), `${t.id}: duplicate hill tile`);
+        assert.ok(!occupied.has(hk), `${t.id}: hill tile starts occupied ${hk}`);
+        seenHill.add(hk);
+      }
+    } else if (t.objective.type === 'survive') {
+      assert.ok(t.objective.rounds >= 1, `${t.id}: survive needs rounds`);
+      if (t.waves) {
+        for (const w of t.waves) {
+          assert.ok(Number.isInteger(w.round) && w.round >= 2, `${t.id}: wave needs future round`);
+          for (const e of w.enemies) {
+            assert.ok(BOSSES[e.boss], `${t.id}: wave boss valid`);
+            assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${t.id}: wave enemy in bounds`);
+            assert.ok(walkable(e.x, e.y), `${t.id}: wave enemy walkable`);
+          }
+        }
+      }
     } else {
       assert.fail(`${t.id}: unexpected objective ${t.objective.type}`);
     }
@@ -2507,6 +2542,9 @@ test('trials data: three valid side trials with escape/protect/capture setups an
   assert.equal(TRIAL_BY_ID['trial-escape'].objective.type, 'escape');
   assert.equal(TRIAL_BY_ID['trial-protect'].objective.type, 'protect');
   assert.equal(TRIAL_BY_ID['trial-runes'].objective.type, 'capture');
+  assert.equal(TRIAL_BY_ID['trial-flag'].objective.type, 'flag');
+  assert.equal(TRIAL_BY_ID['trial-hill'].objective.type, 'hill');
+  assert.equal(TRIAL_BY_ID['trial-siege'].objective.type, 'survive');
 });
 
 test('escape trial: every survivor must reach a gate tile; AI heads for the gate', () => {
@@ -3918,6 +3956,82 @@ test('world boss: solo Fel Reaver duel, unlock gate, rewards and sanitising', ()
   assert.equal(clean.worldBossCleared, true);
   assert.equal(clean.worldBossBestRounds, 7);
   assert.equal(sanitise({ worldBossBestRounds: -4 }).worldBossBestRounds, null);
+});
+
+test('capture the flag: carry the enemy banner home; dropping the carrier returns it to the stand', () => {
+  const s = R.createBattle({ stageId: 'trial-flag', squad: [{ bossId: 'patchwerk', championId: null }] });
+  assert.equal(s.objective.type, 'flag');
+  assert.deepEqual(s.flagPos, { x: 8, y: 4 });
+  assert.deepEqual(s.flagHome, { x: 2, y: 8 });
+  const p = R.getUnit(s, 'p0');
+  p.x = 7; p.y = 4;
+  R._debugSetActive(s, 'p0');
+  assert.equal(R.moveUnit(s, 'p0', 8, 4), true, 'can step onto the enemy banner');
+  assert.equal(s.flagCarrier, 'p0', 'banner picked up');
+  assert.deepEqual(R.flagPosition(s), { x: 8, y: 4 }, 'banner moves with carrier');
+  // Carry it home.
+  p.x = 3; p.y = 8; p.moved = false;
+  R._debugSetActive(s, 'p0');
+  assert.equal(R.moveUnit(s, 'p0', 2, 8), true);
+  assert.equal(R.checkResult(s), 'win', 'carrying the banner to flagHome wins');
+
+  // Dropping the carrier resets the banner.
+  const s2 = R.createBattle({ stageId: 'trial-flag', squad: [{ bossId: 'patchwerk', championId: null }] });
+  const p2 = R.getUnit(s2, 'p0');
+  p2.x = 7; p2.y = 4;
+  R._debugSetActive(s2, 'p0');
+  R.moveUnit(s2, 'p0', 8, 4);
+  assert.equal(s2.flagCarrier, 'p0');
+  const e0 = R.getUnit(s2, 'e0');
+  e0.x = 6; e0.y = 4; p2.hp = 1;
+  R._debugSetActive(s2, 'e0');
+  R.performAttack(s2, 'e0', 'p0');
+  assert.equal(p2.alive, false, 'carrier fell');
+  assert.equal(s2.flagCarrier, null, 'banner dropped');
+  assert.deepEqual(s2.flagPos, { x: 8, y: 4 }, 'banner returned to its stand');
+});
+
+test('king of the hill: holding the dais scores each round; contested or enemy-held scores against you', () => {
+  const s = R.createBattle({ stageId: 'trial-hill', squad: [{ bossId: 'patchwerk', championId: null }] });
+  assert.equal(s.objective.type, 'hill');
+  assert.equal(s.objective.need, 6);
+  assert.equal(s.hillTiles.length, 4);
+  const p = R.getUnit(s, 'p0');
+  p.x = 4; p.y = 4;
+  R._debugSetActive(s, 'p0');
+  endRound(s);
+  assert.equal(s.progress, 1, 'player held the hill at round end');
+  assert.equal(s.enemyProgress, 0);
+
+  // Enemy on the hill alone scores for the enemy.
+  p.x = 0; p.y = 8;
+  const e0 = R.getUnit(s, 'e0');
+  e0.x = 4; e0.y = 5;
+  endRound(s);
+  assert.equal(s.enemyProgress, 1, 'enemy held the hill');
+
+  // Player holding the hill repeatedly reaches 6 and wins.
+  e0.x = 9; e0.y = 0;
+  p.x = 5; p.y = 4; p.alive = true; p.hp = p.maxHp;
+  let guard = 0;
+  while (!s.result && guard++ < 10) endRound(s);
+  assert.equal(s.result, 'win');
+  assert.equal(s.progress, 6);
+});
+
+test('survive siege trial: waves arrive and holding out 7 rounds wins', () => {
+  const s = R.createBattle({ stageId: 'trial-siege', squad: [{ bossId: 'patchwerk', championId: null }] });
+  assert.equal(s.objective.type, 'survive');
+  assert.equal(s.objective.rounds, 7);
+  const initial = s.units.filter(u => u.team === 'enemy' && u.alive).length;
+  assert.equal(initial, 3);
+  endRound(s);
+  endRound(s);
+  assert.equal(s.round, 3);
+  assert.ok(s.units.filter(u => u.team === 'enemy' && u.alive).length > initial, 'round 3 wave arrived');
+  let guard = 0;
+  while (!s.result && guard++ < 12) endRound(s);
+  assert.equal(s.result, 'win', 'surviving past round 7 wins');
 });
 
 test('boss rush: stage/encounters valid, bosses spawn in sequence, clearing all wins and wiping loses', () => {

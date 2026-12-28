@@ -273,7 +273,13 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     objective: stage.objective, result: null, log: [],
     runes: (stage.runes || []).map(([x, y]) => ({ x, y })),
     gates: (stage.gates || []).map(([x, y]) => ({ x, y })),
+    flagPos: stage.flag ? { x: stage.flag[0], y: stage.flag[1] } : null,
+    flagSpawn: stage.flag ? { x: stage.flag[0], y: stage.flag[1] } : null,
+    flagHome: stage.flagHome ? { x: stage.flagHome[0], y: stage.flagHome[1] } : null,
+    flagCarrier: null,
+    hillTiles: (stage.hill || []).map(([x, y]) => ({ x, y })),
     progress: 0,
+    enemyProgress: 0,
     obstacles,
     waves: (stage.waves || []).map(w => ({ ...w, spawned: false })),
     events: (stage.events || []).map(e => ({ ...e, spawned: false })),
@@ -493,6 +499,29 @@ export function controlledRunes(state, team = 'player') {
   return (state.runes || []).filter(r => runeHolder(state, r) === team);
 }
 
+// Capture the Flag: the banner is carried by a living unit or rests at its stand.
+export function flagPosition(state) {
+  if (!state.flagPos) return null;
+  if (state.flagCarrier) {
+    const carrier = getUnit(state, state.flagCarrier);
+    if (carrier && carrier.alive) return { x: carrier.x, y: carrier.y };
+  }
+  return { x: state.flagPos.x, y: state.flagPos.y };
+}
+
+// King of the Hill: who (if anyone) controls the central zone right now.
+export function hillHolder(state) {
+  const tiles = state.hillTiles || [];
+  if (!tiles.length) return 'neutral';
+  const occ = state.units.filter(u => u.alive && tiles.some(t => t.x === u.x && t.y === u.y));
+  const p = occ.some(u => u.team === 'player');
+  const e = occ.some(u => u.team === 'enemy');
+  if (p && !e) return 'player';
+  if (e && !p) return 'enemy';
+  if (p && e) return 'contested';
+  return 'neutral';
+}
+
 // Scoring that happens as a round closes, before the next round begins.
 function resolveRoundEnd(state) {
   if (state.result) return;
@@ -502,6 +531,17 @@ function resolveRoundEnd(state) {
     if (held > 0) {
       state.progress = (state.progress || 0) + held;
       log(state, `Runes bound: ${Math.min(state.progress, obj.need)}/${obj.need} (+${held}).`);
+    }
+  } else if (obj.type === 'hill') {
+    const holder = hillHolder(state);
+    if (holder === 'player') {
+      state.progress = (state.progress || 0) + 1;
+      log(state, `Hill held: ${Math.min(state.progress, obj.need)}/${obj.need}.`);
+    } else if (holder === 'enemy') {
+      state.enemyProgress = (state.enemyProgress || 0) + 1;
+      log(state, `Enemy holds the hill: ${Math.min(state.enemyProgress, obj.need)}/${obj.need}.`);
+    } else if (holder === 'contested') {
+      log(state, 'The hill is contested — no point scored.');
     }
   }
   checkResult(state);
@@ -536,6 +576,13 @@ export function checkResult(state) {
     if ((state.progress || 0) >= state.objective.need) state.result = 'win';
   } else if (state.objective.type === 'escape') {
     if (players.length > 0 && players.every(u => isGateTile(state, u.x, u.y))) state.result = 'win';
+  } else if (state.objective.type === 'flag') {
+    const carrier = state.flagCarrier ? getUnit(state, state.flagCarrier) : null;
+    if (carrier && carrier.alive && state.flagHome
+      && carrier.x === state.flagHome.x && carrier.y === state.flagHome.y) state.result = 'win';
+  } else if (state.objective.type === 'hill') {
+    if ((state.progress || 0) >= state.objective.need) state.result = 'win';
+    else if ((state.enemyProgress || 0) >= state.objective.need) state.result = 'lose';
   }
   return state.result;
 }
@@ -587,6 +634,11 @@ export function moveUnit(state, uid, x, y) {
   if (u.moved) return false;
   if (!reachableTiles(state, uid).has(key(x, y))) return false;
   u.x = x; u.y = y; u.moved = true;
+  if (state.objective.type === 'flag' && state.flagPos && !state.flagCarrier
+    && u.team === 'player' && u.x === state.flagPos.x && u.y === state.flagPos.y) {
+    state.flagCarrier = u.uid;
+    log(state, `${u.name} seizes the enemy banner!`);
+  }
   return true;
 }
 
@@ -944,6 +996,12 @@ function handleDeath(state, target, events) {
     events.push({ type: 'revive', uid: target.uid, x: target.x, y: target.y, amount: target.hp });
     log(state, `${target.name}'s Revive Sigil flares — back on their feet!`);
     return false;
+  }
+  // Capture the Flag: if the carrier falls, the banner returns to its stand.
+  if (state.objective.type === 'flag' && state.flagCarrier === target.uid) {
+    state.flagCarrier = null;
+    if (state.flagSpawn) state.flagPos = { ...state.flagSpawn };
+    log(state, `${target.name} falls and the banner returns to its stand.`);
   }
   // Two-phase bosses (Deathwing): rise once as their second phase with adds.
   const bossDef = BOSSES[target.bossId];

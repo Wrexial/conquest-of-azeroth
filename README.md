@@ -43,14 +43,18 @@ learn the cycle and the eight realms fall in order.
   rubble slows you down, deep **water** blocks movement and knockback while beams and
   ranged attacks still fly across it, **high ground** gives +25% damage, and **cracked
   walls** (20 HP) block movement and LOS until you smash them with an attack or a blast.
-- **Six objective types** — rout the enemy, assassinate the boss, **survive** a set number
-  of rounds (with **reinforcement waves**), **charge binding runes**, plus three side-trial
-  missions: **escape** (get every survivor to a gate portal), **protect** (keep a marked,
-  AI-controlled ally alive for the required rounds) and **bind runes** (hold rune tiles
-  until enough charge is stored).
-- **Side Trials** — three unlockable fixed missions (**The Frozen Escape**, **Hold the
-  Skywall**, **The Shattered Runes**) with their own objectives, Renown + Link rewards and
-  cleared marks.
+- **Eight scenario objectives** — rout the enemy, assassinate the boss, **survive** a set
+  number of rounds (with **reinforcement waves**), **charge binding runes**, **capture the
+  flag** (seize the enemy banner, carry it home; dropping the carrier returns it), **king
+  of the hill** (hold the central dais at round end — first side to 6 points), **escape**
+  (get every survivor to a gate portal) and **protect** (keep a marked AI-controlled ally
+  alive). The flag and hill markers are drawn on the battlefield, with live progress in
+  the battle header and AI goal-seeking for each objective.
+- **Six Side Trials** — unlockable fixed missions: **The Frozen Escape** (escape),
+  **Hold the Skywall** (protect), **The Shattered Runes** (bind runes), **The Twin
+  Banners** (capture the flag), **The Highmaul Throne** (king of the hill) and **The
+  Broken Rampart** (survive 7 rounds with reinforcement waves), each with Renown + Link
+  rewards and cleared marks.
 - **World Boss — solo duel** — after **The Emerald Nightmare**, the **Fel Reaver** stalks
   the Challenges page: one towering colossus, no escort, enormous HP and a burning 2-tile
   **Fel Inferno** aura. First kill pays **+6 Renown / 60 Gold / 40 XP** and records your
@@ -247,7 +251,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 126 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 129 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays all three Act 1 battles (two new pre-fights + Ragnaros) with real mouse clicks (including Undo, Speed, keyboard cursor, Threat overlay, enemy intent and Sound), then seeds a full roster and checks Ulduar, relics, items, trials/gauntlet pickers, Yogg's cone targeting, and finally exercises `__conquestReset()`. Verifies saves, unlocks, deep links, mobile layout and every portrait; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -280,7 +284,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    126 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    129 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -291,7 +295,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.46. The full design document — pillars, systems spec,
+The current build is v0.47. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

@@ -268,8 +268,8 @@ async function main() {
     }
     log('   daily trial: ' + dailyInfo.title.replace(/\s+/g, ' ').slice(0, 60));
     const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.map-challenges .trial-card').length, locked: document.querySelectorAll('.map-challenges .trial-card.locked').length })`);
-    if (trialsInfo.cards !== 3 || trialsInfo.locked !== 3) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
-    log('   side trials: 3 cards shown, all locked on a fresh save');
+    if (trialsInfo.cards !== 6 || trialsInfo.locked !== 6) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
+    log('   side trials: 6 cards shown, all locked on a fresh save');
     const wbInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .worldboss-banner'), text: document.querySelector('.map-challenges .worldboss-banner')?.innerText || '', link: !!document.querySelector('.map-challenges .worldboss-banner a') })`);
     if (!wbInfo.banner || !/world boss/i.test(wbInfo.text) || !/Fel Reaver/i.test(wbInfo.text) || !/Emerald Nightmare/i.test(wbInfo.text) || wbInfo.link) {
       throw new Error(`world boss banner wrong on fresh map: ${JSON.stringify(wbInfo)}`);
@@ -801,6 +801,21 @@ async function main() {
       const runesObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
       if (!/runes/i.test(runesObj.obj) || !/Side Trial/i.test(runesObj.kicker)) throw new Error(`runes trial picker wrong: ${JSON.stringify(runesObj)}`);
       log('   side trial picker: The Shattered Runes unlocked, capture objective shown');
+      await cdp.eval(`location.hash = '#/squad/trial-flag'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Twin Banners'`), 5000, 'flag trial picker');
+      const flagObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
+      if (!/banner/i.test(flagObj.obj) || !/Side Trial/i.test(flagObj.kicker)) throw new Error(`flag trial picker wrong: ${JSON.stringify(flagObj)}`);
+      log('   side trial picker: The Twin Banners unlocked, capture the flag objective shown');
+      await cdp.eval(`location.hash = '#/squad/trial-hill'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Highmaul Throne'`), 5000, 'hill trial picker');
+      const hillObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
+      if (!/hill/i.test(hillObj.obj) || !/Side Trial/i.test(hillObj.kicker)) throw new Error(`hill trial picker wrong: ${JSON.stringify(hillObj)}`);
+      log('   side trial picker: The Highmaul Throne unlocked, king of the hill objective shown');
+      await cdp.eval(`location.hash = '#/squad/trial-siege'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Broken Rampart'`), 5000, 'siege trial picker');
+      const siegeObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', waves: document.querySelector('.wave-note')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
+      if (!/7 rounds/i.test(siegeObj.obj) || !/round 3/i.test(siegeObj.waves) || !/Side Trial/i.test(siegeObj.kicker)) throw new Error(`siege trial picker wrong: ${JSON.stringify(siegeObj)}`);
+      log('   side trial picker: The Broken Rampart unlocked, survive 7 rounds + waves shown');
       await cdp.eval(`location.hash = '#/squad/gauntlet'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Endless Gauntlet'`), 5000, 'gauntlet picker');
       const gauntletPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enabled: !document.querySelector('#begin-btn')?.disabled, picked: document.querySelectorAll('.roster-card.pick.selected').length })`);
