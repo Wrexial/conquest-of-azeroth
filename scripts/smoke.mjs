@@ -297,14 +297,29 @@ async function main() {
     await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'codex close');
     log('   codex: 15 entries, 3 bound on a fresh save');
 
+    // Chronicle modal from the map.
+    log('2c. Chronicle');
+    await cdp.eval(`document.querySelector('[data-chronicle]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.chronicle-modal-card')`), 3000, 'chronicle modal');
+    await sleep(250);
+    const chron = await cdp.eval(`({ cards: document.querySelectorAll('.chapter-card').length, locked: document.querySelectorAll('.chapter-card.locked').length, lines: document.querySelectorAll('.chapter-card .story-line').length, title: document.querySelector('.chronicle-modal-card h2')?.textContent || '' })`);
+    if (chron.cards !== 8 || chron.locked !== 7 || chron.lines < 3 || !/Chronicle/.test(chron.title)) {
+      throw new Error(`chronicle looks wrong: ${JSON.stringify(chron)}`);
+    }
+    await checkPortraits('chronicle', 12);
+    await shot('02c-chronicle');
+    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'chronicle close');
+    log('   chronicle: 8 chapters, chapter 1 open with story lines');
+
     // -----------------------------------------------------------------------
     log('3. Warband picker');
     await cdp.eval(`document.querySelector('.stage-card .btn.primary').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 4000, 'squad screen');
     await sleep(400);
-    const squadInfo = await cdp.eval(`({ picked: document.querySelectorAll('.roster-card.pick.selected').length, cards: document.querySelectorAll('.roster-card.pick').length, warband: document.querySelectorAll('#warband-list li').length, btn: !document.querySelector('#begin-btn').disabled })`);
+    const squadInfo = await cdp.eval(`({ picked: document.querySelectorAll('.roster-card.pick.selected').length, cards: document.querySelectorAll('.roster-card.pick').length, warband: document.querySelectorAll('#warband-list li').length, btn: !document.querySelector('#begin-btn').disabled, storyLines: document.querySelectorAll('.story-box .story-line').length })`);
     log('  ', JSON.stringify(squadInfo));
-    if (squadInfo.cards !== 3 || squadInfo.picked !== 3 || squadInfo.warband !== 3 || !squadInfo.btn) {
+    if (squadInfo.cards !== 3 || squadInfo.picked !== 3 || squadInfo.warband !== 3 || !squadInfo.btn || squadInfo.storyLines < 3) {
       throw new Error(`Squad screen looks wrong: ${JSON.stringify(squadInfo)}`);
     }
     await checkPortraits('warband picker', 6); // 3 roster cards + 3 enemy-list rows

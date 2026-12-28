@@ -1848,3 +1848,62 @@ code {
   font-size: 11.5px;
 }
 .realm-card p { margin: 0; }
+
+/* --- story & chronicle ---------------------------------------------------------- */
+.story-box {
+  margin: 10px 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(217, 178, 90, 0.25);
+  background: rgba(217, 178, 90, 0.05);
+}
+.story-box summary {
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.story-line { display: flex; align-items: flex-start; gap: 9px; margin-top: 8px; }
+.story-line.narr { align-items: center; }
+.story-mark {
+  width: 36px;
+  flex: 0 0 36px;
+  text-align: center;
+  font-size: 18px;
+  color: var(--gold);
+  opacity: 0.8;
+}
+.story-body { min-width: 0; }
+.story-body b { display: block; font-family: var(--serif); font-size: 13px; color: #f4ead6; }
+.story-body p { margin: 1px 0 0; font-size: 12.5px; line-height: 1.5; color: #e3d6bd; }
+.chronicle-modal-card { max-width: 1040px; }
+.chronicle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.chapter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1c1611, #13100c);
+}
+.chapter-card.locked { opacity: 0.62; }
+.chapter-card.cleared { border-color: rgba(217, 178, 90, 0.38); }
+.chapter-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chapter-top .kicker { margin: 0; font-size: 10.5px; }
+.chapter-card h3 { margin: 2px 0 2px; font-family: var(--serif); font-size: 18px; color: #f4ead6; }
+.chapter-outcome {
+  margin: 8px 0 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  font-style: italic;
+  color: #d9c69a;
+}

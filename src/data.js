@@ -363,6 +363,11 @@ export const STAGES = [
   {
     id: 'molten-core', index: 1, name: 'The Molten Core', region: 'Blackrock Mountain',
     intro: 'Ragnaros has awoken beneath the mountain. His Flamewakers hold the lava fields.',
+    story: [
+      { text: 'Blackrock Mountain groans. Deep beneath the caldera, the Molten Core has awakened.' },
+      { speaker: 'ragnaros', text: 'You dare tread upon my domain? Then be remade in my flame!' },
+      { text: "Ragnaros's Flamewakers fan the lava fields. Steel yourself — and bring iron or storm to the fight." },
+    ],
     objective: { type: 'rout' },
     scale: 0.85, // tutorial act: the enemy fights at 85% power
     reward: 'ragnaros',
@@ -388,6 +393,11 @@ export const STAGES = [
   {
     id: 'icecrown', index: 2, name: 'Icecrown Citadel', region: 'The Frozen Throne',
     intro: 'The Lich King waits at the top of the citadel, his ghouls already clawing up the ramps. Fire will be your answer.',
+    story: [
+      { text: 'The Frozen Throne looms over Icecrown, its ramparts crawling with the restless Scourge.' },
+      { speaker: 'lichking', text: 'You carry fire from the Molten Core. How... interesting.' },
+      { text: "Ragnaros's flame is your answer now. Freeze the ghouls and break the Lich King's guard." },
+    ],
     objective: { type: 'rout' },
     scale: 1.0,
     reward: 'lichking',
@@ -414,6 +424,11 @@ export const STAGES = [
   {
     id: 'black-temple', index: 3, name: 'The Black Temple', region: 'Shadowmoon Valley',
     intro: 'Illidan storms across the terrace, fel-fire trailing behind him. Iron blunts fel — bring a wall he cannot cut through.',
+    story: [
+      { text: "Illidan's citadel sprawls across Shadowmoon Valley, its emerald fire staining the sky." },
+      { speaker: 'illidan', text: 'You think you can stand against me? Then prove it.' },
+      { text: "Frost and storm will not break Illidan's felblades. Iron blunts fel — bring Patchwerk." },
+    ],
     objective: { type: 'rout' },
     scale: 1.05,
     reward: 'illidan',
@@ -440,6 +455,11 @@ export const STAGES = [
   {
     id: 'ahnqiraj', index: 4, name: "Ahn'Qiraj", region: 'The Ruins of the Old Empire',
     intro: "C'Thun's eye opens over the sands. His cultists whisper from the rubble — and they fear only fel. Charge the binding runes to seal the Old God away.",
+    story: [
+      { text: "The ruins of Ahn'Qiraj stir as an ancient eye opens over the sand." },
+      { speaker: 'cthun', text: 'Your mind is a candle. I am the night.' },
+      { text: "Charge the binding runes while C'Thun's cultists try to block you. Fel devours shadow." },
+    ],
     objective: { type: 'capture', need: 8 },
     scale: 1.1,
     reward: 'cthun',
@@ -468,6 +488,11 @@ export const STAGES = [
   {
     id: 'four-winds', index: 5, name: 'Throne of the Four Winds', region: 'Skywall',
     intro: 'Thunderaan and his Stormcallers ride the gale above the clouds. Frost stills the storm — and iron grounds it. Hold the platform until the gale breaks.',
+    story: [
+      { text: "Storm clouds coil around the Throne of the Four Winds, and Thunderaan's laughter rolls like thunder." },
+      { speaker: 'thunderaan', text: 'The storm obeys my will. Can you say the same?' },
+      { text: "Hold the platform for six rounds — and watch for reinforcements. Frost stills the thunder." },
+    ],
     objective: { type: 'survive', rounds: 6 },
     scale: 1.1,
     reward: 'thunderaan',
@@ -499,6 +524,11 @@ export const STAGES = [
   {
     id: 'ulduar', index: 6, name: 'Ulduar', region: 'The Prison of Yogg-Saron',
     intro: "Yogg-Saron stirs in the dark below the keep. Its gaze strips away every skill you have — and fel devours what is left.",
+    story: [
+      { text: 'Deep beneath Ulduar, the God of Death dreams in a prison of whispers.' },
+      { speaker: 'yogg', text: 'Every skill you cherish... will be forgotten.' },
+      { text: 'When its whispers rise at round three, everyone falls silent. Fel and frost answer.' },
+    ],
     objective: { type: 'rout' },
     scale: 1.15,
     reward: 'yogg',
@@ -530,6 +560,11 @@ export const STAGES = [
   {
     id: 'sunwell', index: 7, name: 'The Sunwell Plateau', region: "Quel'Danas",
     intro: "Kil'jaeden is half-way through the portal, and his doomfire clings to everything it touches. Iron breaks fel; shadow smothers flame.",
+    story: [
+      { text: "The Sunwell's light is failing as the Deceiver claws through the portal." },
+      { speaker: 'kiljaeden', text: 'Your courage is a lovely thing. Doomfire will keep it burning.' },
+      { text: 'Iron breaks fel, and shadow smothers flame. Watch for Burning and Vulnerable.' },
+    ],
     objective: { type: 'rout' },
     scale: 1.2,
     reward: 'kiljaeden',
@@ -557,6 +592,11 @@ export const STAGES = [
   {
     id: 'dragon-soul', index: 8, name: 'The Dragon Soul', region: 'The Maelstrom',
     intro: 'Deathwing has come to unmake the world. Cut down the Destroyer himself — his servants do not matter.',
+    story: [
+      { text: 'The Maelstrom howls. Deathwing tears the sky open to unmake the realms.' },
+      { speaker: 'deathwing', text: 'The world will end in ash — and you with it!' },
+      { text: 'Slay the Destroyer himself. His servants do not matter — and lava will reshape the field.' },
+    ],
     objective: { type: 'assassinate' },
     scale: 1.25,
     reward: 'deathwing',

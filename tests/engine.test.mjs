@@ -3193,3 +3193,20 @@ test('kingdom facilities: one per cleared act, sanitised, NG+ reset, and stack s
   assert.equal(beginNewGamePlus(ng), true);
   assert.deepEqual(ng.realmFacilities, {}, 'NG+ clears commissions along with the acts');
 });
+
+
+// ---------------------------------------------------------------------------
+// v0.23: story prologues & Chronicle
+// ---------------------------------------------------------------------------
+test('story: every campaign act has a prologue with valid speakers and text', () => {
+  for (const s of STAGES) {
+    assert.ok(Array.isArray(s.story) && s.story.length >= 2, `${s.id}: needs story lines`);
+    for (const line of s.story) {
+      assert.ok(typeof line.text === 'string' && line.text.length > 10, `${s.id}: story text`);
+      if (line.speaker) assert.ok(BOSSES[line.speaker], `${s.id}: unknown speaker ${line.speaker}`);
+    }
+    assert.ok(s.story.some(l => l.speaker), `${s.id}: at least one character line`);
+  }
+  assert.ok(STAGE_BY_ID['dragon-soul'].story.some(l => l.speaker === 'deathwing'));
+  assert.ok(STAGE_BY_ID['molten-core'].story.some(l => l.speaker === 'ragnaros'));
+});

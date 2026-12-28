@@ -296,6 +296,48 @@ function openHelp() {
 }
 
 // ---------------------------------------------------------------------------
+// Story prologues & Chronicle
+// ---------------------------------------------------------------------------
+function storyLinesHtml(stage) {
+  return (stage.story || []).map((line) => {
+    const sp = line.speaker ? BOSSES[line.speaker] : null;
+    return `<div class="story-line${sp ? '' : ' narr'}">
+      ${sp ? medallion(line.speaker, 'sm') : '<span class="story-mark">✦</span>'}
+      <div class="story-body"><b>${sp ? esc(sp.name) : 'Chronicle'}</b><p>${esc(line.text)}</p></div>
+    </div>`;
+  }).join('');
+}
+
+function openChronicle() {
+  const modal = $('#modal');
+  if (!modal) return;
+  const save = app.save;
+  const cards = STAGES.map((stage) => {
+    const unlocked = Save.isStageUnlocked(save, stage.id) || Save.isStageCleared(save, stage.id);
+    const cleared = Save.isStageCleared(save, stage.id);
+    const prev = STAGES[stage.index - 2];
+    const status = cleared
+      ? '<span class="badge done">Cleared</span>'
+      : unlocked ? '<span class="badge open">Open</span>' : '<span class="badge locked">Locked</span>';
+    return `<article class="chapter-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}">
+      <div class="chapter-top"><span class="kicker">Chapter ${stage.index} · ${esc(stage.region)}</span>${status}</div>
+      <h3>${esc(stage.name)}</h3>
+      ${unlocked
+        ? `${storyLinesHtml(stage)}${cleared ? `<p class="chapter-outcome">${esc(stage.rewardLine)}</p>` : ''}`
+        : `<p class="muted small">Clear ${esc(prev ? prev.name : 'the previous act')} to reveal this chapter.</p>`}
+    </article>`;
+  }).join('');
+  modal.innerHTML = `
+  <div class="modal-card chronicle-modal-card" role="dialog" aria-modal="true" aria-label="Chronicle">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
+    <h2>Chronicle of the Realms</h2>
+    <p class="muted small">${save.cleared.length} of ${STAGES.length} chapters completed · read every act's story here.</p>
+    <div class="chronicle-grid">${cards}</div>
+  </div>`;
+  modal.classList.add('open');
+}
+
+// ---------------------------------------------------------------------------
 // Modal: boss codex
 // ---------------------------------------------------------------------------
 function openCodex() {
@@ -496,6 +538,7 @@ function showMap() {
         <button class="btn" type="button" data-help>How to play</button>
         <button class="btn" type="button" data-codex>Boss codex</button>
         <button class="btn" type="button" data-market>Market &amp; Training</button>
+        <button class="btn" type="button" data-chronicle>Chronicle</button>
       </div>
       <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared${ngPlus > 0 ? ` · <span class="ng-tag">NG+${ngPlus}</span>` : ''} · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete && ngPlus === 0 ? ' · the realms are yours' : ''}</p>
       <div class="difficulty-row">
@@ -843,6 +886,7 @@ function showSquad(stageId) {
         <h1>${esc(stage.name)}</h1>
         <p class="lede">${esc(stage.intro)}</p>
         <p class="objective-line"><b>Objective</b> ${esc(objectiveText(stage.objective, bossDef ? bossDef.name : ''))}</p>
+        ${stage.story && stage.story.length ? `<details class="story-box" open><summary>Story prologue</summary>${storyLinesHtml(stage)}</details>` : ''}
         ${exploitHtml}
       </div>
       <div class="enemy-panel">
@@ -1954,6 +1998,7 @@ export function initApp() {
     if (e.target.closest('[data-help]')) openHelp();
     else if (e.target.closest('[data-codex]')) openCodex();
     else if (e.target.closest('[data-market]')) openMarket();
+    else if (e.target.closest('[data-chronicle]')) openChronicle();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();
