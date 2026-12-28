@@ -77,6 +77,9 @@ learn the cycle and the eight realms fall in order.
   enemy pre-fight commanders): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
+- **Champion ranks** — champions earn battle XP and grow from Rank 1–5 (0/20/50/90/140);
+  each rank above 1 gives their paired boss **+2% HP and ATK**; shown on the picker,
+  battle unit cards, Market & Training and result screens.
 - **Perfect Link & Evolution** — champions have elemental affinities; pairing a champion
   with a same-element boss forms a **Perfect Link** (+2 extra Link per victory), and each
   champion has a **perfect boss** they evolve with at Link 100 (stronger Rally/Bulwark/
@@ -186,7 +189,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 110 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 111 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays all three Act 1 battles (two new pre-fights + Ragnaros) with real mouse clicks (including Undo, Speed, keyboard cursor, Threat overlay, enemy intent and Sound), then seeds a full roster and checks Ulduar, relics, items, trials/gauntlet pickers, Yogg's cone targeting, and finally exercises `__conquestReset()`. Verifies saves, unlocks, deep links, mobile layout and every portrait; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -219,7 +222,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    110 tests (data integrity, chart, turns, moves, LOS, skills, statuses, story, objectives, terrain, cracked walls, waves, events, enemy champions, affinity/evolution, champion evolution, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, save slots + import/export, audio/sound, AI, previews, portraits)
+tests/engine.test.mjs    111 tests (data integrity, chart, turns, moves, LOS, skills, statuses, story, objectives, terrain, cracked walls, waves, events, enemy champions, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+, daily trial, side trials, endless gauntlet, save slots + import/export, audio/sound, AI, previews, portraits)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -230,7 +233,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.28. The full design document — pillars, systems spec,
+The current build is v0.29. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

@@ -102,6 +102,18 @@ function openMarket() {
       <button class="btn small" type="button" data-recruit="${r.id}"${disabled ? ' disabled' : ''}>${label}</button>
     </li>`;
   }).join('');
+  const championRows = CHAMPIONS.map((c) => {
+    const info = Save.championRankInfo(save, c.id);
+    return `<li class="champ-rank-row" style="--tc:${TYPES[c.type].color}">
+      <span class="champ-mark">✦</span>
+      <div class="train-body">
+        <b>${esc(c.name)}</b> <span class="lvl-tag">Rank ${info.rank}</span>
+        ${xpBar({ xp: info.xp, pct: info.pct, next: info.next })}
+        <span class="muted small">${info.maxed ? 'Max rank' : `XP ${info.xp} / ${info.next}`} · ${esc(c.skill.name)} · +${info.bonusPct}% HP/ATK to paired boss</span>
+      </div>
+      <span class="muted small">${esc(TYPES[c.type].name)} affinity</span>
+    </li>`;
+  }).join('');
   const itemRows = ITEMS.map((it) => {
     const stock = Save.itemStock(save, it.id);
     const afford = (save.gold || 0) >= it.cost;
@@ -132,7 +144,9 @@ function openMarket() {
     <ul class="recruit-list">${recruitRows}</ul>
     <h3>Training grounds <span class="muted small">— Produce trains bosses (+${TRAIN_XP} XP each; +${LEVEL_STATS.hp} HP / +${LEVEL_STATS.atk} ATK per level, max Lv ${MAX_LEVEL})</span></h3>
     <ul class="train-list">${rows}</ul>
-    <div class="help-footer"><span class="muted small">Battles also grant XP to every boss that fought. Gold and Produce are saved with this slot.</span></div>
+    <h3>Champions <span class="muted small">— battle XP raises Champion Ranks (1–5); each rank above 1 gives their paired boss +2% HP/ATK</span></h3>
+    <ul class="champ-rank-list">${championRows}</ul>
+    <div class="help-footer"><span class="muted small">Battles also grant XP to every boss and champion that fought. Gold and Produce are saved with this slot.</span></div>
   </div>`;
   modal.classList.add('open');
   const rerender = () => { showMap(); openMarket(); };
@@ -179,7 +193,7 @@ function openHelp() {
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP.</li>
-      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa): pairing them at Link 100 evolves the champion's skill too. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market &amp; Training for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market &amp; Training for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> on the war map: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
@@ -716,6 +730,11 @@ const levelMapFor = () => {
   for (const id of Save.rosterIds(app.save)) out[id] = Save.levelOf(app.save, id);
   return out;
 };
+const championRankMap = () => {
+  const out = {};
+  for (const c of CHAMPIONS) out[c.id] = Save.championRankOf(app.save, c.id);
+  return out;
+};
 const xpBar = (info) => `<div class="xpbar" title="XP ${info.xp}${info.next ? ` / ${info.next}` : ' (max)'}"><span style="width:${info.pct}%"></span></div>`;
 
 // ---------------------------------------------------------------------------
@@ -763,8 +782,10 @@ function pickerCard(bossId) {
   const options = CHAMPIONS.map((c) => {
     const usedByOther = app.squad.some((p) => p.bossId !== bossId && p.championId === c.id);
     const sel = pick && pick.championId === c.id ? ' selected' : '';
-    return `<option value="${c.id}"${sel}${usedByOther ? ' disabled' : ''}>${esc(c.name)} · ${esc(c.skill.name)} (${esc(TYPES[c.type] ? TYPES[c.type].name : '')})${usedByOther ? ' (taken)' : ''}</option>`;
+    const rank = Save.championRankOf(app.save, c.id);
+    return `<option value="${c.id}"${sel}${usedByOther ? ' disabled' : ''}>${esc(c.name)} · ${esc(c.skill.name)} (${esc(TYPES[c.type] ? TYPES[c.type].name : '')}) · Rank ${rank}${usedByOther ? ' (taken)' : ''}</option>`;
   }).join('');
+  const pickChampRank = pick && pick.championId ? Save.championRankInfo(app.save, pick.championId) : null;
   const itemOptions = ITEMS.map((it) => {
     const avail = Save.availableItemCount(app.save, it.id, bossId);
     const sel = equippedItem === it.id ? ' selected' : '';
@@ -792,6 +813,7 @@ function pickerCard(bossId) {
     <div class="rc-skill"><b>${esc(b.skill.name)}</b> <span class="muted">(CD ${Math.max(1, b.skill.cd - (ascended ? ASCENSION.cdReduction : 0))}${ascended ? ' · ascended' : ''})</span><br>${esc(b.skill.desc)}</div>
     ${ascended ? `<div class="ascend-note">★ ${esc(ASCENSION.desc)}</div>` : ''}
     ${selected ? `<label class="champ-row" data-stop="1"><span>Champion</span><select data-champ="${bossId}" aria-label="Champion for ${esc(b.name)}">${options}</select></label>` : ''}
+    ${selected && pickChampRank ? `<div class="champ-rank"><b>${esc(pickChamp.name)}</b> <span class="lvl-tag">Rank ${pickChampRank.rank}</span> <span class="muted small">${pickChampRank.maxed ? 'max rank' : `XP ${pickChampRank.xp} / ${pickChampRank.next}`} · +${pickChampRank.bonusPct}% HP/ATK to ${esc(b.name)}</span></div>` : ''}
     ${selected ? `<div class="perfect-note${perfect ? ' on' : ''}">${perfect ? `★ Perfect Link — ${esc(pickChamp.name)} matches ${esc(b.name)}'s element (+${PERFECT_LINK.linkBonus} Link per win).${pickChamp.perfectBoss === bossId ? ' Pairing them at Link 100 also evolves the champion skill.' : ''}` : `Pair a ${esc(TYPES[b.type].name)} champion for Perfect Link (+${PERFECT_LINK.linkBonus} Link per win).`}</div>` : ''}
     ${selected && (hasItems || equippedItem) ? `<label class="champ-row relic-row" data-stop="1"><span>Item</span><select data-item="${bossId}" aria-label="Held item for ${esc(b.name)}"><option value="">None</option>${itemOptions}</select></label>` : ''}
     ${selected && ownedRelics.length ? `<label class="champ-row relic-row" data-stop="1"><span>Relic</span><select data-relic="${bossId}" aria-label="Relic for ${esc(b.name)}"><option value="">None</option>${relicOptions}</select></label>` : ''}
@@ -995,6 +1017,7 @@ function startDailyBattle(challenge) {
     difficulty: challenge.difficulty,
     upgrades: app.save.buildings,
     levels: levelMapFor(),
+    championRanks: championRankMap(),
   });
   app.battle.isDaily = true;
   app.battle.dailyDate = challenge.dateKey;
@@ -1020,6 +1043,7 @@ function startBattle(stageId) {
     upgrades: app.save.buildings,
     levels: levelMapFor(),
     ngPlus: app.save.ngPlus || 0,
+    championRanks: championRankMap(),
   });
   if (TRIAL_BY_ID[stageId]) {
     app.battle.isTrial = true;
@@ -1260,7 +1284,7 @@ function unitCardHtml(u) {
   ${u.ascended ? `<div class="ascend-block"><b>★ Ascended</b> — +10% HP/ATK, +15% Boss Skill power, −1 cooldown.</div>` : u.evolved ? `<div class="ascend-block"><b>✦ Evolved</b> — +8% HP/ATK at Link 50.</div>` : ''}
   ${champ ? `<div class="skill-block champ">
     <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}${u.championEvolved ? ' ★' : ''}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : u.championEvolved ? 'Evolved · once per battle' : 'Once per battle'}</span></div>
-    <p>${esc(champEff ? champEff.desc : champ.skill.desc)}</p>
+    <p>${esc(champEff ? champEff.desc : champ.skill.desc)}${(u.championRank || 1) > 1 ? ` <span class="muted small">Champion Rank ${u.championRank} (+${Math.round(((u.championRank || 1) - 1) * 2)}% HP/ATK).</span>` : ''}</p>
   </div>` : ''}`;
 }
 
@@ -1700,6 +1724,13 @@ function finishBattle() {
   refresh();
 }
 
+function championGainHtml(summary) {
+  const ups = summary && Array.isArray(summary.championXpGains)
+    ? summary.championXpGains.filter((c) => c.rankAfter > c.rankBefore) : [];
+  if (!ups.length) return '';
+  return `<p class="renown-note champion-up">Champion growth: ${ups.map((u) => `${esc(CHAMPION_BY_ID[u.championId].name)} Rank ${u.rankBefore} → ${u.rankAfter}`).join(', ')}</p>`;
+}
+
 function linkGainHtml(g, summary) {
   const b = BOSSES[g.bossId];
   const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
@@ -1744,6 +1775,7 @@ function renderResult(result, summary, st) {
         <p class="result-line">${esc(prefightDef.name)} is taken. The way deeper into ${esc(STAGE_BY_ID[prefightDef.actId].name)} is open.</p>
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
+        ${championGainHtml(summary)}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
           <a class="btn" href="#/squad/${prefightDef.id}">Replay skirmish</a>
@@ -1760,6 +1792,7 @@ function renderResult(result, summary, st) {
         <p class="result-line">${esc(trialDef.name)} is complete.</p>
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
+        ${championGainHtml(summary)}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
           <a class="btn" href="#/squad/${trialDef.id}">Run the trial again</a>
@@ -1788,6 +1821,7 @@ function renderResult(result, summary, st) {
         ${summary && summary.recruited && summary.recruited.length ? `<div class="field-recruits">${summary.recruited.map((id) => `<span class="field-recruit">${medallion(id, 'sm')}<span><b>${esc(BOSSES[id].name)}</b> joined from the field at Link ${MINION_RECRUIT_LINK}%</span></span>`).join('')}</div>` : ''}
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">— spend them on upgrades, farm plots and training</span></p>` : ''}
+        ${championGainHtml(summary)}
         ${complete ? `<p class="complete-note">All ${STAGES.length} realms are yours. Replay any act with a stronger warband — or begin New Game+ from the war map to face +15% enemy power per lap while keeping everything you have built.</p>` : ''}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
@@ -1809,6 +1843,7 @@ function renderResult(result, summary, st) {
           <h2>${stalemate ? 'The gauntlet stalls' : 'The gauntlet ends'}</h2>
           <p class="result-line">You reached wave ${s.reached || st.gauntletWave || 1} and cleared ${cleared} wave${cleared === 1 ? '' : 's'}${s.newBest ? ' — a new best!' : ''}.</p>
           ${rewardBits.length ? `<p class="renown-note">${rewardBits.join(' · ')}</p>` : '<p class="muted small">Clear at least one wave to earn rewards.</p>'}
+          ${championGainHtml(summary)}
           <div class="result-actions">
             <a class="btn primary" href="#/map">Return to the war map</a>
             <a class="btn" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet again</a>

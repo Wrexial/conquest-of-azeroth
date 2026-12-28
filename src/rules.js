@@ -7,6 +7,7 @@ import {
   TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL, NEW_GAME_PLUS,
   EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, FULL_RESTORE_HEAL, REVIVE_HP_PCT,
   GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF, HORN_MINION, PREFIGHT_BY_ID,
+  CHAMPION_MAX_RANK, CHAMPION_RANK_BONUS,
 } from './data.js';
 import { GAUNTLET_STAGE, GAUNTLET_ID, gauntletWave } from './gauntlet.js';
 
@@ -135,7 +136,7 @@ export function skillPowerOf(u) {
   return skill.power * (u.ascended ? ASCENSION.powerMult : 1);
 }
 
-export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1, recruitTarget = false }) {
+export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1, recruitTarget = false, championRank = 1 }) {
   const b = BOSSES[bossId];
   if (!b) throw new Error(`Unknown boss: ${bossId}`);
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)));
@@ -148,6 +149,12 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
   // Perfect Link: a champion paired with a boss of their own element.
   const champ = team === 'player' && championId ? CHAMPION_BY_ID[championId] : null;
   const perfectLink = !!(champ && champ.type === b.type);
+  const champRank = champ ? Math.max(1, Math.min(CHAMPION_MAX_RANK, Math.floor(Number(championRank) || 1))) : 1;
+  if (champ && champRank > 1) {
+    const rankMult = 1 + (champRank - 1) * CHAMPION_RANK_BONUS;
+    stats.hp = Math.round(stats.hp * rankMult);
+    stats.atk = Math.round(stats.atk * rankMult);
+  }
   // Champion/Warlord evolution: paired with their perfect boss at Link 100.
   const championEvolved = !!(champ && link >= LINK_MAX && champ.perfectBoss === bossId);
   // Relics are player-only loadout items applied on top of Link stats.
@@ -175,7 +182,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
     championId, relicId: relic ? relic.id : null, itemId: item ? item.id : null,
     team, x, y,
     ascended, evolved, level: team === 'player' ? lv : 1,
-    perfectLink, championEvolved,
+    perfectLink, championEvolved, championRank: champ ? champRank : 1,
     hp: stats.hp, maxHp: stats.hp,
     atk: stats.atk, def: stats.def, spd: stats.spd,
     move: stats.move, range: stats.range,
@@ -195,7 +202,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
   return unit;
 }
 
-export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0 }) {
+export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0, championRanks = null }) {
   const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || PREFIGHT_BY_ID[stageId] || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null);
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
@@ -218,6 +225,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
       uid: `p${i}`, bossId: pick.bossId, championId: pick.championId || null,
       relicId: pick.relicId || null, itemId: pick.itemId || null, upgrades,
       level: (levels && levels[pick.bossId]) || 1,
+      championRank: (championRanks && pick.championId && championRanks[pick.championId]) || 1,
       team: 'player', x, y, link: linkMap[pick.bossId] || 0,
     }));
   });

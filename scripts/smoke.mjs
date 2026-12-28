@@ -584,8 +584,8 @@ async function main() {
       await cdp.eval(`document.querySelector('[data-market]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
       await sleep(180);
-      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length })`);
-      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1) {
+      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length, champions: document.querySelectorAll('.champ-rank-row').length, champRanks: [...document.querySelectorAll('.champ-rank-row .lvl-tag')].map(e => e.innerText) })`);
+      if (marketUi.title !== 'Market & Training' || marketUi.train !== rosterAfterAct1 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4 || marketUi.rests !== rosterAfterAct1 || marketUi.champions !== 4) {
         throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
       }
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
@@ -609,6 +609,10 @@ async function main() {
       const lvlTag = await cdp.eval(`document.querySelector('.roster-strip .roster-card .lvl-tag')?.innerText || ''`);
       if (lvlTag !== 'Lv 3') throw new Error(`trained boss should show Lv 3 on the map: ${lvlTag}`);
       log('   market & training: Produce -> Lv 3 Patchwerk, rested Energy 2 -> 4');
+      if (marketUi.champRanks.filter(r => r === 'Rank 2').length < 3) {
+        throw new Error(`champions should have reached Rank 2 after Act 1: ${JSON.stringify(marketUi.champRanks)}`);
+      }
+      log('   champion ranks: ' + marketUi.champRanks.join(', '));
       // Kingdom facility: one cleared act can commission Bank.
       const facilitySelects = await cdp.eval(`document.querySelectorAll('[data-realm-facility]').length`);
       if (facilitySelects !== 1) throw new Error(`expected 1 facility select after Act 1, got ${facilitySelects}`);

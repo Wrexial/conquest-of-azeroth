@@ -439,6 +439,12 @@ export const CHAMPIONS = [
 
 export const CHAMPION_BY_ID = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
 
+// Champion/Warlord growth: every battle grants XP to the champions who fought.
+// Ranks 1-5 raise their paired boss's HP/ATK by +2% per rank above 1.
+export const CHAMPION_MAX_RANK = 5;
+export const CHAMPION_RANK_XP = [0, 20, 50, 90, 140];
+export const CHAMPION_RANK_BONUS = 0.02;
+
 // ---------------------------------------------------------------------------
 // Relics. Clearing an act unlocks its relic; each relic can be equipped to one
 // boss at a time (and each boss carries at most one relic).

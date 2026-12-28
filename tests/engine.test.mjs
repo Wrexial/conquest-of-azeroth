@@ -13,6 +13,7 @@ import {
   FULL_RESTORE_HEAL, REVIVE_HP_PCT,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
+  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
 } from '../src/data.js';
@@ -32,6 +33,7 @@ import {
   realmFacilityTotals, canSetRealmFacility, setRealmFacility,
   isActUnlocked, isStageUnlocked, isStageCleared, isPrefightCleared, isPrefightUnlocked, prefightsClearedForAct,
   allPrefightsCleared, applyPrefightVictory,
+  championXpOf, championRankInfo, championRankOf, grantChampionXP,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
@@ -3528,4 +3530,67 @@ test('pre-fight balance: every skirmish is winnable with the intended roster and
     assert.ok(isStageCleared(save, stage.id), `${stage.id} cleared`);
   }
   assert.equal(Object.keys(save.roster).length, 11, 'prefight commanders are not recruited');
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.29: Champion / Warlord ranks
+// ---------------------------------------------------------------------------
+test('champion ranks: XP thresholds, sanitise, reward integration and paired-boss stat bonus', () => {
+  assert.equal(CHAMPION_RANK_XP.length, CHAMPION_MAX_RANK);
+  for (let i = 1; i < CHAMPION_RANK_XP.length; i++) assert.ok(CHAMPION_RANK_XP[i] > CHAMPION_RANK_XP[i - 1]);
+  assert.ok(CHAMPION_RANK_BONUS > 0);
+
+  const save = freshSave();
+  assert.deepEqual(save.championXp, {});
+  assert.equal(championRankOf(save, 'kaelen'), 1);
+  const info0 = championRankInfo(save, 'kaelen');
+  assert.equal(info0.rank, 1);
+  assert.equal(info0.xp, 0);
+  assert.equal(info0.bonusPct, 0);
+  const g1 = grantChampionXP(save, 'kaelen', 25);
+  assert.equal(g1.xpGain, 25);
+  assert.equal(g1.rankAfter, 2);
+  assert.equal(championXpOf(save, 'kaelen'), 25);
+  assert.equal(championRankInfo(save, 'kaelen').bonusPct, Math.round(CHAMPION_RANK_BONUS * 100));
+  for (let i = 0; i < 10; i++) grantChampionXP(save, 'kaelen', 100);
+  assert.equal(championXpOf(save, 'kaelen'), CHAMPION_RANK_XP[CHAMPION_MAX_RANK - 1]);
+  assert.equal(championRankInfo(save, 'kaelen').rank, CHAMPION_MAX_RANK);
+  assert.equal(championRankInfo(save, 'kaelen').maxed, true);
+  assert.equal(grantChampionXP(save, 'nope', 10), null);
+
+  const clean = sanitise({ championXp: { kaelen: 9999, nope: 50, brenna: 12.9, sable: -3 } });
+  assert.equal(clean.championXp.kaelen, CHAMPION_RANK_XP[CHAMPION_MAX_RANK - 1]);
+  assert.ok(!('nope' in clean.championXp));
+  assert.equal(clean.championXp.brenna, 12);
+  assert.ok(!('sable' in clean.championXp));
+
+  const s2 = freshSave();
+  const squad = [{ bossId: 'patchwerk', championId: 'brenna' }, { bossId: 'sindragosa', championId: 'kaelen' }];
+  const res = applyVictory(s2, 'molten-core', squad, { difficulty: 'normal' });
+  assert.equal(res.championXpGains.length, 2);
+  assert.equal(res.championXpGains.find(g => g.championId === 'brenna').xpGain, xpForAct(1));
+  assert.equal(championXpOf(s2, 'brenna'), xpForAct(1));
+  const pre = applyPrefightVictory(s2, 'molten-core-1', squad, { difficulty: 'normal' });
+  assert.equal(pre.championXpGains.find(g => g.championId === 'brenna').xpGain, PREFIGHT_REWARDS.xpBase + PREFIGHT_REWARDS.xpPerAct);
+  const tr = applyTrialVictory(s2, 'trial-escape', squad, { difficulty: 'normal' });
+  assert.equal(tr.championXpGains.length, 2);
+  const ga = applyGauntletResult(s2, { cleared: 1, wave: 2, squad, difficulty: 'normal' });
+  assert.equal(ga.championXpGains.length, 2);
+
+  const base = R.playerStats('patchwerk', 0);
+  const sRank = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: 'brenna' }], championRanks: { brenna: 5 } });
+  const u5 = R.getUnit(sRank, 'p0');
+  assert.equal(u5.championRank, 5);
+  assert.equal(u5.maxHp, Math.round(base.hp * (1 + 4 * CHAMPION_RANK_BONUS)));
+  assert.equal(u5.atk, Math.round(base.atk * (1 + 4 * CHAMPION_RANK_BONUS)));
+  const sRank1 = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: 'brenna' }] });
+  assert.equal(R.getUnit(sRank1, 'p0').championRank, 1);
+  assert.equal(R.getUnit(sRank1, 'p0').maxHp, base.hp);
+
+  const ng = freshSave();
+  ng.cleared = STAGES.map(s => s.id);
+  ng.championXp = { brenna: 50 };
+  assert.equal(beginNewGamePlus(ng), true);
+  assert.equal(ng.championXp.brenna, 50, 'NG+ keeps champion ranks');
 });

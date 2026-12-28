@@ -11,6 +11,7 @@ import {
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
   PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
+  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
@@ -48,6 +49,7 @@ export function freshSave() {
     roster, cleared: [], helpSeen: false, fast: false, sound: false, difficulty: DEFAULT_DIFFICULTY,
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
+    championXp: {},
     prefights: [],
     items: freshItems(), itemEquip: {},
     energy: {},
@@ -150,6 +152,14 @@ export function sanitise(data) {
   const prefights = Array.isArray(data.prefights)
     ? [...new Set(data.prefights.filter(id => PREFIGHT_BY_ID[id]))]
     : [];
+  const championXp = {};
+  if (data.championXp && typeof data.championXp === 'object') {
+    for (const [champId, raw] of Object.entries(data.championXp)) {
+      if (!CHAMPION_BY_ID[champId]) continue;
+      const n = Number(raw);
+      if (Number.isFinite(n) && n > 0) championXp[champId] = Math.min(CHAMPION_RANK_XP[CHAMPION_MAX_RANK - 1], Math.floor(n));
+    }
+  }
   const energy = {};
   if (data.energy && typeof data.energy === 'object') {
     for (const [bossId, raw] of Object.entries(data.energy)) {
@@ -188,6 +198,7 @@ export function sanitise(data) {
     produce,
     farm,
     xp,
+    championXp,
     prefights,
     items,
     itemEquip,
@@ -385,6 +396,7 @@ export function applyGauntletResult(save, { cleared = 0, wave = 1, squad = [], d
   if (goldGain) save.gold = (save.gold || 0) + goldGain;
   if (produceGain) save.produce = (save.produce || 0) + produceGain;
   const xpGains = [];
+  const championXpGains = [];
   if (xpGain > 0) {
     const seen = new Set();
     for (const pick of squad) {
@@ -394,6 +406,13 @@ export function applyGauntletResult(save, { cleared = 0, wave = 1, squad = [], d
       const g = grantXP(save, pick.bossId, xpGain);
       if (g) xpGains.push(g);
     }
+    const seenChamps = new Set();
+    for (const pick of squad) {
+      if (!pick || !pick.championId || seenChamps.has(pick.championId)) continue;
+      seenChamps.add(pick.championId);
+      const g = grantChampionXP(save, pick.championId, xpGain);
+      if (g) championXpGains.push(g);
+    }
   }
   const renownGain = newBest && clearedSafe > 0 ? 2 : 0;
   if (renownGain) save.renown = (save.renown || 0) + renownGain;
@@ -401,7 +420,7 @@ export function applyGauntletResult(save, { cleared = 0, wave = 1, squad = [], d
   persistSave(save);
   return {
     gauntlet: true, cleared: clearedSafe, reached: Math.max(1, Math.floor(Number(wave) || 1)),
-    newBest, best: save.gauntletBest, goldGain, produceGain, renownGain, xpGains, rested,
+    newBest, best: save.gauntletBest, goldGain, produceGain, renownGain, xpGains, championXpGains, rested,
   };
 }
 
@@ -482,6 +501,48 @@ export function grantXP(save, bossId, amount) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Champion / Warlord ranks
+// ---------------------------------------------------------------------------
+export function championXpOf(save, champId) {
+  return Math.max(0, Math.floor((save.championXp && save.championXp[champId]) || 0));
+}
+
+export function championRankInfo(save, champId) {
+  const xp = championXpOf(save, champId);
+  let rank = 1;
+  for (let i = 1; i < CHAMPION_RANK_XP.length; i++) {
+    if (xp >= CHAMPION_RANK_XP[i]) rank = i + 1;
+  }
+  rank = Math.min(CHAMPION_MAX_RANK, rank);
+  const maxed = rank >= CHAMPION_MAX_RANK;
+  const cur = CHAMPION_RANK_XP[rank - 1];
+  const next = maxed ? null : CHAMPION_RANK_XP[rank];
+  const pct = maxed ? 100 : Math.round(((xp - cur) / (next - cur)) * 100);
+  return {
+    xp, rank, cur, next, pct, maxed,
+    bonusPct: Math.round((rank - 1) * CHAMPION_RANK_BONUS * 100),
+  };
+}
+
+export function championRankOf(save, champId) {
+  return championRankInfo(save, champId).rank;
+}
+
+export function grantChampionXP(save, champId, amount) {
+  if (!CHAMPION_BY_ID[champId]) return null;
+  if (!save.championXp || typeof save.championXp !== 'object') save.championXp = {};
+  const before = championRankInfo(save, champId);
+  const cap = CHAMPION_RANK_XP[CHAMPION_MAX_RANK - 1];
+  const afterXp = Math.min(cap, before.xp + Math.max(0, Math.floor(Number(amount) || 0)));
+  save.championXp[champId] = afterXp;
+  const after = championRankInfo(save, champId);
+  return {
+    championId: champId, xpGain: afterXp - before.xp, before: before.xp, after: afterXp,
+    rankBefore: before.rank, rankAfter: after.rank,
+  };
+}
+
 function awardSpoils(save, squad, { goldGain, xpGain }) {
   const realm = realmFacilityTotals(save);
   const produceGain = (save.farm || 0) * PRODUCE_PER_PLOT + realm.produce;
@@ -496,7 +557,15 @@ function awardSpoils(save, squad, { goldGain, xpGain }) {
     const g = grantXP(save, pick.bossId, xpGain);
     if (g) xpGains.push(g);
   }
-  return { goldGain, produceGain, xpGains };
+  const championXpGains = [];
+  const seenChamps = new Set();
+  for (const pick of squad) {
+    if (!pick || !pick.championId || seenChamps.has(pick.championId)) continue;
+    seenChamps.add(pick.championId);
+    const g = grantChampionXP(save, pick.championId, xpGain);
+    if (g) championXpGains.push(g);
+  }
+  return { goldGain, produceGain, xpGains, championXpGains };
 }
 
 export function farmCost(save) {
