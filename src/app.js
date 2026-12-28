@@ -7,6 +7,7 @@ import {
   SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
   DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS, STARTER_BOSSES,
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
+  MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -52,6 +53,61 @@ function closeModal() {
   modal.innerHTML = '';
 }
 
+function openMarket() {
+  const modal = $('#modal');
+  if (!modal) return;
+  const save = app.save;
+  const plots = save.farm || 0;
+  const cost = Save.farmCost(save);
+  const canFarm = cost !== null && (save.gold || 0) >= cost;
+  const canProduce = (save.gold || 0) >= PRODUCE_BUY_COST;
+  const rows = Save.rosterIds(save).map((id) => {
+    const b = BOSSES[id];
+    const info = Save.xpInfo(save, id);
+    const canTrain = (save.produce || 0) >= TRAIN_COST && !info.maxed;
+    const bonus = `+${(info.level - 1) * LEVEL_STATS.hp} HP / +${(info.level - 1) * LEVEL_STATS.atk} ATK from levels`;
+    return `<li class="train-row" style="--tc:${TYPES[b.type].color}">
+      ${medallion(id, 'sm')}
+      <div class="train-body">
+        <b>${esc(b.name)}</b> <span class="lvl-tag">Lv ${info.level}</span>
+        ${xpBar(info)}
+        <span class="muted small">${info.maxed ? 'Max level' : `XP ${info.xp} / ${info.next}`} · ${bonus}</span>
+      </div>
+      <button class="btn small" type="button" data-train="${id}"${canTrain ? '' : ' disabled'}>Train · ${TRAIN_COST} Produce (+${TRAIN_XP} XP)</button>
+    </li>`;
+  }).join('');
+  const pips = Array.from({ length: FARM_PLOTS_MAX }, (_, i) => `<span class="pip ${i < plots ? 'on' : ''}"></span>`).join('');
+  modal.innerHTML = `
+  <div class="modal-card market-card" role="dialog" aria-modal="true" aria-label="Market and Training">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
+    <h2>Market &amp; Training</h2>
+    <div class="market-res">
+      <span class="gold-tag">Gold ${save.gold || 0}</span>
+      <span class="produce-tag">Produce ${save.produce || 0}</span>
+      <span class="b-pips" aria-label="Farm plots ${plots} of ${FARM_PLOTS_MAX}">${pips}</span>
+    </div>
+    <h3>Farmstead</h3>
+    <p class="muted small">Every farm plot grows ${PRODUCE_PER_PLOT} Produce after each campaign or trial victory. Expand with Gold, or buy Produce directly.</p>
+    <div class="market-actions">
+      <button class="btn small" type="button" data-buy-farm${canFarm ? '' : ' disabled'}>${cost === null ? 'Farm fully built' : `Buy farm plot · ${cost} Gold`}</button>
+      <button class="btn small" type="button" data-buy-produce${canProduce ? '' : ' disabled'}>Buy 1 Produce · ${PRODUCE_BUY_COST} Gold</button>
+      <span class="muted small">${plots} plot${plots === 1 ? '' : 's'} · +${plots * PRODUCE_PER_PLOT} Produce per win</span>
+    </div>
+    <h3>Training grounds <span class="muted small">— Produce trains bosses (+${TRAIN_XP} XP each; +${LEVEL_STATS.hp} HP / +${LEVEL_STATS.atk} ATK per level, max Lv ${MAX_LEVEL})</span></h3>
+    <ul class="train-list">${rows}</ul>
+    <div class="help-footer"><span class="muted small">Battles also grant XP to every boss that fought. Gold and Produce are saved with this slot.</span></div>
+  </div>`;
+  modal.classList.add('open');
+  const rerender = () => { showMap(); openMarket(); };
+  const farmBtn = $('[data-buy-farm]', modal);
+  if (farmBtn) farmBtn.addEventListener('click', () => { if (Save.buyFarmPlot(app.save)) rerender(); });
+  const produceBtn = $('[data-buy-produce]', modal);
+  if (produceBtn) produceBtn.addEventListener('click', () => { if (Save.buyProduce(app.save)) rerender(); });
+  modal.querySelectorAll('[data-train]').forEach((btn) => {
+    btn.addEventListener('click', () => { if (Save.trainBoss(app.save, btn.dataset.train)) rerender(); });
+  });
+}
+
 function openHelp() {
   const modal = $('#modal');
   if (!modal) return;
@@ -76,6 +132,7 @@ function openHelp() {
       <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add two more objectives: <b>escape</b> (get every surviving boss onto a gate tile) and <b>protect</b> (keep the marked AI ally alive for the required rounds). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
+      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, and spend Produce to train bosses for XP.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round.</li>
@@ -203,13 +260,14 @@ function openCodex() {
     const owned = b.id in save.roster;
     const link = Save.linkOf(save, b.id);
     const ascended = owned && link >= LINK_MAX;
-    const st = owned ? R.playerStats(b.id, link, save.buildings) : {
+    const lvl = owned ? Save.levelOf(save, b.id) : 1;
+    const st = owned ? R.playerStats(b.id, link, save.buildings, lvl) : {
       hp: b.hp, atk: b.atk, def: b.def, spd: b.spd, move: b.move, range: b.range,
     };
     const rewardStage = STAGES.find((s) => s.reward === b.id);
     let status;
     if (owned) {
-      status = `<span class="codex-status bound">${ascended ? '★ Ascended · Link 100%' : `Bound · Link ${link}%`}</span>`;
+      status = `<span class="codex-status bound">${ascended ? `★ Ascended · Link 100% · Lv ${lvl}` : `Bound · Link ${link}% · Lv ${lvl}`}</span>`;
     } else if (STARTER_BOSSES.includes(b.id)) {
       status = '<span class="codex-status">Starter</span>';
     } else if (rewardStage) {
@@ -295,7 +353,9 @@ function linkBar(link) {
 function mapRosterCard(bossId) {
   const b = BOSSES[bossId];
   const link = Save.linkOf(app.save, bossId);
-  const st = R.playerStats(bossId, link, app.save.buildings);
+  const lvl = Save.levelOf(app.save, bossId);
+  const st = R.playerStats(bossId, link, app.save.buildings, lvl);
+  const xp = Save.xpInfo(app.save, bossId);
   const relicId = Save.equippedRelic(app.save, bossId);
   const relic = relicId ? RELIC_BY_ID[relicId] : null;
   const ascended = link >= LINK_MAX;
@@ -304,8 +364,9 @@ function mapRosterCard(bossId) {
     ${medallion(bossId, 'lg', ascended)}
     <div class="rc-body">
       <div class="rc-name">${esc(b.name)}</div>
-      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span>${ascended ? ` <span class="ascend-tag">★ Ascended</span>` : ''}${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
+      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span>${ascended ? ` <span class="ascend-tag">★ Ascended</span>` : ''}${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
       ${linkBar(link)}
+      ${xpBar(xp)}
       <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
     </div>
   </article>`;
@@ -374,8 +435,9 @@ function showMap() {
           : `<span class="complete-pill">All ${STAGES.length} acts cleared</span>`}
         <button class="btn" type="button" data-help>How to play</button>
         <button class="btn" type="button" data-codex>Boss codex</button>
+        <button class="btn" type="button" data-market>Market &amp; Training</button>
       </div>
-      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete ? ' · the realms are yours' : ''}</p>
+      <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete ? ' · the realms are yours' : ''}</p>
       <div class="difficulty-row">
         <span class="muted small">Difficulty</span>
         <div class="seg" role="group" aria-label="Difficulty">${diffButtons}</div>
@@ -466,6 +528,12 @@ function showMap() {
 
 const BOSSES_COUNT_TOTAL = () => STAGES.length + 3; // 3 starters + one reward per act
 const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id];
+const levelMapFor = () => {
+  const out = {};
+  for (const id of Save.rosterIds(app.save)) out[id] = Save.levelOf(app.save, id);
+  return out;
+};
+const xpBar = (info) => `<div class="xpbar" title="XP ${info.xp}${info.next ? ` / ${info.next}` : ' (max)'}"><span style="width:${info.pct}%"></span></div>`;
 
 // ---------------------------------------------------------------------------
 // Screen: warband picker
@@ -492,7 +560,9 @@ function enemyList(stage, scale = stage.scale) {
 function pickerCard(bossId) {
   const b = BOSSES[bossId];
   const link = Save.linkOf(app.save, bossId);
-  const st = R.playerStats(bossId, link, app.save.buildings);
+  const lvl = Save.levelOf(app.save, bossId);
+  const xp = Save.xpInfo(app.save, bossId);
+  const st = R.playerStats(bossId, link, app.save.buildings, lvl);
   const idx = app.squad.findIndex((p) => p.bossId === bossId);
   const selected = idx >= 0;
   const full = app.squad.length >= SQUAD_CAP && !selected;
@@ -516,8 +586,9 @@ function pickerCard(bossId) {
       ${medallion(bossId, 'lg', ascended)}
       <div class="rc-body">
         <div class="rc-name">${esc(b.name)} <em>${esc(b.epithet)}</em></div>
-        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span>${ascended ? ' <span class="ascend-tag">★ Ascended</span>' : ''}</div>
+        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span>${ascended ? ' <span class="ascend-tag">★ Ascended</span>' : ''}</div>
         ${linkBar(link)}
+        ${xpBar(xp)}
       </div>
       <span class="pick-badge">${selected ? idx + 1 : '+'}</span>
     </div>
@@ -545,9 +616,10 @@ function renderSquadPickers() {
         const relId = Save.equippedRelic(app.save, p.bossId);
         const rel = relId ? RELIC_BY_ID[relId] : null;
         const ascended = Save.linkOf(app.save, p.bossId) >= LINK_MAX;
+        const lvl = Save.levelOf(app.save, p.bossId);
         return `<li style="--tc:${TYPES[b.type].color}">
           ${medallion(p.bossId, 'sm', ascended)}
-          <div class="wb-body"><b>${esc(b.name)}${ascended ? ' ★' : ''}</b><span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}${rel ? ` · ${esc(rel.name)}` : ''}</span></div>
+          <div class="wb-body"><b>${esc(b.name)}${ascended ? ' ★' : ''}</b><span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}${rel ? ` · ${esc(rel.name)}` : ''} · Lv ${lvl}</span></div>
           <span class="order-num">${i + 1}</span>
         </li>`;
       }).join('');
@@ -703,6 +775,7 @@ function startDailyBattle(challenge) {
     stageId: challenge.stageId, squad, linkMap,
     difficulty: challenge.difficulty,
     upgrades: app.save.buildings,
+    levels: levelMapFor(),
   });
   app.battle.isDaily = true;
   app.battle.dailyDate = challenge.dateKey;
@@ -720,6 +793,7 @@ function startBattle(stageId) {
     stageId, squad, linkMap: app.save.roster,
     difficulty: app.save.difficulty,
     upgrades: app.save.buildings,
+    levels: levelMapFor(),
   });
   if (TRIAL_BY_ID[stageId]) {
     app.battle.isTrial = true;
@@ -1352,7 +1426,9 @@ function renderResult(result, summary, st) {
       const b = BOSSES[g.bossId];
       const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
       const up = justAscended ? 'ASCENDED ★' : g.after > g.before ? `+${g.after - g.before}` : 'max';
-      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm', g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em></span></li>`;
+      const xg = summary && summary.xpGains ? summary.xpGains.find((x) => x.bossId === g.bossId) : null;
+      const lvUp = xg && xg.levelAfter > xg.levelBefore ? ` <em class="gain">Lv ${xg.levelBefore} → ${xg.levelAfter}</em>` : '';
+      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm', g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em>${lvUp}</span></li>`;
     }).join('');
     el.innerHTML = `
       <div class="result-inner win">
@@ -1360,7 +1436,7 @@ function renderResult(result, summary, st) {
         <h2>Victory</h2>
         <p class="result-line">${esc(trialDef.name)} is complete.</p>
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
-        ${summary ? `<p class="renown-note">+${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
+        ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
           <a class="btn" href="#/squad/${trialDef.id}">Run the trial again</a>
@@ -1374,7 +1450,9 @@ function renderResult(result, summary, st) {
       const b = BOSSES[g.bossId];
       const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
       const up = justAscended ? 'ASCENDED ★' : g.after > g.before ? `+${g.after - g.before}` : 'max';
-      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm', g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em></span></li>`;
+      const xg = summary && summary.xpGains ? summary.xpGains.find((x) => x.bossId === g.bossId) : null;
+      const lvUp = xg && xg.levelAfter > xg.levelBefore ? ` <em class="gain">Lv ${xg.levelBefore} → ${xg.levelAfter}</em>` : '';
+      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm', g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em>${lvUp}</span></li>`;
     }).join('');
     const newBoss = summary && summary.newBoss ? BOSSES[summary.newBoss] : null;
     el.innerHTML = `
@@ -1392,7 +1470,7 @@ function renderResult(result, summary, st) {
           </div>
         </div>` : ''}
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
-        ${summary ? `<p class="renown-note">+${summary.renownGain || 0} Renown <span class="muted small">— spend it on Realm upgrades</span></p>` : ''}
+        ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">— spend them on upgrades, farm plots and training</span></p>` : ''}
         ${complete ? '<p class="complete-note">All ${STAGES.length} realms are yours. Replay any act with a stronger warband — every boss can reach Link 100%.</p>' : ''}
         <div class="result-actions">
           <a class="btn primary" href="#/map">Return to the war map</a>
@@ -1701,6 +1779,7 @@ export function initApp() {
   document.addEventListener('click', (e) => {
     if (e.target.closest('[data-help]')) openHelp();
     else if (e.target.closest('[data-codex]')) openCodex();
+    else if (e.target.closest('[data-market]')) openMarket();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();

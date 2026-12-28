@@ -1595,3 +1595,67 @@ code {
   background: linear-gradient(180deg, #b6ecff, #6cc5ee);
 }
 .ally-tag { background: linear-gradient(180deg, #d8e8ff, #9dbde6); }
+
+/* --- economy, farming & levelling --------------------------------------------- */
+.gold-tag,
+.produce-tag,
+.lvl-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.gold-tag { color: #ffe28a; border: 1px solid rgba(240, 200, 96, 0.45); background: rgba(240, 200, 96, 0.12); }
+.produce-tag { color: #b9efc5; border: 1px solid rgba(111, 207, 111, 0.4); background: rgba(111, 207, 111, 0.11); }
+.lvl-tag { color: #d9c9ff; border: 1px solid rgba(177, 140, 255, 0.42); background: rgba(140, 110, 255, 0.12); }
+.xpbar {
+  height: 4px;
+  border-radius: 3px;
+  background: #090705;
+  overflow: hidden;
+  margin: 4px 0 2px;
+}
+.xpbar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #6fb1ff, #b18cff);
+}
+.market-res {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 4px 0 12px;
+}
+.market-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 8px 0 4px;
+}
+.train-list {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+.train-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.18);
+}
+.train-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.train-body .xpbar { width: 100%; max-width: 240px; }

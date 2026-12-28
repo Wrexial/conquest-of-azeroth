@@ -206,6 +206,28 @@ export const BUILDINGS = [
 export const BUILDING_BY_ID = Object.fromEntries(BUILDINGS.map(b => [b.id, b]));
 
 // ---------------------------------------------------------------------------
+// Economy, farming and levelling (M3).
+// Victories grant Gold and XP to every participating boss; farming plots turn
+// victories into Produce; Gold buys farm plots / Produce in the Market; Produce
+// trains bosses for XP. Each level grants flat HP and ATK.
+// ---------------------------------------------------------------------------
+export const MAX_LEVEL = 5;
+export const LEVEL_XP = [0, 20, 50, 90, 140];
+export const LEVEL_STATS = { hp: 2, atk: 1 };
+export const GOLD_REWARDS = { firstClear: 25, replay: 12, heroicBonus: 10 };
+export const TRIAL_GOLD = { firstClear: 15, replay: 8, heroicBonus: 5 };
+export const FARM_PLOTS_MAX = 3;
+export const FARM_PLOT_COSTS = [30, 60, 100];
+export const PRODUCE_PER_PLOT = 1;
+export const PRODUCE_BUY_COST = 15;
+export const TRAIN_COST = 1;
+export const TRAIN_XP = 15;
+export const TRIAL_XP = 20;
+export function xpForAct(index) {
+  return 10 + 5 * index;
+}
+
+// ---------------------------------------------------------------------------
 // Champions. Each one carries a single one-use battle skill that affects the
 // whole warband. A champion can only ride one boss per battle.
 // ---------------------------------------------------------------------------

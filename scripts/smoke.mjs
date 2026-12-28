@@ -522,6 +522,33 @@ async function main() {
         throw new Error(`Forge upgrade failed: ${JSON.stringify({ renown: upgraded.renown, buildings: upgraded.buildings })}`);
       }
       log('   realm upgrade: Forge Lv 1 bought for 3 Renown (Renown 4 -> 1)');
+
+      // Economy, farming & levelling: victory spoils, then Market & Training.
+      const econ0 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
+      if (econ0.gold !== 25 || econ0.produce !== 0 || econ0.farm !== 0 || econ0.xp?.patchwerk !== 15) {
+        throw new Error(`victory spoils wrong: ${JSON.stringify({ gold: econ0.gold, produce: econ0.produce, farm: econ0.farm, xp: econ0.xp })}`);
+      }
+      await cdp.eval(`document.querySelector('[data-market]').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.market-card')`), 3000, 'market modal');
+      await sleep(180);
+      const marketUi = await cdp.eval(`({ title: document.querySelector('.market-card h2')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled })`);
+      if (marketUi.title !== 'Market & Training' || marketUi.train !== 4 || marketUi.farmDisabled !== true || marketUi.produceDisabled !== false) {
+        throw new Error(`market modal wrong: ${JSON.stringify(marketUi)}`);
+      }
+      await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
+      await sleep(180);
+      await cdp.eval(`document.querySelector('[data-train="patchwerk"]').click()`);
+      await sleep(220);
+      const econ1 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
+      if (econ1.gold !== 10 || econ1.produce !== 0 || econ1.xp?.patchwerk !== 30) {
+        throw new Error(`market/training transactions wrong: ${JSON.stringify({ gold: econ1.gold, produce: econ1.produce, xp: econ1.xp })}`);
+      }
+      await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+      await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'market modal close');
+      await sleep(160);
+      const lvlTag = await cdp.eval(`document.querySelector('.roster-strip .roster-card .lvl-tag')?.innerText || ''`);
+      if (lvlTag !== 'Lv 2') throw new Error(`trained boss should show Lv 2 on the map: ${lvlTag}`);
+      log('   market & training: bought 1 Produce (15 Gold), trained Patchwerk to Lv 2');
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);

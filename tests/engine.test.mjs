@@ -6,6 +6,8 @@ import {
   TYPES, TYPE_ORDER, MAP_W, MAP_H, typeMult, objectiveText, DIFFICULTIES,
   RELICS, RELIC_BY_ID, BUILDINGS, RENOWN_REWARDS,
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
+  MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
+  PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
@@ -14,6 +16,7 @@ import {
   LINK_PER_WIN, buildingLevel, buildingCost, canUpgradeBuilding, upgradeBuilding, applyVictory, recordDaily,
   activeSlot, setActiveSlot, loadSave, persistSave, resetSave, slotInfo, SLOT_KEYS,
   isTrialUnlocked, isTrialCleared, applyTrialVictory,
+  xpOf, xpInfo, levelOf, grantXP, farmCost, buyFarmPlot, buyProduce, trainBoss,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 
@@ -2529,4 +2532,128 @@ test('trials save: unlock/clear bookkeeping, Link + Renown rewards and sanitisin
 
   const clean = sanitise({ trials: ['trial-escape', 'bogus', 'trial-escape'], cleared: [] });
   assert.deepEqual(clean.trials, ['trial-escape']);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.16: economy (Gold, Produce, farm plots, Market) + levelling (XP/levels)
+// ---------------------------------------------------------------------------
+test('economy & levelling: fresh fields, XP thresholds/caps, training, market purchases and sanitising', () => {
+  const save = freshSave();
+  assert.equal(save.gold, 0);
+  assert.equal(save.produce, 0);
+  assert.equal(save.farm, 0);
+  assert.deepEqual(save.xp, {});
+  assert.equal(levelOf(save, 'patchwerk'), 1);
+  assert.deepEqual(xpInfo(save, 'patchwerk'), { xp: 0, level: 1, cur: 0, next: LEVEL_XP[1], pct: 0, maxed: false });
+
+  const g1 = grantXP(save, 'patchwerk', 15);
+  assert.equal(g1.levelAfter, 1);
+  assert.equal(g1.after, 15);
+  assert.equal(levelOf(save, 'patchwerk'), 1);
+  const g2 = grantXP(save, 'patchwerk', 10);
+  assert.equal(g2.xpGain, 10);
+  assert.equal(g2.after, 25);
+  assert.equal(g2.levelAfter, 2, '20 XP reaches level 2');
+  assert.equal(xpInfo(save, 'patchwerk').pct, Math.round(((25 - 20) / (50 - 20)) * 100));
+
+  for (let i = 0; i < 10; i++) grantXP(save, 'patchwerk', 50);
+  assert.equal(xpOf(save, 'patchwerk'), LEVEL_XP[MAX_LEVEL - 1], 'XP caps at max level');
+  assert.equal(levelOf(save, 'patchwerk'), MAX_LEVEL);
+  assert.equal(xpInfo(save, 'patchwerk').maxed, true);
+  assert.equal(xpInfo(save, 'patchwerk').pct, 100);
+  assert.equal(grantXP(save, 'no-such-boss', 10), null);
+
+  assert.equal(trainBoss(save, 'sindragosa'), false, 'no Produce to train with');
+  save.produce = TRAIN_COST;
+  assert.equal(trainBoss(save, 'sindragosa'), true);
+  assert.equal(xpOf(save, 'sindragosa'), TRAIN_XP);
+  assert.equal(save.produce, 0);
+  save.produce = 2;
+  assert.equal(trainBoss(save, 'patchwerk'), false, 'cannot train a max-level boss');
+  assert.equal(save.produce, 2, 'failed training keeps Produce');
+
+  save.gold = 0;
+  assert.equal(buyProduce(save), false);
+  save.gold = PRODUCE_BUY_COST;
+  assert.equal(buyProduce(save), true);
+  assert.equal(save.gold, 0);
+  assert.equal(save.produce, 3);
+
+  assert.equal(farmCost(save), FARM_PLOT_COSTS[0]);
+  assert.equal(buyFarmPlot(save), false, 'cannot buy a plot without Gold');
+  save.gold = 30;
+  assert.equal(buyFarmPlot(save), true);
+  assert.equal(save.farm, 1);
+  assert.equal(save.gold, 0);
+  assert.equal(farmCost(save), FARM_PLOT_COSTS[1]);
+  save.gold = 1000;
+  assert.equal(buyFarmPlot(save), true);
+  assert.equal(buyFarmPlot(save), true);
+  assert.equal(save.farm, FARM_PLOTS_MAX);
+  assert.equal(farmCost(save), null);
+  assert.equal(buyFarmPlot(save), false, 'farm is capped at max plots');
+
+  const clean = sanitise({
+    gold: -5, produce: 3.9, farm: 99,
+    xp: { patchwerk: 9999, sindragosa: -4, nope: 50, alakir: 17.8 },
+  });
+  assert.equal(clean.gold, 0);
+  assert.equal(clean.produce, 3);
+  assert.equal(clean.farm, FARM_PLOTS_MAX);
+  assert.equal(clean.xp.patchwerk, LEVEL_XP[MAX_LEVEL - 1]);
+  assert.ok(!('sindragosa' in clean.xp));
+  assert.ok(!('nope' in clean.xp));
+  assert.equal(clean.xp.alakir, 17);
+});
+
+test('victory spoils: Gold, Produce from farm plots, and XP/levels for battle participants', () => {
+  const save = freshSave();
+  save.farm = 2;
+  const squad = [{ bossId: 'patchwerk', championId: null }, { bossId: 'sindragosa', championId: null }];
+  const res = applyVictory(save, 'molten-core', squad, { difficulty: 'normal' });
+  assert.equal(res.goldGain, GOLD_REWARDS.firstClear);
+  assert.equal(res.produceGain, 2 * PRODUCE_PER_PLOT);
+  assert.equal(save.gold, GOLD_REWARDS.firstClear);
+  assert.equal(save.produce, 2 * PRODUCE_PER_PLOT);
+  const xpPatch = res.xpGains.find(x => x.bossId === 'patchwerk');
+  assert.equal(xpPatch.xpGain, xpForAct(1));
+  assert.equal(save.xp.patchwerk, xpForAct(1));
+  assert.equal(save.xp.sindragosa, xpForAct(1));
+  assert.ok(!('ragnaros' in save.xp), 'a newly recruited reward does not gain XP from the fight it was not in');
+
+  const res2 = applyVictory(save, 'molten-core', squad, { difficulty: 'heroic' });
+  assert.equal(res2.goldGain, GOLD_REWARDS.replay + GOLD_REWARDS.heroicBonus);
+  assert.equal(res2.produceGain, 2 * PRODUCE_PER_PLOT);
+  assert.equal(save.xp.patchwerk, xpForAct(1) + xpForAct(1) + 5);
+  assert.equal(levelOf(save, 'patchwerk'), 2, 'two wins reach level 2');
+
+  const tr = applyTrialVictory(save, 'trial-escape', squad, { difficulty: 'normal' });
+  assert.equal(tr.goldGain, TRIAL_GOLD.firstClear);
+  assert.equal(tr.produceGain, 2 * PRODUCE_PER_PLOT);
+  const xpTrial = tr.xpGains.find(x => x.bossId === 'patchwerk');
+  assert.equal(xpTrial.xpGain, TRIAL_XP);
+});
+
+test('levels: +2 HP / +1 ATK per level stacks with Link, Ascension, facilities and relics, never enemies', () => {
+  const base = R.playerStats('patchwerk', 0);
+  const lv3 = R.playerStats('patchwerk', 0, null, 3);
+  assert.equal(lv3.hp, base.hp + 2 * LEVEL_STATS.hp);
+  assert.equal(lv3.atk, base.atk + 2 * LEVEL_STATS.atk);
+  const capped = R.playerStats('patchwerk', 0, null, 99);
+  assert.equal(capped.hp, base.hp + (MAX_LEVEL - 1) * LEVEL_STATS.hp, 'level clamps at max');
+
+  const s = R.createBattle({
+    stageId: 'molten-core',
+    squad: [{ bossId: 'patchwerk', championId: null, relicId: 'titanic' }],
+    linkMap: {},
+    upgrades: { forge: 1, bastion: 1, shrine: 0 },
+    levels: { patchwerk: 3 },
+  });
+  const p = R.getUnit(s, 'p0');
+  assert.equal(p.level, 3);
+  assert.equal(p.maxHp, base.hp + 2 * LEVEL_STATS.hp + 4 + 14);
+  assert.equal(p.atk, base.atk + 2 * LEVEL_STATS.atk + 1);
+  assert.equal(R.getUnit(s, 'e0').level, 1, 'enemies ignore player levels');
+  assert.equal(R.getUnit(s, 'e0').maxHp, fresh('molten-core', [{ bossId: 'patchwerk', championId: null }]).units.find(u => u.uid === 'e0').maxHp);
 });

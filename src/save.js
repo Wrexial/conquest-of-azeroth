@@ -4,6 +4,8 @@
 import {
   STAGES, BOSSES, STARTER_BOSSES, DIFFICULTIES, DEFAULT_DIFFICULTY, RELICS, RELIC_BY_ID,
   BUILDING_BY_ID, BUILDINGS, RENOWN_REWARDS, LINK_MAX, TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
+  MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
+  PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 
@@ -39,6 +41,7 @@ export function freshSave() {
   return {
     roster, cleared: [], helpSeen: false, fast: false, difficulty: DEFAULT_DIFFICULTY,
     equipment: {}, renown: 0, buildings: freshBuildings(),
+    gold: 0, produce: 0, farm: 0, xp: {},
     daily: freshDaily(), trials: [], version: 1,
   };
 }
@@ -102,12 +105,32 @@ export function sanitise(data) {
     rounds: toPosInt(rawDaily.rounds),
     survivors: toPosInt(rawDaily.survivors),
   };
+  const toNonNegInt = (v) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+  };
+  const gold = toNonNegInt(data.gold);
+  const produce = toNonNegInt(data.produce);
+  const farm = Math.min(FARM_PLOTS_MAX, toNonNegInt(data.farm));
+  const xp = {};
+  if (data.xp && typeof data.xp === 'object') {
+    for (const [bossId, raw] of Object.entries(data.xp)) {
+      if (!(bossId in roster)) continue;
+      if (!BOSSES[bossId]) continue;
+      const n = Number(raw);
+      if (Number.isFinite(n) && n > 0) xp[bossId] = Math.min(LEVEL_XP[MAX_LEVEL - 1], Math.floor(n));
+    }
+  }
   return {
     roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast,
     difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
     equipment,
     renown,
     buildings,
+    gold,
+    produce,
+    farm,
+    xp,
     daily,
     trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
     version: 1,
@@ -238,6 +261,93 @@ export function isCampaignComplete(save) {
 // ---------------------------------------------------------------------------
 // Mutation
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// Economy, farming and levelling
+// ---------------------------------------------------------------------------
+export function xpOf(save, bossId) {
+  return Math.max(0, Math.floor((save.xp && save.xp[bossId]) || 0));
+}
+
+export function xpInfo(save, bossId) {
+  const xp = xpOf(save, bossId);
+  let level = 1;
+  for (let i = 1; i < LEVEL_XP.length; i++) {
+    if (xp >= LEVEL_XP[i]) level = i + 1;
+  }
+  level = Math.min(MAX_LEVEL, level);
+  const maxed = level >= MAX_LEVEL;
+  const cur = LEVEL_XP[level - 1];
+  const next = maxed ? null : LEVEL_XP[level];
+  const pct = maxed ? 100 : Math.round(((xp - cur) / (next - cur)) * 100);
+  return { xp, level, cur, next, pct, maxed };
+}
+
+export function levelOf(save, bossId) {
+  return xpInfo(save, bossId).level;
+}
+
+export function grantXP(save, bossId, amount) {
+  if (!(bossId in save.roster)) return null;
+  if (!save.xp || typeof save.xp !== 'object') save.xp = {};
+  const before = xpInfo(save, bossId);
+  const cap = LEVEL_XP[MAX_LEVEL - 1];
+  const afterXp = Math.min(cap, before.xp + Math.max(0, Math.floor(Number(amount) || 0)));
+  save.xp[bossId] = afterXp;
+  const after = xpInfo(save, bossId);
+  return {
+    bossId, xpGain: afterXp - before.xp, before: before.xp, after: afterXp,
+    levelBefore: before.level, levelAfter: after.level,
+  };
+}
+
+function awardSpoils(save, squad, { goldGain, xpGain }) {
+  const produceGain = (save.farm || 0) * PRODUCE_PER_PLOT;
+  save.gold = (save.gold || 0) + goldGain;
+  save.produce = (save.produce || 0) + produceGain;
+  const xpGains = [];
+  const seen = new Set();
+  for (const pick of squad) {
+    if (!pick || seen.has(pick.bossId)) continue;
+    seen.add(pick.bossId);
+    if (!(pick.bossId in save.roster)) continue;
+    const g = grantXP(save, pick.bossId, xpGain);
+    if (g) xpGains.push(g);
+  }
+  return { goldGain, produceGain, xpGains };
+}
+
+export function farmCost(save) {
+  const plots = save.farm || 0;
+  return plots >= FARM_PLOTS_MAX ? null : FARM_PLOT_COSTS[plots];
+}
+
+export function buyFarmPlot(save) {
+  const cost = farmCost(save);
+  if (cost === null || (save.gold || 0) < cost) return false;
+  save.gold -= cost;
+  save.farm = (save.farm || 0) + 1;
+  persistSave(save);
+  return true;
+}
+
+export function buyProduce(save) {
+  if ((save.gold || 0) < PRODUCE_BUY_COST) return false;
+  save.gold -= PRODUCE_BUY_COST;
+  save.produce = (save.produce || 0) + 1;
+  persistSave(save);
+  return true;
+}
+
+export function trainBoss(save, bossId) {
+  if (!(bossId in save.roster)) return false;
+  if ((save.produce || 0) < TRAIN_COST) return false;
+  if (xpInfo(save, bossId).maxed) return false;
+  save.produce -= TRAIN_COST;
+  grantXP(save, bossId, TRAIN_XP);
+  persistSave(save);
+  return true;
+}
+
 // Applies victory rewards: clears the stage, raises the Link of every boss in
 // the squad (plus the Shrine bonus), recruits the stage reward boss if it is
 // new, and awards Renown (more for a first clear and on Heroic).
@@ -265,9 +375,13 @@ export function applyVictory(save, stageId, squad, opts = {}) {
   const renownGain = (firstClear ? RENOWN_REWARDS.firstClear : RENOWN_REWARDS.replay)
     + (opts.difficulty === 'heroic' ? RENOWN_REWARDS.heroicBonus : 0);
   save.renown = (save.renown || 0) + renownGain;
+  const goldGain = (firstClear ? GOLD_REWARDS.firstClear : GOLD_REWARDS.replay)
+    + (opts.difficulty === 'heroic' ? GOLD_REWARDS.heroicBonus : 0);
+  const xpGain = xpForAct(stage.index) + (opts.difficulty === 'heroic' ? 5 : 0);
+  const spoils = awardSpoils(save, squad, { goldGain, xpGain });
   if (!save.cleared.includes(stageId)) save.cleared.push(stageId);
   persistSave(save);
-  return { linkGains, newBoss, stageId, renownGain, firstClear };
+  return { linkGains, newBoss, stageId, renownGain, firstClear, ...spoils };
 }
 
 export function markHelpSeen(save) {
@@ -297,10 +411,14 @@ export function applyTrialVictory(save, trialId, squad, opts = {}) {
   const renownGain = (firstClear ? TRIAL_REWARDS.firstClear : TRIAL_REWARDS.replay)
     + (opts.difficulty === 'heroic' ? TRIAL_REWARDS.heroicBonus : 0);
   save.renown = (save.renown || 0) + renownGain;
+  const goldGain = (firstClear ? TRIAL_GOLD.firstClear : TRIAL_GOLD.replay)
+    + (opts.difficulty === 'heroic' ? TRIAL_GOLD.heroicBonus : 0);
+  const xpGain = TRIAL_XP + (opts.difficulty === 'heroic' ? 5 : 0);
+  const spoils = awardSpoils(save, squad, { goldGain, xpGain });
   if (!Array.isArray(save.trials)) save.trials = [];
   if (!save.trials.includes(trialId)) save.trials.push(trialId);
   persistSave(save);
-  return { linkGains, renownGain, firstClear, trialId };
+  return { linkGains, renownGain, firstClear, trialId, ...spoils };
 }
 
 // Records a Daily Trial attempt. The first win for `dateKey` awards Renown once;

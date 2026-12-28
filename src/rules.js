@@ -4,7 +4,7 @@
 import {
   BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
   typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDING_BY_ID,
-  TRIAL_BY_ID,
+  TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL,
 } from './data.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -104,7 +104,7 @@ function tickStatuses(u) {
 // player units; stage `scale` does the same for enemies. DEF/SPD are fixed.
 // At Link 100 the boss is Ascended: another +10% HP/ATK and an upgraded skill.
 // Realm upgrades (Forge/Bastion) add flat ATK/HP to every player unit.
-export function playerStats(bossId, link = 0, upgrades = null) {
+export function playerStats(bossId, link = 0, upgrades = null, level = 1) {
   const b = BOSSES[bossId];
   const mul = 1 + (link / 100) * 0.4;
   let hp = Math.round(b.hp * mul);
@@ -113,6 +113,9 @@ export function playerStats(bossId, link = 0, upgrades = null) {
     hp = Math.round(hp * ASCENSION.hpAtkMult);
     atk = Math.round(atk * ASCENSION.hpAtkMult);
   }
+  const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)));
+  hp += (lv - 1) * LEVEL_STATS.hp;
+  atk += (lv - 1) * LEVEL_STATS.atk;
   if (upgrades) {
     hp += Math.max(0, upgrades.bastion | 0) * BUILDING_BY_ID.bastion.per;
     atk += Math.max(0, upgrades.forge | 0) * BUILDING_BY_ID.forge.per;
@@ -126,11 +129,12 @@ export function skillPowerOf(u) {
   return skill.power * (u.ascended ? ASCENSION.powerMult : 1);
 }
 
-export function makeUnit({ uid, bossId, championId = null, relicId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null }) {
+export function makeUnit({ uid, bossId, championId = null, relicId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1 }) {
   const b = BOSSES[bossId];
   if (!b) throw new Error(`Unknown boss: ${bossId}`);
+  const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)));
   const stats = team === 'player'
-    ? playerStats(bossId, link, upgrades)
+    ? playerStats(bossId, link, upgrades, lv)
     : {
       hp: Math.round(b.hp * scale), atk: Math.round(b.atk * scale),
       def: b.def, spd: b.spd, move: b.move, range: b.range,
@@ -151,7 +155,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, team,
   return {
     uid, bossId, name: b.name, epithet: b.epithet, type: b.type,
     championId, relicId: relic ? relic.id : null, team, x, y,
-    ascended,
+    ascended, level: team === 'player' ? lv : 1,
     hp: stats.hp, maxHp: stats.hp,
     atk: stats.atk, def: stats.def, spd: stats.spd,
     move: stats.move, range: stats.range,
@@ -166,7 +170,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, team,
   };
 }
 
-export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null }) {
+export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null }) {
   const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId];
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
@@ -185,6 +189,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     units.push(makeUnit({
       uid: `p${i}`, bossId: pick.bossId, championId: pick.championId || null,
       relicId: pick.relicId || null, upgrades,
+      level: (levels && levels[pick.bossId]) || 1,
       team: 'player', x, y, link: linkMap[pick.bossId] || 0,
     }));
   });
