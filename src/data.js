@@ -173,6 +173,16 @@ export function difficultyDef(id) {
   return DIFFICULTIES[id] || DIFFICULTIES.normal;
 }
 
+// Ascension: a boss at Link 100 awakens a stronger form.
+export const LINK_MAX = 100;
+export const ASCENSION = {
+  name: 'Ascended',
+  hpAtkMult: 1.1,
+  powerMult: 1.15,
+  cdReduction: 1,
+  desc: 'At Link 100 a boss ascends: +10% HP/ATK, +15% Boss Skill power and −1 Boss Skill cooldown.',
+};
+
 // ---------------------------------------------------------------------------
 // Champions. Each one carries a single one-use battle skill that affects the
 // whole warband. A champion can only ride one boss per battle.

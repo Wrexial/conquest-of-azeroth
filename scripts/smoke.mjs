@@ -511,7 +511,7 @@ async function main() {
       // Late-game acts: seed a save with the full roster to check act 6 (Ulduar).
       log('8. Late-game acts (seeded full roster)');
       const seeded = {
-        roster: { patchwerk: 60, sindragosa: 48, alakir: 48, ragnaros: 46, lichking: 58, illidan: 58, cthun: 34, thunderaan: 34, yogg: 34, kiljaeden: 22, deathwing: 10 },
+        roster: { patchwerk: 100, sindragosa: 48, alakir: 48, ragnaros: 46, lichking: 58, illidan: 58, cthun: 34, thunderaan: 34, yogg: 34, kiljaeden: 22, deathwing: 10 },
         cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell'],
         helpSeen: true, fast: true, version: 1,
       };
@@ -525,6 +525,9 @@ async function main() {
       const late = await cdp.eval(`({ title: document.querySelector('.stage-head h1').textContent, cards: document.querySelectorAll('.roster-card.pick').length, enemies: document.querySelectorAll('.enemy-list li').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, exploit: document.querySelector('.weak-line')?.innerText || '' })`);
       log('  ', JSON.stringify({ ...late, exploit: late.exploit.slice(0, 70) }));
       if (late.title !== 'Ulduar' || late.cards !== 11 || late.enemies !== 5) throw new Error(`Ulduar picker wrong: ${JSON.stringify(late)}`);
+      const ascUi = await cdp.eval(`({ medallions: document.querySelectorAll('.roster-card.pick .medallion.ascended').length, tags: document.querySelectorAll('.ascend-tag').length, notes: document.querySelectorAll('.ascend-note').length })`);
+      if (ascUi.medallions < 1 || ascUi.tags < 1 || ascUi.notes < 1) throw new Error(`ascension UI missing on picker: ${JSON.stringify(ascUi)}`);
+      log('   ascension UI: patchwerk (Link 100) shows gold medallion + tag');
       // Act 4's picker should explain the capture objective.
       await cdp.eval(`location.hash = '#/squad/ahnqiraj'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === "Ahn'Qiraj"`), 5000, 'Ahn\'Qiraj picker');

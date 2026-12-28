@@ -5,7 +5,7 @@
 import {
   STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER,
   SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS,
-  DIFFICULTIES, difficultyDef, RELIC_BY_ID,
+  DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -20,9 +20,9 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const typeChip = (t) => `<span class="chip" style="--tc:${TYPES[t].color}"><i></i>${TYPES[t].name}</span>`;
 // Circular unit token: the boss's portrait inside a ring tinted by its element.
-const medallion = (bossId, cls = '') => {
+const medallion = (bossId, cls = '', ascended = false) => {
   const b = BOSSES[bossId];
-  return `<span class="medallion ${cls}" style="--tc:${TYPES[b.type].color}"><img src="${portraitUrl(bossId)}" alt="" draggable="false" decoding="async"></span>`;
+  return `<span class="medallion ${cls}${ascended ? ' ascended' : ''}" style="--tc:${TYPES[b.type].color}"><img src="${portraitUrl(bossId)}" alt="" draggable="false" decoding="async"></span>`;
 };
 
 // ---------------------------------------------------------------------------
@@ -66,7 +66,7 @@ function openHelp() {
       <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
       <li><b>Win the fight.</b> Most acts are won by routing every enemy; the finale is won by slaying Deathwing. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. If your whole warband falls, the act is lost.</li>
-      <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK. Defeated bosses join your roster.</li>
+      <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round.</li>
     </ol>
@@ -177,12 +177,13 @@ function mapRosterCard(bossId) {
   const st = R.playerStats(bossId, link);
   const relicId = Save.equippedRelic(app.save, bossId);
   const relic = relicId ? RELIC_BY_ID[relicId] : null;
+  const ascended = link >= LINK_MAX;
   return `
   <article class="roster-card static" style="--tc:${TYPES[b.type].color}">
-    ${medallion(bossId, 'lg')}
+    ${medallion(bossId, 'lg', ascended)}
     <div class="rc-body">
       <div class="rc-name">${esc(b.name)}</div>
-      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span>${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
+      <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span>${ascended ? ` <span class="ascend-tag">★ Ascended</span>` : ''}${relic ? ` <span class="relic-tag">${esc(relic.name)}</span>` : ''}</div>
       ${linkBar(link)}
       <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
     </div>
@@ -314,6 +315,7 @@ function pickerCard(bossId) {
   const selected = idx >= 0;
   const full = app.squad.length >= SQUAD_CAP && !selected;
   const pick = selected ? app.squad[idx] : null;
+  const ascended = link >= LINK_MAX;
   const ownedRelics = Save.unlockedRelics(app.save);
   const equipped = Save.equippedRelic(app.save, bossId);
   const options = CHAMPIONS.map((c) => {
@@ -329,16 +331,17 @@ function pickerCard(bossId) {
   return `
   <div class="roster-card pick ${selected ? 'selected' : ''} ${full ? 'dim' : ''}" data-boss="${bossId}" role="button" tabindex="0" aria-pressed="${selected}" style="--tc:${TYPES[b.type].color}">
     <div class="rc-head">
-      ${medallion(bossId, 'lg')}
+      ${medallion(bossId, 'lg', ascended)}
       <div class="rc-body">
         <div class="rc-name">${esc(b.name)} <em>${esc(b.epithet)}</em></div>
-        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span></div>
+        <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span>${ascended ? ' <span class="ascend-tag">★ Ascended</span>' : ''}</div>
         ${linkBar(link)}
       </div>
       <span class="pick-badge">${selected ? idx + 1 : '+'}</span>
     </div>
     <div class="rc-stats">HP ${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd} · MV ${st.move} · RNG ${st.range}</div>
-    <div class="rc-skill"><b>${esc(b.skill.name)}</b> <span class="muted">(CD ${b.skill.cd})</span><br>${esc(b.skill.desc)}</div>
+    <div class="rc-skill"><b>${esc(b.skill.name)}</b> <span class="muted">(CD ${Math.max(1, b.skill.cd - (ascended ? ASCENSION.cdReduction : 0))}${ascended ? ' · ascended' : ''})</span><br>${esc(b.skill.desc)}</div>
+    ${ascended ? `<div class="ascend-note">★ ${esc(ASCENSION.desc)}</div>` : ''}
     ${selected ? `<label class="champ-row" data-stop="1"><span>Champion</span><select data-champ="${bossId}" aria-label="Champion for ${esc(b.name)}">${options}</select></label>` : ''}
     ${selected && ownedRelics.length ? `<label class="champ-row relic-row" data-stop="1"><span>Relic</span><select data-relic="${bossId}" aria-label="Relic for ${esc(b.name)}"><option value="">None</option>${relicOptions}</select></label>` : ''}
   </div>`;
@@ -359,9 +362,10 @@ function renderSquadPickers() {
         const c = CHAMPION_BY_ID[p.championId];
         const relId = Save.equippedRelic(app.save, p.bossId);
         const rel = relId ? RELIC_BY_ID[relId] : null;
+        const ascended = Save.linkOf(app.save, p.bossId) >= LINK_MAX;
         return `<li style="--tc:${TYPES[b.type].color}">
-          ${medallion(p.bossId, 'sm')}
-          <div class="wb-body"><b>${esc(b.name)}</b><span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}${rel ? ` · ${esc(rel.name)}` : ''}</span></div>
+          ${medallion(p.bossId, 'sm', ascended)}
+          <div class="wb-body"><b>${esc(b.name)}${ascended ? ' ★' : ''}</b><span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}${rel ? ` · ${esc(rel.name)}` : ''}</span></div>
           <span class="order-num">${i + 1}</span>
         </li>`;
       }).join('');
@@ -674,9 +678,9 @@ function unitCardHtml(u) {
   const relic = u.relicId ? RELIC_BY_ID[u.relicId] : null;
   return `
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
-    ${medallion(u.bossId, 'md')}
+    ${medallion(u.bossId, 'md', !!u.ascended)}
     <div class="card-title">
-      <div class="ct-name">${esc(b.name)}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
       <div class="ct-sub">${esc(b.epithet)}</div>
       <div class="ct-tags">${typeChip(b.type)}<span class="${u.team === 'player' ? 't-player' : 't-enemy'}">${u.team === 'player' ? 'Your warband' : 'Enemy'}</span></div>
     </div>
@@ -695,6 +699,7 @@ function unitCardHtml(u) {
     <p>${esc(skill.desc)}</p>
   </div>
   ${relic ? `<div class="relic-block"><b>${esc(relic.name)}</b> — ${esc(relic.desc)}</div>` : ''}
+  ${u.ascended ? `<div class="ascend-block"><b>★ Ascended</b> — +10% HP/ATK, +15% Boss Skill power, −1 cooldown.</div>` : ''}
   ${champ ? `<div class="skill-block champ">
     <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : 'Once per battle'}</span></div>
     <p>${esc(champ.skill.desc)}</p>
@@ -711,7 +716,7 @@ function queueHtml(st) {
     const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
     rows.push(`
       <li class="tq-row ${active ? 'now' : ''} ${u.team === 'enemy' ? 'foe' : ''}" style="--tc:${TYPES[b.type].color}">
-        ${medallion(u.bossId, 'xs')}
+        ${medallion(u.bossId, 'xs', !!u.ascended)}
         <span class="tq-name">${esc(b.name)}</span>
         <span class="tq-hp"><i style="width:${pct}%"></i></span>
         <span class="tq-spd">${u.spd}</span>
@@ -1107,8 +1112,9 @@ function renderResult(result, summary, st) {
     const complete = Save.isCampaignComplete(app.save);
     const gains = (summary ? summary.linkGains : []).map((g) => {
       const b = BOSSES[g.bossId];
-      const up = g.after > g.before ? `+${g.after - g.before}` : 'max';
-      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm')}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em></span></li>`;
+      const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
+      const up = justAscended ? 'ASCENDED ★' : g.after > g.before ? `+${g.after - g.before}` : 'max';
+      return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm', g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em></span></li>`;
     }).join('');
     const newBoss = summary && summary.newBoss ? BOSSES[summary.newBoss] : null;
     el.innerHTML = `

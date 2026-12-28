@@ -3,7 +3,7 @@
 
 import {
   BOSSES, CHAMPION_BY_ID, STAGES, STAGE_BY_ID, TYPES,
-  typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID,
+  typeMult, MAP_W, MAP_H, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX,
 } from './data.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -99,10 +99,23 @@ function tickStatuses(u) {
 // ---------------------------------------------------------------------------
 // Stats a boss will have in battle. Link (0-100) adds up to +40% HP and ATK for
 // player units; stage `scale` does the same for enemies. DEF/SPD are fixed.
+// At Link 100 the boss is Ascended: another +10% HP/ATK and an upgraded skill.
 export function playerStats(bossId, link = 0) {
   const b = BOSSES[bossId];
   const mul = 1 + (link / 100) * 0.4;
-  return { hp: Math.round(b.hp * mul), atk: Math.round(b.atk * mul), def: b.def, spd: b.spd, move: b.move, range: b.range };
+  let hp = Math.round(b.hp * mul);
+  let atk = Math.round(b.atk * mul);
+  if (link >= LINK_MAX) {
+    hp = Math.round(hp * ASCENSION.hpAtkMult);
+    atk = Math.round(atk * ASCENSION.hpAtkMult);
+  }
+  return { hp, atk, def: b.def, spd: b.spd, move: b.move, range: b.range };
+}
+
+// Effective Boss Skill power for a unit (Ascended units hit 15% harder).
+export function skillPowerOf(u) {
+  const skill = BOSSES[u.bossId].skill;
+  return skill.power * (u.ascended ? ASCENSION.powerMult : 1);
 }
 
 export function makeUnit({ uid, bossId, championId = null, relicId = null, team, x, y, link = 0, scale = 1, isBoss = false }) {
@@ -116,18 +129,21 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, team,
     };
   // Relics are player-only loadout items applied on top of Link stats.
   const relic = team === 'player' && relicId ? RELIC_BY_ID[relicId] : null;
-  let skillCdMax = b.skill.cd;
+  const ascended = team === 'player' && link >= LINK_MAX;
+  let skillCdMax = b.skill.cd - (ascended ? ASCENSION.cdReduction : 0);
   if (relic) {
     if (relic.hp) stats.hp += relic.hp;
     if (relic.atk) stats.atk += relic.atk;
     if (relic.def) stats.def += relic.def;
     if (relic.move) stats.move += relic.move;
     if (relic.range) stats.range += relic.range;
-    if (relic.cd) skillCdMax = Math.max(1, skillCdMax - relic.cd);
+    if (relic.cd) skillCdMax -= relic.cd;
   }
+  skillCdMax = Math.max(1, skillCdMax);
   return {
     uid, bossId, name: b.name, epithet: b.epithet, type: b.type,
     championId, relicId: relic ? relic.id : null, team, x, y,
+    ascended,
     hp: stats.hp, maxHp: stats.hp,
     atk: stats.atk, def: stats.def, spd: stats.spd,
     move: stats.move, range: stats.range,
@@ -867,8 +883,9 @@ export function useBossSkill(state, uid, tile) {
   const origin = { x: u.x, y: u.y };
   const statuses = skillStatuses(skill);
   let drained = 0;
+  const power = skillPowerOf(u);
   for (const t of targets) {
-    const res = damageUnit(state, u, t, skill.power, events);
+    const res = damageUnit(state, u, t, power, events);
     if (res.killed) log(state, `${t.name} falls.`);
     if (skill.drain && res.amount > 0) {
       const before = u.hp;
@@ -896,7 +913,7 @@ export function useBossSkill(state, uid, tile) {
     log(state, `${u.name} drains ${drained} HP.`);
   }
   // Blast/skill areas also chip cracked walls they cover.
-  const wallDmg = Math.max(1, Math.round(effAtk(u) * skill.power * terrainDamageMult(state, u)));
+  const wallDmg = Math.max(1, Math.round(effAtk(u) * power * terrainDamageMult(state, u)));
   for (const wt of skillAreaTilesFrom(state, u, u.x, u.y, tile.x, tile.y)) {
     if (terrainAt(state, wt.x, wt.y) === 'cracked') damageObstacle(state, wt.x, wt.y, wallDmg, events);
   }
@@ -1037,9 +1054,9 @@ export function previewAttack(state, uid, targetUid) {
 export function previewSkill(state, uid, tile) {
   const u = getUnit(state, uid);
   if (!u) return [];
-  const skill = BOSSES[u.bossId].skill;
+  const power = skillPowerOf(u);
   return skillHitsFrom(state, u, u.x, u.y, tile.x, tile.y)
-    .map(t => makePreview(state, u, t, skill.power));
+    .map(t => makePreview(state, u, t, power));
 }
 
 export function previewChampionSkill(state, uid) {

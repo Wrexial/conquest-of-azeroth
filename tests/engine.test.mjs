@@ -2049,3 +2049,58 @@ test('relics: equipped relics modify stats, cooldown, range/move and Vampiric Fa
   assert.equal(att.hp, 10 + heal);
   assert.ok(ev2.some(e => e.type === 'heal' && e.uid === 'p0' && e.amount === heal));
 });
+
+// ---------------------------------------------------------------------------
+// v0.9: ascension at Link 100
+// ---------------------------------------------------------------------------
+test('ascension: Link 100 grants +10% HP/ATK, +15% Boss Skill power and −1 cooldown (stacks with relics)', () => {
+  const expectedHp = Math.round(Math.round(BOSSES.patchwerk.hp * 1.4) * 1.1);
+  const expectedAtk = Math.round(Math.round(BOSSES.patchwerk.atk * 1.4) * 1.1);
+  assert.equal(R.playerStats('patchwerk', 100).hp, expectedHp);
+  assert.equal(R.playerStats('patchwerk', 100).atk, expectedAtk);
+
+  const s99 = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null }], linkMap: { patchwerk: 99 } });
+  const s100 = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null }], linkMap: { patchwerk: 100 } });
+  const u99 = R.getUnit(s99, 'p0');
+  const u100 = R.getUnit(s100, 'p0');
+  assert.equal(u99.ascended, false);
+  assert.equal(u100.ascended, true);
+  assert.equal(u100.maxHp, expectedHp);
+  assert.equal(u99.skillCdMax, BOSSES.patchwerk.skill.cd);
+  assert.equal(u100.skillCdMax, BOSSES.patchwerk.skill.cd - 1);
+
+  // Stacks with Timeless Hourglass but never drops below 1.
+  const sRelic = R.createBattle({
+    stageId: 'molten-core',
+    squad: [{ bossId: 'patchwerk', championId: null, relicId: 'hourglass' }],
+    linkMap: { patchwerk: 100 },
+  });
+  assert.equal(R.getUnit(sRelic, 'p0').skillCdMax, 1);
+
+  // Skill power +15% is reflected in both previews and real damage.
+  const scenario = (link) => {
+    const s = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'ragnaros', championId: null }], linkMap: { ragnaros: link } });
+    noStatuses(s);
+    const u = R.getUnit(s, 'p0');
+    u.atk = 20; // normalise ATK so only the skill power differs
+    place(s, 'p0', 4, 8);
+    const target = place(s, 'e1', 5, 8);
+    target.maxHp = 200; target.hp = 200;
+    place(s, 'e0', 8, 0); place(s, 'e2', 8, 1);
+    R._debugSetActive(s, 'p0');
+    const preview = R.previewSkill(s, 'p0', { x: 5, y: 8 }).find(p => p.uid === 'e1');
+    const ev = R.useBossSkill(s, 'p0', { x: 5, y: 8 });
+    const dmg = ev.find(e => e.type === 'damage' && e.uid === 'e1');
+    return { u, preview, dmg, cd: u.skillCd, cdMax: u.skillCdMax };
+  };
+  const low = scenario(0);
+  const high = scenario(100);
+  assert.equal(low.u.ascended, false);
+  assert.equal(high.u.ascended, true);
+  const mitigation = 1 - BOSSES.flamewaker.def / (BOSSES.flamewaker.def + 40);
+  assert.equal(low.dmg.amount, Math.round(20 * 1.8 * mitigation));
+  assert.equal(high.dmg.amount, Math.round(20 * 1.8 * 1.15 * mitigation));
+  assert.equal(high.preview.amount, high.dmg.amount, 'preview includes the ascension bonus');
+  assert.equal(low.cd, 3);
+  assert.equal(high.cd, 2, 'using the skill starts the ascended cooldown');
+});

@@ -596,6 +596,20 @@ export class BattleView {
       // spent units fade back
       ctx.globalAlpha = u.acted ? 0.55 : u.moved ? 0.85 : 1;
 
+      // ascended halo
+      if (u.ascended) {
+        ctx.strokeStyle = 'rgba(255,226,138,.75)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 25.4, 0, TAU);
+        ctx.stroke();
+        ctx.fillStyle = '#ffe28a';
+        ctx.font = "700 13px Georgia, 'Times New Roman', serif";
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★', cx - 15, cy - 15);
+      }
+
       // body backing (element-colour rim visible around the portrait)
       const g = ctx.createLinearGradient(cx - 18, cy - 22, cx + 18, cy + 22);
       g.addColorStop(0, shade(tc, 0.28));

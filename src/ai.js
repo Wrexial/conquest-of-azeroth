@@ -7,7 +7,7 @@ import {
   DIRS, key, inBounds, terrainAt, blocksMovement, reachableTiles, attackTargetsFrom,
   skillTargetsFrom, skillHitsFrom, calcDamage, shieldOf, moveRange,
   enemiesOf, getUnit, objectiveBoss, executeStep, dist, alliesOf, hasStatus,
-  terrainDamageMult,
+  terrainDamageMult, skillPowerOf,
 } from './rules.js';
 
 function effectiveHp(u) {
@@ -139,7 +139,8 @@ export function planAiTurn(state, uid) {
         const hits = skillHitsFrom(state, u, tile.x, tile.y, t.x, t.y);
         if (hits.length === 0) continue;
         let value = 0;
-        for (const h of hits) value += hitValue(u, h, skill.power, skill, state);
+        const spower = skillPowerOf(u);
+        for (const h of hits) value += hitValue(u, h, spower, skill, state);
         // Slight discount: a cooldown skill should be clearly better than a basic attack.
         consider(value * 0.94 - penalty, tile, { type: 'skill', x: t.x, y: t.y });
       }
