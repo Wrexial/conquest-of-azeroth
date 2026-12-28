@@ -245,29 +245,45 @@ async function main() {
     const diffNorm = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').difficulty`);
     if (diffNorm !== 'normal') throw new Error(`difficulty did not return to normal: ${diffNorm}`);
     log('   difficulty toggle: normal -> heroic -> normal (persisted)');
-    const bld = await cdp.eval(`({ cards: document.querySelectorAll('.building-card').length, buttons: document.querySelectorAll('[data-upgrade]').length, disabled: [...document.querySelectorAll('[data-upgrade]')].filter(b => b.disabled).length, renown: document.querySelector('.renown-tag')?.innerText || '' })`);
-    if (bld.cards !== 3 || bld.buttons !== 3 || bld.disabled !== 3 || !/Renown 0/.test(bld.renown)) {
-      throw new Error(`realm upgrades panel wrong on fresh map: ${JSON.stringify(bld)}`);
+    await shot('01-map');
+
+    // Realm & Challenges are modal hubs so the war map stays focused on the campaign.
+    log('1b. Realm hub');
+    await cdp.eval(`document.querySelector('[data-realm]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.realm-modal-card')`), 3000, 'realm modal');
+    await sleep(180);
+    const bld = await cdp.eval(`({ cards: document.querySelectorAll('.realm-modal-card .building-card').length, buttons: document.querySelectorAll('.realm-modal-card [data-upgrade]').length, disabled: [...document.querySelectorAll('.realm-modal-card [data-upgrade]')].filter(b => b.disabled).length, renown: document.querySelector('.realm-modal-card .renown-tag')?.innerText || '', facilities: document.querySelectorAll('.realm-modal-card .realm-card').length })`);
+    if (bld.cards !== 3 || bld.buttons !== 3 || bld.disabled !== 3 || !/Renown 0/.test(bld.renown) || bld.facilities !== 10) {
+      throw new Error(`realm hub wrong on fresh map: ${JSON.stringify(bld)}`);
     }
-    const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.daily-banner'), units: document.querySelectorAll('.daily-unit').length, btn: !!document.querySelector('[data-daily]'), title: document.querySelector('.daily-banner h3')?.innerText || '' })`);
+    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'realm modal close');
+
+    log('1c. Challenges hub');
+    await cdp.eval(`document.querySelector('[data-challenges]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.challenges-modal-card')`), 3000, 'challenges modal');
+    await sleep(180);
+    const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.challenges-modal-card .daily-banner'), units: document.querySelectorAll('.challenges-modal-card .daily-unit').length, btn: !!document.querySelector('.challenges-modal-card [data-daily]'), title: document.querySelector('.challenges-modal-card .daily-banner h3')?.innerText || '' })`);
     if (!dailyInfo.banner || dailyInfo.units !== 4 || !dailyInfo.btn || !dailyInfo.title) {
       throw new Error(`daily trial banner wrong: ${JSON.stringify(dailyInfo)}`);
     }
     log('   daily trial: ' + dailyInfo.title.replace(/\s+/g, ' ').slice(0, 60));
-    const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.trial-card').length, locked: document.querySelectorAll('.trial-card.locked').length })`);
+    const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.challenges-modal-card .trial-card').length, locked: document.querySelectorAll('.challenges-modal-card .trial-card.locked').length })`);
     if (trialsInfo.cards !== 2 || trialsInfo.locked !== 2) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
     log('   side trials: 2 cards shown, both locked on a fresh save');
-    const gauntletInfo = await cdp.eval(`({ banner: !!document.querySelector('.gauntlet-banner'), text: document.querySelector('.gauntlet-banner')?.innerText || '' })`);
+    const gauntletInfo = await cdp.eval(`({ banner: !!document.querySelector('.challenges-modal-card .gauntlet-banner'), text: document.querySelector('.challenges-modal-card .gauntlet-banner')?.innerText || '' })`);
     if (!gauntletInfo.banner || !/endless gauntlet/i.test(gauntletInfo.text) || !/Black Temple/i.test(gauntletInfo.text)) {
       throw new Error(`gauntlet banner wrong on fresh map: ${JSON.stringify(gauntletInfo)}`);
     }
     log('   endless gauntlet: banner shown, locked until Black Temple');
-    const brInfo = await cdp.eval(`({ banner: !!document.querySelector('.bossrush-banner'), text: document.querySelector('.bossrush-banner')?.innerText || '' })`);
+    const brInfo = await cdp.eval(`({ banner: !!document.querySelector('.challenges-modal-card .bossrush-banner'), text: document.querySelector('.challenges-modal-card .bossrush-banner')?.innerText || '' })`);
     if (!brInfo.banner || !/boss rush/i.test(brInfo.text) || !/Dragon Soul/i.test(brInfo.text)) {
       throw new Error(`boss rush banner wrong on fresh map: ${JSON.stringify(brInfo)}`);
     }
     log('   boss rush: banner shown, locked until Dragon Soul');
-    await shot('01-map');
+    await shot('01b-challenges');
+    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'challenges modal close');
 
     // Help modal from the map
     log('2. Help modal');
@@ -613,14 +629,26 @@ async function main() {
       if (saved.renown !== 6 || saved.buildings?.forge !== 0) {
         throw new Error(`Renown should be 6 after two skirmishes + Act 1 clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
       }
-      // Spend Renown on the Forge and confirm it persists.
-      await cdp.eval(`document.querySelector('[data-upgrade="forge"]').click()`);
+      // Spend Renown on the Forge and commission a Kingdom facility (inside the Realm hub).
+      await cdp.eval(`document.querySelector('[data-realm]').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.realm-modal-card')`), 3000, 'realm modal after win');
+      await sleep(180);
+      const realmUi = await cdp.eval(`({ upgrades: document.querySelectorAll('.realm-modal-card [data-upgrade]').length, selects: document.querySelectorAll('.realm-modal-card [data-realm-facility]').length })`);
+      if (realmUi.upgrades !== 3 || realmUi.selects !== 1) throw new Error(`realm hub after Act 1 wrong: ${JSON.stringify(realmUi)}`);
+      await cdp.eval(`document.querySelector('.realm-modal-card [data-upgrade="forge"]').click()`);
       await sleep(220);
       const upgraded = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
       if (upgraded.renown !== 3 || upgraded.buildings?.forge !== 1) {
         throw new Error(`Forge upgrade failed: ${JSON.stringify({ renown: upgraded.renown, buildings: upgraded.buildings })}`);
       }
       log('   realm upgrade: Forge Lv 1 bought for 3 Renown (Renown 6 -> 3)');
+      await cdp.eval(`(() => { const sel = document.querySelector('.realm-modal-card [data-realm-facility="molten-core"]'); sel.value = 'bank'; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+      await sleep(220);
+      const facSaved = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').realmFacilities`);
+      if (!facSaved || facSaved['molten-core'] !== 'bank') throw new Error(`facility commission failed: ${JSON.stringify(facSaved)}`);
+      log('   kingdom facility: Molten Core commissioned Bank (+3 Gold per win)');
+      await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+      await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'realm modal close after win');
 
       // Economy, farming & levelling: victory spoils, then Market & Training.
       const econ0 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
@@ -659,14 +687,6 @@ async function main() {
         throw new Error(`champions should have reached Rank 2 after Act 1: ${JSON.stringify(marketUi.champRanks)}`);
       }
       log('   champion ranks: ' + marketUi.champRanks.join(', '));
-      // Kingdom facility: one cleared act can commission Bank.
-      const facilitySelects = await cdp.eval(`document.querySelectorAll('[data-realm-facility]').length`);
-      if (facilitySelects !== 1) throw new Error(`expected 1 facility select after Act 1, got ${facilitySelects}`);
-      await cdp.eval(`(() => { const sel = document.querySelector('[data-realm-facility="molten-core"]'); sel.value = 'bank'; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-      await sleep(220);
-      const facSaved = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').realmFacilities`);
-      if (!facSaved || facSaved['molten-core'] !== 'bank') throw new Error(`facility commission failed: ${JSON.stringify(facSaved)}`);
-      log('   kingdom facility: Molten Core commissioned Bank (+3 Gold per win)');
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);

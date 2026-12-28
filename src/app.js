@@ -581,7 +581,161 @@ function stageCard(stage) {
   </article>`;
 }
 
-function showMap() {
+// ---------------------------------------------------------------------------
+// War map section builders (shared by the map and its modal hubs)
+// ---------------------------------------------------------------------------
+function dailyBannerHtml(save) {
+  const daily = dailyChallenge(todayKey());
+  const dailyStage = STAGE_BY_ID[daily.stageId];
+  const dailyCleared = !!(save.daily && save.daily.date === daily.dateKey && save.daily.cleared);
+  return `<section class="daily-banner">
+      <div class="daily-info">
+        <p class="kicker">Daily Trial · ${esc(daily.dateKey)}</p>
+        <h3>${esc(dailyStage.name)} <span class="muted small">· ${esc(objectiveShort(dailyStage.objective))} · Link ${daily.link}</span></h3>
+        <div class="daily-squad">${daily.squad.map((p) => `<span class="daily-unit">${medallion(p.bossId, 'sm')}<span>${esc(BOSSES[p.bossId].name)}<em>${esc(CHAMPION_BY_ID[p.championId].name)} · ${esc(CHAMPION_BY_ID[p.championId].skill.name)}</em></span></span>`).join('')}</div>
+      </div>
+      <div class="daily-action">
+        ${dailyCleared ? `<span class="badge done">Cleared today${save.daily.rounds ? ` · ${save.daily.rounds} rounds` : ''}</span>` : '<span class="badge open">Fresh challenge</span>'}
+        <button class="btn ${dailyCleared ? '' : 'primary'}" type="button" data-daily>${dailyCleared ? 'Replay daily' : 'Start daily trial →'}</button>
+        <p class="muted small">${dailyCleared ? 'Renown already claimed today.' : 'First clear today awards +2 Renown.'}</p>
+      </div>
+    </section>`;
+}
+
+function trialsGridHtml(save) {
+  return `<div class="trial-grid">${TRIALS.map((t) => {
+    const unlocked = Save.isTrialUnlocked(save, t.id);
+    const cleared = Save.isTrialCleared(save, t.id);
+    const bossEntry = t.enemies.find((e) => e.isBoss) || t.enemies[0];
+    const tc = TYPES[BOSSES[bossEntry.boss].type].color;
+    return `<article class="trial-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}" style="--tc:${tc}">
+        <div class="trial-top"><span class="stage-num">Trial</span>${cleared ? '<span class="badge done">Cleared</span>' : unlocked ? '<span class="badge open">Open</span>' : '<span class="badge locked">Locked</span>'}</div>
+        <h3>${esc(t.name)}</h3>
+        <p class="region">${esc(t.region)}</p>
+        <div class="trial-facts"><span><b>Objective</b> ${esc(objectiveShort(t.objective))}</span><span><b>Reward</b> +${TRIAL_REWARDS.firstClear} Renown</span></div>
+        ${unlocked
+          ? `<a class="btn small ${cleared ? '' : 'primary'}" href="#/squad/${t.id}">${cleared ? 'Run again' : 'Take the trial →'}</a>`
+          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[t.unlockedBy].name)} to unlock</span>`}
+      </article>`;
+  }).join('')}</div>`;
+}
+
+function gauntletBannerHtml(save) {
+  const unlocked = Save.isGauntletUnlocked(save);
+  const best = save.gauntletBest || 0;
+  return `<section class="daily-banner gauntlet-banner">
+      <div class="daily-info">
+        <p class="kicker">Endless Gauntlet</p>
+        <h3>The Maelstrom Arena <span class="muted small">· Best: ${best} wave${best === 1 ? '' : 's'} cleared</span></h3>
+        <p class="muted small">Survive escalating deterministic waves — each cleared wave pays Gold and XP; a new best adds +2 Renown. The run ends when your warband falls.</p>
+      </div>
+      <div class="daily-action">
+        ${unlocked
+          ? `<a class="btn primary" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet →</a>`
+          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[GAUNTLET_UNLOCK_STAGE].name)} to unlock</span>`}
+      </div>
+    </section>`;
+}
+
+function bossrushBannerHtml(save) {
+  const unlocked = Save.isBossRushUnlocked(save);
+  const best = save.bossRushBest || 0;
+  const cleared = !!save.bossRushCleared;
+  return `<section class="daily-banner bossrush-banner">
+      <div class="daily-info">
+        <p class="kicker">Boss Rush</p>
+        <h3>The Maelstrom Arena <span class="muted small">· Best: ${best} / ${BOSSRUSH_TOTAL} bosses${cleared ? ' · Cleared' : ''}</span></h3>
+        <p class="muted small">Every act master returns back-to-back in one battle with no healing between bosses. Each boss defeated pays Gold and XP; clearing the whole rush awards +5 Renown.</p>
+      </div>
+      <div class="daily-action">
+        ${unlocked
+          ? `<a class="btn primary" href="#/squad/${BOSSRUSH_ID}">Enter Boss Rush →</a>`
+          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[BOSSRUSH_UNLOCK_STAGE].name)} to unlock</span>`}
+      </div>
+    </section>`;
+}
+
+function buildingGridHtml(save) {
+  return `<div class="building-grid">${BUILDINGS.map((b) => {
+    const lvl = save.buildings ? (save.buildings[b.id] || 0) : 0;
+    const cost = Save.buildingCost(save, b.id);
+    const affordable = cost !== null && (save.renown || 0) >= cost;
+    const pips = Array.from({ length: b.maxLevel }, (_, i) => `<span class="pip ${i < lvl ? 'on' : ''}"></span>`).join('');
+    const now = lvl > 0 ? `+${lvl * b.per} ${b.stat}` : 'No bonus yet';
+    return `<article class="building-card ${lvl > 0 ? 'built' : ''}">
+        <div class="b-head"><h3>${esc(b.name)}</h3><div class="b-pips" aria-label="Level ${lvl} of ${b.maxLevel}">${pips}</div></div>
+        <p class="muted small">${esc(b.desc)}</p>
+        <div class="b-foot">
+          <span class="b-now">${now}</span>
+          ${cost === null
+            ? '<span class="badge done">Max level</span>'
+            : `<button class="btn small" type="button" data-upgrade="${b.id}"${affordable ? '' : ' disabled'} title="Costs ${cost} Renown">Upgrade · ${cost} Renown</button>`}
+        </div>
+      </article>`;
+  }).join('')}</div>`;
+}
+
+function realmFacilitiesHtml(save) {
+  const realmTotals = Save.realmFacilityTotals(save);
+  return `<p class="muted small realm-summary">Active bonuses: +${realmTotals.gold} Gold · +${realmTotals.produce} Produce · +${realmTotals.xp} XP · +${realmTotals.link} Link per relevant victory.</p>
+    <div class="realm-grid">${STAGES.map((st) => {
+      const cleared = save.cleared.includes(st.id);
+      const current = (save.realmFacilities && save.realmFacilities[st.id]) || '';
+      const options = [`<option value="">— no facility —</option>`, ...REALM_FACILITIES.map((f) => `<option value="${f.id}"${current === f.id ? ' selected' : ''}>${esc(f.name)} — ${esc(f.desc)}</option>`)].join('');
+      return `<article class="realm-card ${cleared ? '' : 'locked'}">
+        <div class="realm-head"><b>${esc(st.name)}</b>${cleared ? '<span class="badge done">Cleared</span>' : '<span class="badge locked">Locked</span>'}</div>
+        ${cleared ? `<select data-realm-facility="${st.id}" aria-label="Kingdom facility for ${esc(st.name)}">${options}</select>` : '<p class="muted small">Clear this act to commission a facility.</p>'}
+      </article>`;
+    }).join('')}</div>`;
+}
+
+function openChallenges() {
+  const modal = $('#modal');
+  if (!modal) return;
+  const save = app.save;
+  modal.innerHTML = `
+  <div class="modal-card challenges-modal-card" role="dialog" aria-modal="true" aria-label="Challenges">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
+    <h2>Challenges</h2>
+    <p class="muted small">Optional modes and daily trials — separate from the campaign acts.</p>
+    <div class="challenge-stack">
+      ${dailyBannerHtml(save)}
+      <h3 class="modal-subhead">Side trials</h3>
+      ${trialsGridHtml(save)}
+      ${gauntletBannerHtml(save)}
+      ${bossrushBannerHtml(save)}
+    </div>
+  </div>`;
+  modal.classList.add('open');
+  const dailyBtn = modal.querySelector('[data-daily]');
+  if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(dailyChallenge(todayKey())));
+}
+
+function openRealm() {
+  const modal = $('#modal');
+  if (!modal) return;
+  const save = app.save;
+  modal.innerHTML = `
+  <div class="modal-card realm-modal-card" role="dialog" aria-modal="true" aria-label="Realm Management">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
+    <h2>Realm Management</h2>
+    <p class="muted small"><span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span></p>
+    <h3 class="modal-subhead">Realm upgrades <span class="muted small">— spend Renown earned in battle</span></h3>
+    ${buildingGridHtml(save)}
+    <h3 class="modal-subhead">Kingdom facilities <span class="muted small">— each cleared act commissions one facility</span></h3>
+    ${realmFacilitiesHtml(save)}
+  </div>`;
+  modal.classList.add('open');
+  const rerender = () => { showMap(true); openRealm(); };
+  modal.querySelectorAll('[data-upgrade]').forEach((btn) => {
+    btn.addEventListener('click', () => { if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) rerender(); });
+  });
+  modal.querySelectorAll('[data-realm-facility]').forEach((sel) => {
+    sel.addEventListener('change', () => { if (Save.setRealmFacility(app.save, sel.dataset.realmFacility, sel.value)) rerender(); });
+  });
+}
+
+function showMap(preserveScroll = false) {
   const save = app.save;
   const clearedCount = save.cleared.length;
   const nextStage = STAGES.find((s) => Save.isActUnlocked(save, s.id) && !Save.isStageCleared(save, s.id));
@@ -611,9 +765,9 @@ function showMap() {
   const bossrushUnlocked = Save.isBossRushUnlocked(save);
   const bossrushBest = save.bossRushBest || 0;
   const bossrushCleared = !!save.bossRushCleared;
+  const trialsClearedCount = TRIALS.filter((t) => Save.isTrialCleared(save, t.id)).length;
   const medals = Save.medalStatus(save);
   const medalEarned = medals.filter((m) => m.earned).length;
-  const realmTotals = Save.realmFacilityTotals(save);
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
 
@@ -622,18 +776,20 @@ function showMap() {
     <div class="hero">
       <p class="kicker">A tactical boss-battler</p>
       <h1>Conquest of Azeroth</h1>
-      <p class="lede">You are a commander who has learned to bind raid bosses to your banner. Defeat each realm's master, break their bond, and press them into your own warband. Every boss has one element, one signature skill, and one weakness — learn the cycle and the realms fall in order.</p>
+      <p class="lede">Bind the raid bosses of Azeroth to your banner. Clear each realm's skirmishes and masters, grow your warband, and unite all ${STAGES.length} acts.</p>
       <div class="hero-actions">
         ${nextStage
           ? `<a class="btn primary big" href="${nextHref}">${esc(nextLabel)} →</a>`
           : (Save.canBeginNewGamePlus(save)
             ? `<button class="btn primary big" type="button" data-ngplus>Begin New Game+ ${ngPlus + 1} →</button><span class="complete-pill">All ${STAGES.length} acts cleared</span>`
             : `<span class="complete-pill">All ${STAGES.length} acts cleared · NG+${ngPlus} max</span>`)}
-        <button class="btn" type="button" data-help>How to play</button>
-        <button class="btn" type="button" data-codex>Boss codex</button>
+        <button class="btn" type="button" data-challenges>Challenges</button>
+        <button class="btn" type="button" data-realm>Realm</button>
         <button class="btn" type="button" data-market>Market &amp; Training</button>
+        <button class="btn" type="button" data-codex>Boss codex</button>
         <button class="btn" type="button" data-chronicle>Chronicle</button>
         <button class="btn" type="button" data-medals>Medals ${medalEarned}/${medals.length}</button>
+        <button class="btn ghost" type="button" data-help>How to play</button>
       </div>
       <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared${ngPlus > 0 ? ` · <span class="ng-tag">NG+${ngPlus}</span>` : ''} · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete && ngPlus === 0 ? ' · the realms are yours' : ''}</p>
       <div class="difficulty-row">
@@ -646,92 +802,13 @@ function showMap() {
     <h2 class="section-title">The campaign</h2>
     <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>
 
-    <section class="daily-banner">
-      <div class="daily-info">
-        <p class="kicker">Daily Trial · ${esc(daily.dateKey)}</p>
-        <h3>${esc(dailyStage.name)} <span class="muted small">· ${esc(objectiveShort(dailyStage.objective))} · Link ${daily.link}</span></h3>
-        <div class="daily-squad">${daily.squad.map((p) => `<span class="daily-unit">${medallion(p.bossId, 'sm')}<span>${esc(BOSSES[p.bossId].name)}<em>${esc(CHAMPION_BY_ID[p.championId].name)} · ${esc(CHAMPION_BY_ID[p.championId].skill.name)}</em></span></span>`).join('')}</div>
-      </div>
-      <div class="daily-action">
-        ${dailyCleared ? `<span class="badge done">Cleared today${save.daily.rounds ? ` · ${save.daily.rounds} rounds` : ''}</span>` : '<span class="badge open">Fresh challenge</span>'}
-        <button class="btn ${dailyCleared ? '' : 'primary'}" type="button" data-daily>${dailyCleared ? 'Replay daily' : 'Start daily trial →'}</button>
-        <p class="muted small">${dailyCleared ? 'Renown already claimed today.' : 'First clear today awards +2 Renown.'}</p>
-      </div>
+    <section class="map-glance" aria-label="Challenges at a glance">
+      <div class="glance-item"><span class="kicker">Daily Trial</span><b>${esc(dailyStage.name)}</b><span class="muted small">${dailyCleared ? 'Cleared today' : 'Fresh challenge'}</span></div>
+      <div class="glance-item"><span class="kicker">Side trials</span><b>${trialsClearedCount} / ${TRIALS.length} cleared</b><span class="muted small">Escape · Protect</span></div>
+      <div class="glance-item"><span class="kicker">Endless Gauntlet</span><b>Best ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'}</b><span class="muted small">${gauntletUnlocked ? 'Open' : 'Locked'}</span></div>
+      <div class="glance-item"><span class="kicker">Boss Rush</span><b>Best ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses</b><span class="muted small">${bossrushCleared ? 'Cleared' : bossrushUnlocked ? 'Open' : 'Locked'}</span></div>
+      <button class="btn small primary" type="button" data-challenges>Open challenges →</button>
     </section>
-
-    <h2 class="section-title">Side trials <span class="muted">— special objectives, unlocked by campaign acts</span></h2>
-    <div class="trial-grid">${TRIALS.map((t) => {
-      const unlocked = Save.isTrialUnlocked(save, t.id);
-      const cleared = Save.isTrialCleared(save, t.id);
-      const bossEntry = t.enemies.find((e) => e.isBoss) || t.enemies[0];
-      const tc = TYPES[BOSSES[bossEntry.boss].type].color;
-      return `<article class="trial-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}" style="--tc:${tc}">
-        <div class="trial-top"><span class="stage-num">Trial</span>${cleared ? '<span class="badge done">Cleared</span>' : unlocked ? '<span class="badge open">Open</span>' : '<span class="badge locked">Locked</span>'}</div>
-        <h3>${esc(t.name)}</h3>
-        <p class="region">${esc(t.region)}</p>
-        <div class="trial-facts"><span><b>Objective</b> ${esc(objectiveShort(t.objective))}</span><span><b>Reward</b> +${TRIAL_REWARDS.firstClear} Renown</span></div>
-        ${unlocked
-          ? `<a class="btn small ${cleared ? '' : 'primary'}" href="#/squad/${t.id}">${cleared ? 'Run again' : 'Take the trial →'}</a>`
-          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[t.unlockedBy].name)} to unlock</span>`}
-      </article>`;
-    }).join('')}</div>
-
-    <section class="daily-banner gauntlet-banner">
-      <div class="daily-info">
-        <p class="kicker">Endless Gauntlet</p>
-        <h3>The Maelstrom Arena <span class="muted small">· Best: ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'} cleared</span></h3>
-        <p class="muted small">Survive escalating deterministic waves — each cleared wave pays Gold and XP; a new best adds +2 Renown. The run ends when your warband falls.</p>
-      </div>
-      <div class="daily-action">
-        ${gauntletUnlocked
-          ? `<a class="btn primary" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet →</a>`
-          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[GAUNTLET_UNLOCK_STAGE].name)} to unlock</span>`}
-      </div>
-    </section>
-
-    <section class="daily-banner bossrush-banner">
-      <div class="daily-info">
-        <p class="kicker">Boss Rush</p>
-        <h3>The Maelstrom Arena <span class="muted small">· Best: ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses${bossrushCleared ? ' · Cleared' : ''}</span></h3>
-        <p class="muted small">Every act master returns back-to-back in one battle with no healing between bosses. Each boss defeated pays Gold and XP; clearing the whole rush awards +5 Renown.</p>
-      </div>
-      <div class="daily-action">
-        ${bossrushUnlocked
-          ? `<a class="btn primary" href="#/squad/${BOSSRUSH_ID}">Enter Boss Rush →</a>`
-          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[BOSSRUSH_UNLOCK_STAGE].name)} to unlock</span>`}
-      </div>
-    </section>
-
-    <h2 class="section-title">Realm upgrades <span class="muted">— spend Renown earned in battle</span></h2>
-    <div class="building-grid">${BUILDINGS.map((b) => {
-      const lvl = save.buildings ? (save.buildings[b.id] || 0) : 0;
-      const cost = Save.buildingCost(save, b.id);
-      const affordable = cost !== null && (save.renown || 0) >= cost;
-      const pips = Array.from({ length: b.maxLevel }, (_, i) => `<span class="pip ${i < lvl ? 'on' : ''}"></span>`).join('');
-      const now = lvl > 0 ? `+${lvl * b.per} ${b.stat}` : 'No bonus yet';
-      return `<article class="building-card ${lvl > 0 ? 'built' : ''}">
-        <div class="b-head"><h3>${esc(b.name)}</h3><div class="b-pips" aria-label="Level ${lvl} of ${b.maxLevel}">${pips}</div></div>
-        <p class="muted small">${esc(b.desc)}</p>
-        <div class="b-foot">
-          <span class="b-now">${now}</span>
-          ${cost === null
-            ? '<span class="badge done">Max level</span>'
-            : `<button class="btn small" type="button" data-upgrade="${b.id}"${affordable ? '' : ' disabled'} title="Costs ${cost} Renown">Upgrade · ${cost} Renown</button>`}
-        </div>
-      </article>`;
-    }).join('')}</div>
-
-    <h2 class="section-title">Kingdom facilities <span class="muted">— each cleared act commissions one facility</span></h2>
-    <p class="muted small realm-summary">Active bonuses: +${realmTotals.gold} Gold · +${realmTotals.produce} Produce · +${realmTotals.xp} XP · +${realmTotals.link} Link per relevant victory.</p>
-    <div class="realm-grid">${STAGES.map((st) => {
-      const cleared = save.cleared.includes(st.id);
-      const current = (save.realmFacilities && save.realmFacilities[st.id]) || '';
-      const options = [`<option value="">— no facility —</option>`, ...REALM_FACILITIES.map((f) => `<option value="${f.id}"${current === f.id ? ' selected' : ''}>${esc(f.name)} — ${esc(f.desc)}</option>`)].join('');
-      return `<article class="realm-card ${cleared ? '' : 'locked'}">
-        <div class="realm-head"><b>${esc(st.name)}</b>${cleared ? '<span class="badge done">Cleared</span>' : '<span class="badge locked">Locked</span>'}</div>
-        ${cleared ? `<select data-realm-facility="${st.id}" aria-label="Kingdom facility for ${esc(st.name)}">${options}</select>` : '<p class="muted small">Clear this act to commission a facility.</p>'}
-      </article>`;
-    }).join('')}</div>
 
     <h2 class="section-title">Your warband <span class="muted">— Link rises each time a boss wins a battle</span></h2>
     <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
@@ -739,7 +816,7 @@ function showMap() {
       ? `<p class="hint muted small">Defeat an act's master to bind them. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
       : ''}
   </section>`;
-  window.scrollTo(0, 0);
+  if (!preserveScroll) window.scrollTo(0, 0);
   const screen = $('.map-screen');
   if (screen) {
     screen.querySelectorAll('[data-diff]').forEach((btn) => {
@@ -751,22 +828,10 @@ function showMap() {
         showMap();
       });
     });
-    screen.querySelectorAll('[data-upgrade]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) showMap();
-      });
-    });
-    const dailyBtn = screen.querySelector('[data-daily]');
-    if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
-    screen.querySelectorAll('[data-realm-facility]').forEach((sel) => {
-      sel.addEventListener('change', () => {
-        if (Save.setRealmFacility(app.save, sel.dataset.realmFacility, sel.value)) showMap();
-      });
-    });
     const ngBtn = screen.querySelector('[data-ngplus]');
     if (ngBtn) ngBtn.addEventListener('click', () => {
       const next = ngPlus + 1;
-      if (!window.confirm(`Begin New Game+ ${next}? Enemy power rises by +15% per NG+ level and the acts lock again, but you keep every boss, Link, level, relic, upgrade and resource.`)) return;
+      if (!window.confirm(`Begin New Game+ ${next}? Enemy power rises by +15% per NG+ level, NG+ affixes activate, and the acts lock again, but you keep every boss, Link, level, relic, upgrade and resource.`)) return;
       if (Save.beginNewGamePlus(app.save)) {
         app.squad = [];
         app.squadStageId = null;
@@ -2372,6 +2437,8 @@ export function initApp() {
     else if (e.target.closest('[data-market]')) openMarket();
     else if (e.target.closest('[data-chronicle]')) openChronicle();
     else if (e.target.closest('[data-medals]')) openMedals();
+    else if (e.target.closest('[data-challenges]')) openChallenges();
+    else if (e.target.closest('[data-realm]')) openRealm();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();
