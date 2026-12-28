@@ -26,6 +26,9 @@ const PROGRESSION = {
   'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
   'ruby-sanctum': ['deathwing', 'cthun', 'yogg', 'kiljaeden'],
   'emerald-nightmare': ['halion', 'deathwing', 'cthun', 'yogg'],
+  'blackrock-foundry': ['thunderaan', 'lichking', 'sindragosa', 'deathwing'],
+  'scarlet-monastery': ['patchwerk', 'blackhand', 'ragnaros', 'thunderaan'],
+  'naxxramas': ['ragnaros', 'deathwing', 'halion', 'lichking'],
 };
 
 const W = (s, n) => String(s).padEnd(n);

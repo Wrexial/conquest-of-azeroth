@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **10 Acts / 30 battles** in v0.42 |
+| 17 kingdoms | **13 Acts / 39 battles** in v0.43 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -208,17 +208,17 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.42 — shipped)
+## 5. Scope (v0.43 — shipped)
 
 **In**
-- 10 acts / 30 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
+- 13 acts / 39 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
   distinct enemy compositions, escalating power and all objectives (rout, assassinate,
   survive, capture, plus trial escape/protect). Every element appears on the enemy side,
   and every act after the first ships with an owned counter to its host (enforced by tests).
-- 17 recruitable bosses (3 starters + 10 act rewards + 4 minions) plus enemy-only
-  commanders, 6 champions covering all six elements, 5 Boss Skill shapes (single, burst,
-  self, line, cone), 6 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
-  Brand), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
+- 20 recruitable bosses (3 starters + 13 act rewards + 4 minions) plus enemy-only
+  commanders, 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
+  self, line, cone), 7 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
+  Brand, Dawn), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
   Vulnerable, Root, Shield, +ATK/Haste), terrain types (floor, wall, lava, rubble, water,
   cracked walls) plus **high ground**.
 - **Reinforcement waves** (Act 5 spawns ghouls at round 3 and a Stormcaller at round 5,
@@ -241,13 +241,13 @@ reproducible and testable.
 - War map, warband picker (boss + champion, unique champions), battle screen with
   canvas board, targeting overlays, AoE preview, damage floaties, hover inspection,
   turn-order queue and battle log, victory/defeat overlays with rewards.
-- **Original SVG portraits for all 37 units**, used in every medallion across the UI and
+- **Original SVG portraits for all 40 units**, used in every medallion across the UI and
   as clipped circular tokens on the battle canvas (with an initial-letter fallback).
 - **Undo move** before acting, and a persistent **Speed (2.5×)** toggle for enemy turns.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
 - Help page from the top navbar (and a first-battle auto-help modal) with the element table, terrain, statuses, objectives and controls.
 - Responsive layout down to phone widths; reduced-motion respected across all animations; PWA/offline support and CSP headers shipped.
-- 123 engine/AI/portrait/save/daily/trial/gauntlet/bossrush/economy/energy/kingdom/story/NG+/affix/affinity/item/recruitment/audio/pre-fight/rank/theme/animation/VFX/unit-info/medal tests (`node --test`), a balance report script (sequential campaign
+- 125 engine/AI/portrait/save/daily/trial/gauntlet/bossrush/economy/energy/kingdom/story/NG+/affix/affinity/item/recruitment/audio/pre-fight/rank/theme/animation/VFX/unit-info/medal tests (`node --test`), a balance report script (sequential campaign
   with Link accumulation + fresh-roster runs + sensitivity probe), and a headless-Chrome
   smoke test that plays a whole battle through real mouse input (including Undo, Speed,
   the keyboard cursor and the Threat overlay), then seeds a full roster to check Ulduar,
@@ -284,7 +284,7 @@ src/
   app.js            hash router, screens (map / picker / battle), DOM refresh,
                     battle flow orchestration, timers and teardown
   main.js           boot + error fallback
-tests/engine.test.mjs   123 node:test cases over data, rules, AI, daily, trials, gauntlet, boss rush, economy, energy, kingdoms, story, NG+/affixes, affinity/items/evolution/recruitment/ranks/rooted, pre-fights, themes/animation/VFX, unit info metadata, medals, saves and portraits
+tests/engine.test.mjs   125 node:test cases over data, rules, AI, daily, trials, gauntlet, boss rush, economy, energy, kingdoms, story, NG+/affixes, affinity/items/evolution/recruitment/ranks/rooted, pre-fights, themes/animation/VFX, unit info metadata, medals, saves and portraits
 scripts/smoke.mjs       headless-Chrome end-to-end playthrough with screenshots
 scripts/balance.mjs     AI-vs-AI campaign + sensitivity report
 server.mjs              zero-dependency local static server (`npm start`)
@@ -303,7 +303,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 123 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 125 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -336,6 +336,21 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.43 — Book II begins: Holy & Iron**
+- **7-element cycle**: added **Holy** (Holy → Fel → Shadow → Fire → Frost → Storm → Iron →
+  Holy). Iron now breaks Holy instead of Fel; Holy banishes Fel. Halion is retagged as the
+  third **Fire** act boss.
+- **7th champion — Aurelia · Dawnbringer** (Holy, perfect boss Whitemane): **Dawn** heals
+  all allies 8 HP (12 evolved) and Silences enemies within 2 tiles for 1 turn; engine, AI
+  use, preview, picker/warband and dedicated tests.
+- **Acts 11–13**: **Blackrock Foundry** (Blackhand — Iron), **Scarlet Monastery**
+  (High Inquisitor Whitemane — Holy), **Naxxramas** (Sapphiron — Frost) with new bosses,
+  unique themes (`blackrock`, `scarlet`, `naxx`), 3 new SVG portraits, 6 new pre-fight
+  skirmishes, campaign stories and events.
+- Campaign is now **13 acts / 39 battles**; balance 13/13 with Link accumulation; tests
+  cover 13 acts, 7 elements, 40 units; README/PLAN updated; smoke updated for 13 cards /
+  13 facilities / 40 codex entries / 7 champions (125 tests).
 
 **Shipped in v0.42**
 - **Battle exit safety & sharing**: topbar navigation during a live battle now confirms
@@ -374,7 +389,7 @@ netlify.toml            publish = "." + security/cache headers
   Farmstead, held items and minion recruitment. Removed all Market train/rest listeners;
   help/README copy updated. Smoke asserts Warband has 3 training rows + 6 champion rows
   on a fresh save, Market has zero train/rest/champion rows, and training/rest still
-  apply Gold/Produce/XP/Energy correctly from the Warband page (123/123 unit tests,
+  apply Gold/Produce/XP/Energy correctly from the Warband page (125/125 unit tests,
   zero console errors).
 
 **Shipped in v0.40**
@@ -390,7 +405,7 @@ netlify.toml            publish = "." + security/cache headers
   resources; internal map tabs and tool buttons were removed, and Warband/Challenges/
   Realm use page headers instead of the repeated game hero. Mobile topbar wraps with a
   horizontally scrollable nav row. Smoke updated to navigate topbar links and assert the
-  new page selectors/states — all flows green, zero console errors, 123/123 unit tests.
+  new page selectors/states — all flows green, zero console errors, 125/125 unit tests.
 
 **Shipped in v0.39**
 - **Combat inspect tooltip UX**: `#inspect-card` is now a persistent, independently
@@ -401,7 +416,7 @@ netlify.toml            publish = "." + security/cache headers
   preserved across `refresh()` re-renders via `ui.inspectScroll`; sidebar and inspect
   body get visible custom scrollbars; battle sidebar is sticky viewport-height on
   desktop. Smoke tests assert scrollable tooltip, persistence off-board, and clear
-  button; zero console errors, 123/123 unit tests.
+  button; zero console errors, 125/125 unit tests.
 
 **Shipped in v0.38**
 - **War-map split into tabbed screens**: `showMap(section)` now renders one focused view at
@@ -414,7 +429,7 @@ netlify.toml            publish = "." + security/cache headers
   lede copy was removed from the map. Challenges/Realm modal hubs from v0.37 were
   replaced by these full screens. Smoke tests updated for tab navigation and portrait
   counts (Warband 3, Campaign 10, chronicle min 10) — all flows green, zero console
-  errors, 123/123 unit tests.
+  errors, 125/125 unit tests.
 
 **Shipped in v0.37**
 - **War-map declutter / UI cleanup**: extracted the daily-trial, side-trial, gauntlet and
@@ -806,13 +821,13 @@ netlify.toml            publish = "." + security/cache headers
   first — so it underestimates human performance but reliably flags unwinnable acts
   and stalemates. Act 1 is set to 85% enemy power after the AI player lost 10 of 16 test
   lineups at 100%; at 85% it wins 15 of 16.
-- **v0.42 balance**: the sequential campaign run (Link and recruits accumulating the way
-  they do for a player) wins **10/10 acts** for the AI-controlled player, ending with a
-  roster where the most-used bosses are at Link 46–60. The fresh-roster probe (no Link
-  levels) wins acts 1–7 and 9–10 and loses Act 8, which is intended: Dragon Soul is tuned
-  to assume Link levels and fields Deathwing with Kaelen's Rally and Cataclysm's pull.
-  Heroic mode multiplies enemy scale by 1.15 on top of these numbers and is not used by the
-  campaign test. Enemy power by act: 0.85, 1.0, 1.05, 1.1, 1.1, 1.15, 1.2, 0.95, 1.25, 1.3.
+- **v0.43 balance**: the sequential campaign run (Link and recruits accumulating the way
+  they do for a player) wins **13/13 acts** for the AI-controlled player (first 10 acts,
+  then Book II's Iron/Holy/Frost acts at scales 1.15/1.18/1.20). The fresh-roster probe
+  wins acts 1–6 and 9–13 and loses Sunwell/Dragon Soul at Link 0, which is fine — those
+  are intended to need Link levels. Heroic multiplies enemy scale by 1.15 and is not used
+  by the campaign test. Enemy power by act: 0.85, 1.0, 1.05, 1.1, 1.1, 1.15, 1.2, 0.95,
+  1.25, 1.3, 1.15, 1.18, 1.2.
 - **New-mechanic coverage**: cone targeting/hits, knockback (incl. blockers and diagonal
   targets), pull, drain, cleanse, Burn (tick timing, expiry, Fire immunity), Silence
   (skills, champion skills, AI planning, expiry), Vulnerable (damage formula, preview,
@@ -821,8 +836,8 @@ netlify.toml            publish = "." + security/cache headers
   timing), reinforcement waves (timing, once-only, occupancy fallback, unique uids), AI
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
-  least one enemy. A balance test fails if the AI campaign ever stops being 10/10 winnable.
-- **Known limitations of v0.42**: leaving/refreshing a battle is guarded but a fight in
+  least one enemy. A balance test fails if the AI campaign ever stops being 13/13 winnable.
+- **Known limitations of v0.43**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

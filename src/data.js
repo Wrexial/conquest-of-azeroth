@@ -5,12 +5,13 @@ export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
   frost:  { name: 'Frost',  color: '#7fd8ff', glyph: 'frost',  beats: 'storm',  losesTo: 'fire',   blurb: 'Freezes Storm. Melted by Fire.' },
   storm:  { name: 'Storm',  color: '#f2d24c', glyph: 'storm',  beats: 'iron',   losesTo: 'frost',  blurb: 'Arcs through Iron. Stilled by Frost.' },
-  iron:   { name: 'Iron',   color: '#9aa4b2', glyph: 'iron',   beats: 'fel',    losesTo: 'storm',  blurb: 'Outlasts Fel. Rusted by Storm.' },
-  fel:    { name: 'Fel',    color: '#62d96b', glyph: 'fel',    beats: 'shadow', losesTo: 'iron',   blurb: 'Devours Shadow. Crushed by Iron.' },
+  iron:   { name: 'Iron',   color: '#9aa4b2', glyph: 'iron',   beats: 'holy',   losesTo: 'storm',  blurb: 'Breaks Holy. Rusted by Storm.' },
+  holy:   { name: 'Holy',   color: '#ffe9a8', glyph: 'holy',   beats: 'fel',    losesTo: 'iron',   blurb: 'Banishes Fel. Broken by Iron.' },
+  fel:    { name: 'Fel',    color: '#62d96b', glyph: 'fel',    beats: 'shadow', losesTo: 'holy',   blurb: 'Devours Shadow. Banished by Holy.' },
   shadow: { name: 'Shadow', color: '#b06cf0', glyph: 'shadow', beats: 'fire',   losesTo: 'fel',    blurb: 'Smothers Fire. Devoured by Fel.' },
 };
 
-export const TYPE_ORDER = ['fire', 'frost', 'storm', 'iron', 'fel', 'shadow'];
+export const TYPE_ORDER = ['fire', 'frost', 'storm', 'iron', 'holy', 'fel', 'shadow'];
 
 // Battlefield visual themes: floor/wall palettes and ambient particle styles.
 export const THEMES = {
@@ -25,6 +26,17 @@ export const THEMES = {
   ruby:       { floor: [52, 24, 28], rough: [64, 30, 32], wallTop: '#8a3e44', wallMid: '#5a262c', wallLow: '#341419', accent: '255,110,120', ambient: 'embers' },
   emerald:    { floor: [24, 44, 34], rough: [32, 56, 42], wallTop: '#3f7a56', wallMid: '#284c3a', wallLow: '#162c22', accent: '150,255,190', ambient: 'motes' },
   arena:      { floor: [36, 34, 42], rough: [47, 43, 53], wallTop: '#5c566c', wallMid: '#3b3646', wallLow: '#211e29', accent: '180,170,255', ambient: 'motes' },
+  blackrock:  { floor: [46, 30, 22], rough: [58, 37, 27], wallTop: '#6b3d2a', wallMid: '#43261b', wallLow: '#26150f', accent: '255,140,80', ambient: 'embers' },
+  scarlet:    { floor: [50, 32, 32], rough: [63, 40, 40], wallTop: '#8a4a4a', wallMid: '#5a2e2e', wallLow: '#341a1a', accent: '255,200,150', ambient: 'motes' },
+  naxx:       { floor: [36, 42, 46], rough: [46, 54, 58], wallTop: '#6a7b84', wallMid: '#42505a', wallLow: '#232c33', accent: '200,240,255', ambient: 'snow' },
+  nerub:      { floor: [26, 34, 44], rough: [34, 45, 57], wallTop: '#445b78', wallMid: '#2a3a4e', wallLow: '#16202c', accent: '120,200,255', ambient: 'stars' },
+  valhalla:   { floor: [58, 46, 26], rough: [72, 57, 32], wallTop: '#a58345', wallMid: '#6d562d', wallLow: '#3d3019', accent: '255,235,170', ambient: 'motes' },
+  nexus:      { floor: [24, 40, 54], rough: [32, 52, 68], wallTop: '#3f6d8f', wallMid: '#27475e', wallLow: '#152a38', accent: '140,225,255', ambient: 'snow' },
+  thunder:    { floor: [34, 38, 58], rough: [44, 49, 72], wallTop: '#5b63a0', wallMid: '#3a4170', wallLow: '#202545', accent: '255,235,120', ambient: 'wind' },
+  assembly:   { floor: [38, 40, 42], rough: [49, 52, 55], wallTop: '#6e747a', wallMid: '#444a50', wallLow: '#252a2e', accent: '210,220,230', ambient: 'ash' },
+  sanctum:    { floor: [58, 50, 36], rough: [72, 63, 45], wallTop: '#b39a5f', wallMid: '#77673f', wallLow: '#433922', accent: '255,240,190', ambient: 'motes' },
+  lightning:  { floor: [30, 38, 54], rough: [40, 50, 68], wallTop: '#4a5f88', wallMid: '#2d3d5c', wallLow: '#18243a', accent: '180,220,255', ambient: 'stars' },
+  hellfire:   { floor: [46, 26, 30], rough: [58, 33, 36], wallTop: '#8a3a44', wallMid: '#58252d', wallLow: '#34141a', accent: '160,255,120', ambient: 'fel' },
 };
 
 export const SUPER_EFFECTIVE = 1.5;
@@ -170,7 +182,7 @@ export const BOSSES = {
       desc: 'Breathes a 3-tile cone for 145% ATK and sets enemies Burning (6 × 2 turns). Fire bosses cannot burn.' },
   },
   halion: {
-    id: 'halion', name: 'Halion', epithet: 'The Twilight Destroyer', type: 'shadow',
+    id: 'halion', name: 'Halion', epithet: 'The Twilight Destroyer', type: 'fire',
     hp: 70, atk: 19, def: 13, spd: 10, move: 3, range: 3,
     blurb: 'A dragon of two realms, half in flame and half in shadow. The Ruby Sanctum is his lair now.',
     skill: { name: 'Meteor Strike', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.85, root: 1,
@@ -196,6 +208,28 @@ export const BOSSES = {
     blurb: 'The first satyr and lord of the Emerald Nightmare. To slay him is to wake the Dream.',
     skill: { name: 'Nightmare Bloom', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.9, root: 1,
       desc: 'Blooms into a plus-shaped area within 3 tiles for 190% ATK and Roots enemies hit for 1 turn.' },
+  },
+  // --- Acts 11-21 bosses ----------------------------------------------------
+  blackhand: {
+    id: 'blackhand', name: 'Blackhand', epithet: 'The Iron Warlord', type: 'iron',
+    hp: 72, atk: 20, def: 15, spd: 8, move: 2, range: 1,
+    blurb: 'Warlord of the Iron Horde. His hammer shatters shield walls and sends champions flying.',
+    skill: { name: 'Shattering Smash', cd: 3, shape: 'single', range: 1, power: 2.15, push: 2,
+      desc: 'Smashes one adjacent enemy for 215% ATK and knocks them back 2 tiles.' },
+  },
+  whitemane: {
+    id: 'whitemane', name: 'High Inquisitor Whitemane', epithet: 'The Scarlet Flame', type: 'holy',
+    hp: 60, atk: 18, def: 11, spd: 10, move: 3, range: 2,
+    blurb: 'Her sermons are fire and her verdict is final. The Scarlet Crusade answers her call.',
+    skill: { name: 'Scarlet Inquisition', cd: 3, shape: 'cone', length: 3, power: 1.35, vulnerable: { pct: 25, turns: 2 },
+      desc: 'Fans a 3-tile cone of holy fire for 135% ATK; enemies hit become Vulnerable (+25% damage taken) for 2 turns.' },
+  },
+  sapphiron: {
+    id: 'sapphiron', name: 'Sapphiron', epithet: 'The Frozen Wyrm', type: 'frost',
+    hp: 68, atk: 19, def: 13, spd: 9, move: 2, range: 2,
+    blurb: 'A frost wyrm bound to Naxxramas. Its breath freezes the blood in your veins.',
+    skill: { name: 'Chilling Breath', cd: 3, shape: 'cone', length: 4, power: 1.4, slow: true,
+      desc: 'Breathes a 4-tile cone for 140% ATK and Slows every enemy hit.' },
   },
   // --- pre-fight commanders (enemy-only lieutenants) ------------------------
   garr: {
@@ -527,6 +561,12 @@ export const CHAMPIONS = [
     skill: { name: 'Fel Brand', effect: 'felbrand', value: 2, pct: 25, turns: 2,
       desc: 'Brands every enemy within 2 tiles: Vulnerable (+25% damage taken) for 2 turns.' },
     evolve: { value: 3, desc: 'Brands every enemy within 3 tiles: Vulnerable (+25% damage taken) for 2 turns.' },
+  },
+  {
+    id: 'aurelia', name: 'Aurelia', title: 'The Dawnbringer', type: 'holy', perfectBoss: 'whitemane',
+    skill: { name: 'Dawn', effect: 'radiance', value: 8, radius: 2, silence: 1,
+      desc: 'Heals all allies for 8 HP and Silences enemies within 2 tiles for 1 turn.' },
+    evolve: { value: 12, desc: 'Heals all allies for 12 HP and Silences enemies within 2 tiles for 1 turn.' },
   },
 ];
 
@@ -915,10 +955,107 @@ export const STAGES = [
         text: 'The Nightmare deepens — every unit is Vulnerable.' },
     ],
   },
+  {
+    id: 'blackrock-foundry', index: 11, name: 'Blackrock Foundry', region: 'Gorgrond',
+    intro: 'The Iron Horde\'s war machine never sleeps. Blackhand waits at the heart of the foundry with his forge-guard.',
+    story: [
+      { text: 'Beyond the Dark Portal, the Blackrock Foundry hammers out an army of iron and slag.' },
+      { speaker: 'blackhand', text: 'You bring banners of the old world? I will break them over my anvil!' },
+      { text: 'Storm breaks iron. Bring Al\'Akir\'s lightning and tear the foundry down.' },
+    ],
+    objective: { type: 'rout' },
+    scale: 1.15,
+    reward: 'blackhand',
+    rewardLine: 'Blackhand falls and the foundry goes cold. The Iron Warlord joins your banner.',
+    terrain: [
+      '..........',
+      '..#....#..',
+      '..........',
+      '..~.x..~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..#....#..',
+      '..........',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    enemies: [
+      { boss: 'blackhand', x: 8, y: 1, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 2 },
+      { boss: 'flamewaker', x: 8, y: 5 },
+      { boss: 'ghoul', x: 7, y: 6 },
+    ],
+    events: [
+      { round: 3, type: 'terrain', tiles: [[3, 4], [6, 4]], to: 'lava',
+        text: 'The forge vents burst — molten slag floods the center.' },
+    ],
+  },
+  {
+    id: 'scarlet-monastery', index: 12, name: 'Scarlet Monastery', region: 'Tirisfal Glades',
+    intro: 'The Scarlet Crusade has barred the monastery gates. High Inquisitor Whitemane is ready to hear your confession.',
+    story: [
+      { text: 'The bells of the Scarlet Monastery toll over Tirisfal, calling zealots to the pyre.' },
+      { speaker: 'whitemane', text: 'The Light does not forgive the unclean. Let the flame decide!' },
+      { text: 'Holy fire yields to cold iron. Bring your Iron champions to break the crusade.' },
+    ],
+    objective: { type: 'rout' },
+    scale: 1.18,
+    reward: 'whitemane',
+    rewardLine: 'Whitemane kneels and the Scarlet flame bows to your banner.',
+    terrain: [
+      '..........',
+      '...###....',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '....%%....',
+      '..........',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [2, 8], [0, 7]],
+    enemies: [
+      { boss: 'whitemane', x: 8, y: 2, isBoss: true },
+      { boss: 'cultist', x: 7, y: 4 },
+      { boss: 'ghoul', x: 8, y: 6 },
+      { boss: 'cultist', x: 6, y: 2 },
+    ],
+  },
+  {
+    id: 'naxxramas', index: 13, name: 'Naxxramas', region: 'Plaguewood',
+    intro: 'The necropolis hangs over Plaguewood, its frost wyrm circling the frozen crypts.',
+    story: [
+      { text: 'Naxxramas looms above the blighted woods, a ziggurat of bone and frozen hate.' },
+      { speaker: 'sapphiron', text: 'Your warmth only makes the cold more terrible. Freeze, and join the Scourge.' },
+      { text: 'Fire is the only answer to a wyrm of frost. Bring Ragnaros\'s flame and end its vigil.' },
+    ],
+    objective: { type: 'rout' },
+    scale: 1.2,
+    reward: 'sapphiron',
+    rewardLine: 'Sapphiron\'s bones crack and cool. The frost wyrm joins your banner.',
+    terrain: [
+      '..........',
+      '..#....#..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..#....#..',
+      '..........',
+    ],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    enemies: [
+      { boss: 'sapphiron', x: 8, y: 2, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 4 },
+      { boss: 'ghoul', x: 8, y: 6 },
+      { boss: 'cultist', x: 6, y: 1 },
+    ],
+  },
 ];
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
-const STAGE_THEME_SEQUENCE = ['molten', 'icecrown', 'blacktemple', 'ahnqiraj', 'fourwinds', 'ulduar', 'sunwell', 'dragonsoul', 'ruby', 'emerald'];
+const STAGE_THEME_SEQUENCE = ['molten', 'icecrown', 'blacktemple', 'ahnqiraj', 'fourwinds', 'ulduar', 'sunwell', 'dragonsoul', 'ruby', 'emerald', 'blackrock', 'scarlet', 'naxx'];
 STAGES.forEach((stage, i) => { stage.theme = STAGE_THEME_SEQUENCE[i] || 'arena'; });
 
 // ---------------------------------------------------------------------------
@@ -1478,6 +1615,144 @@ export const PREFIGHTS = [
       { boss: 'flamewaker', x: 7, y: 5 },
     ],
   },
+  {
+    id: 'blackrock-foundry-1', actId: 'blackrock-foundry', order: 1, prefight: true,
+    name: 'The Slag Yard', region: 'Gorgrond',
+    intro: 'Garr leads the slag crews, his molten fists clearing the way for the Warlord.',
+    objective: { type: 'rout' }, scale: 0.95,
+    terrain: [
+      '..........',
+      '..#....#..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..#....#..',
+      '..........',
+      '....%%....',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'garr', x: 8, y: 4, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 2 },
+      { boss: 'flamewaker', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'blackrock-foundry-2', actId: 'blackrock-foundry', order: 2, prefight: true,
+    name: 'The Iron Crucible', region: 'Gorgrond',
+    intro: 'Baltharus guards the crucible with a blade that roots trespassers in place.',
+    objective: { type: 'rout' }, scale: 1.0,
+    terrain: [
+      '..........',
+      '...xx.....',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..#....#..',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'baltharus', x: 8, y: 4, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 3 },
+      { boss: 'ghoul', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'scarlet-monastery-1', actId: 'scarlet-monastery', order: 1, prefight: true,
+    name: 'The Graveyard Gate', region: 'Tirisfal Glades',
+    intro: 'Lord Marrowgar\'s bone storm protects the monastery gate, slowing all who approach.',
+    objective: { type: 'rout' }, scale: 1.0,
+    terrain: [
+      '..........',
+      '..##..##..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..##..##..',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'marrowgar', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 7, y: 2 },
+      { boss: 'ghoul', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'scarlet-monastery-2', actId: 'scarlet-monastery', order: 2, prefight: true,
+    name: 'The Cathedral Steps', region: 'Tirisfal Glades',
+    intro: 'Teron Gorefiend bars the cathedral steps, his shadow marking every defender.',
+    objective: { type: 'rout' }, scale: 1.05,
+    terrain: [
+      '..........',
+      '...%%.....',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '...%%.....',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'gorefiend', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 7, y: 3 },
+      { boss: 'cultist', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'naxxramas-1', actId: 'naxxramas', order: 1, prefight: true,
+    name: 'The Frozen Crypt', region: 'Plaguewood',
+    intro: 'The traitor king Anub\'arak burrows through the frozen crypt, draining all who stand against him.',
+    objective: { type: 'rout' }, scale: 1.02,
+    terrain: [
+      '..........',
+      '..#....#..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..#....#..',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'anubarak', x: 8, y: 4, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 2 },
+      { boss: 'cultist', x: 7, y: 6 },
+    ],
+  },
+  {
+    id: 'naxxramas-2', actId: 'naxxramas', order: 2, prefight: true,
+    name: 'The Plague Vault', region: 'Plaguewood',
+    intro: 'Nezir\'s freezing gale sweeps the plague vault. Every step slows in the killing cold.',
+    objective: { type: 'rout' }, scale: 1.08,
+    terrain: [
+      '..........',
+      '...##.....',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '.....##...',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'nezir', x: 8, y: 4, isBoss: true },
+      { boss: 'ghoul', x: 7, y: 3 },
+      { boss: 'cultist', x: 7, y: 6 },
+    ],
+  },
 ];
 export const PREFIGHT_BY_ID = Object.fromEntries(PREFIGHTS.map(p => [p.id, p]));
 export function prefightsForAct(actId) {
@@ -1516,8 +1791,8 @@ export const MEDALS = [
   { id: 'level-capped', name: 'Level Capped', desc: 'Train a boss to Level 5.', metric: 'maxLevel', threshold: MAX_LEVEL },
   { id: 'relic-hunter', name: 'Relic Hunter', desc: 'Unlock 4 relics.', metric: 'relics', threshold: 4 },
   { id: 'relic-master', name: 'Relic Master', desc: `Unlock all ${RELICS.length} relics.`, metric: 'relics', threshold: RELICS.length },
-  { id: 'champion-circle', name: 'Champion Circle', desc: 'Raise all 5 champions to Rank 3.', metric: 'minChampionRank', threshold: 3 },
-  { id: 'trial-runner', name: 'Trial Runner', desc: 'Clear both side trials.', metric: 'trials', threshold: TRIALS.length },
+  { id: 'champion-circle', name: 'Champion Circle', desc: 'Raise every champion to Rank 3.', metric: 'minChampionRank', threshold: 3 },
+  { id: 'trial-runner', name: 'Trial Runner', desc: 'Clear every side trial.', metric: 'trials', threshold: TRIALS.length },
   { id: 'daily-runner', name: 'Trial of the Day', desc: 'Clear a Daily Trial.', metric: 'dailyCleared', threshold: 1 },
   { id: 'gauntlet-survivor', name: 'Gauntlet Survivor', desc: 'Clear 5 waves in one Endless Gauntlet run.', metric: 'gauntletBest', threshold: 5 },
   { id: 'gauntlet-legend', name: 'Gauntlet Legend', desc: 'Clear 10 waves in one Endless Gauntlet run.', metric: 'gauntletBest', threshold: 10 },

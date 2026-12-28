@@ -38,7 +38,7 @@ learn the cycle and the eight realms fall in order.
   **Threat** overlay shows every tile foes can hit next turn, full **keyboard play**
   (arrows move a gold cursor, Enter confirms, A/S/C/U/E/T for actions), and an optional
   **Sound** toggle (original synthesized WebAudio battle effects plus a subtle procedural ambient loop, off by default and saved).
-- **6 champions** covering all six elements, each with a one-use warband skill: **Kaelen · Rally**, **Brenna · Bulwark**, **Sable · Windstep**, **Oren · Mend** (heals and cleanses Slow/Burn/Silence/Vulnerable/Rooted), **Mira · Void Pull** and **Vexis · Fel Brand** (marks nearby enemies Vulnerable). Late acts and skirmishes field **enemy champions** too — silence or kill them before their skills land.
+- **7 champions** covering all seven elements, each with a one-use warband skill: **Kaelen · Rally**, **Brenna · Bulwark**, **Sable · Windstep**, **Oren · Mend** (heals and cleanses Slow/Burn/Silence/Vulnerable/Rooted), **Mira · Void Pull**, **Vexis · Fel Brand** (marks nearby enemies Vulnerable) and **Aurelia · Dawn** (heals the warband and Silences nearby enemies). The type cycle is Fire → Frost → Storm → Iron → Holy → Fel → Shadow → Fire. Late acts and skirmishes field **enemy champions** too — silence or kill them before their skills land.
 - **Terrain that matters** — walls block line of sight, lava burns (Fire units heal on it),
   rubble slows you down, deep **water** blocks movement and knockback while beams and
   ranged attacks still fly across it, **high ground** gives +25% damage, and **cracked
@@ -54,13 +54,13 @@ learn the cycle and the eight realms fall in order.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
-- **10 acts, 30 battles** — every act has **two pre-fight skirmishes** against enemy
+- **13 acts, 39 battles** — every act has **two pre-fight skirmishes** against enemy
   commanders before its boss (clear both to unlock the boss), then the act's hand-built boss
   battle; escalating power, a two-phase "slay Deathwing" finale (the Destroyer rises as
-  **Deathwing, the Worldbreaker** with summoned brood), plus **The Ruby Sanctum** (Halion)
-  and **The Emerald Nightmare** (Xavius) — the campaign teaches every element: Molten Core,
-  Icecrown Citadel, Black Temple, Ahn'Qiraj, Throne of the Four Winds, Ulduar, Sunwell
-  Plateau, Dragon Soul, Ruby Sanctum, Emerald Nightmare.
+  **Deathwing, the Worldbreaker** with summoned brood), **The Ruby Sanctum** (Halion, now a
+  Fire act), **The Emerald Nightmare** (Xavius), and the first Book II acts: **Blackrock
+  Foundry** (Blackhand — Iron), **Scarlet Monastery** (Whitemane — Holy) and **Naxxramas**
+  (Sapphiron — Frost). The campaign now covers all seven elements.
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
 - **3 save slots** — each slot keeps its own bosses, Link, Renown, relics, upgrades and
@@ -101,7 +101,7 @@ learn the cycle and the eight realms fall in order.
 - **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
   completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
   Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
-- **Boss Codex** — open it from the top navbar to browse all 37 units (17 recruitable + 20
+- **Boss Codex** — open it from the top navbar to browse all 40 units (20 recruitable + 20
   enemy pre-fight commanders): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
@@ -127,7 +127,7 @@ learn the cycle and the eight realms fall in order.
   **Guard Charm** (15 Shield), **Omni Booster** (+3 ATK/DEF), **Full Restore** (heal 40
   + cleanse at low HP), **Revive Sigil** (auto-revive once at 30% HP) and **Calling Horn**
   (summons an AI-controlled Ghoul ally at battle start).
-- **New Game+** — clear all 10 acts to unlock a fresh campaign lap: acts lock again,
+- **New Game+** — clear all 13 acts to unlock a fresh campaign lap: acts lock again,
   enemies gain **+15% power per NG+ level** (up to NG+10, stacking with Heroic), and you
   keep every boss, Link, level, relic, building, resource and trial clear; extra Gold per lap.
   NG+ also unlocks cumulative enemy **affixes**: NG+1 **Swift** (+1 Move), NG+2 **Warded**
@@ -236,7 +236,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 123 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 125 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays all three Act 1 battles (two new pre-fights + Ragnaros) with real mouse clicks (including Undo, Speed, keyboard cursor, Threat overlay, enemy intent and Sound), then seeds a full roster and checks Ulduar, relics, items, trials/gauntlet pickers, Yogg's cone targeting, and finally exercises `__conquestReset()`. Verifies saves, unlocks, deep links, mobile layout and every portrait; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -259,7 +259,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        37 original SVG portraits (bosses, pre-fight commanders, minions)
+assets/portraits/        40 original SVG portraits (bosses, pre-fight commanders, minions)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -269,7 +269,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    123 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull and Vexis/felbrand, capture trial, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    125 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -280,7 +280,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.42. The full design document — pillars, systems spec,
+The current build is v0.43. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.

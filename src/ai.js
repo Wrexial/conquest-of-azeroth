@@ -236,6 +236,10 @@ export function suggestChampionUse(state, u) {
     const eff = championSkillFor(u);
     return eff && enemies.some(e => dist(e, u) <= eff.value) ? true : null;
   }
+  if (u.championId === 'aurelia') {
+    const eff = championSkillFor(u);
+    return (eff && enemies.some(e => dist(e, u) <= (eff.radius || 2))) || allies.some(a => a.hp <= a.maxHp - 6) ? true : null;
+  }
   if (nearEnemies >= Math.max(2, Math.ceil(allies.length / 2))) return true;
   return null;
 }

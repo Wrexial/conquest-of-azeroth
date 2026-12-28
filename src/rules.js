@@ -1209,6 +1209,23 @@ export function useChampionSkill(state, uid) {
     return events;
   }
 
+  if (eff.effect === 'radiance') {
+    for (const ally of alliesOf(state, u)) {
+      const before = ally.hp;
+      ally.hp = Math.min(ally.maxHp, ally.hp + eff.value);
+      if (ally.hp > before) events.push({ type: 'heal', uid: ally.uid, x: ally.x, y: ally.y, amount: ally.hp - before });
+    }
+    for (const enemy of enemiesOf(state, u)) {
+      if (dist(enemy, u) > (eff.radius || 2)) continue;
+      addStatus(enemy, { kind: 'silence', turns: eff.silence || 1 });
+      events.push({ type: 'status', kind: 'silence', uid: enemy.uid, x: enemy.x, y: enemy.y });
+    }
+    log(state, `${champ.name} invokes ${eff.name}.`);
+    u.acted = true;
+    u.championUsed = true;
+    return events;
+  }
+
   for (const ally of alliesOf(state, u)) {
     if (eff.effect === 'rally') {
       addStatus(ally, { kind: 'atkUp', pct: eff.value, turns: 2 });
@@ -1334,7 +1351,7 @@ export function previewChampionSkill(state, uid) {
     return enemiesOf(state, u).filter((e) => dist(e, u) <= eff.value).map((e) => ({ uid: e.uid, name: e.name }));
   }
   const allies = alliesOf(state, u);
-  if (eff.effect === 'mend') {
+  if (eff.effect === 'mend' || eff.effect === 'radiance') {
     return allies.filter(a => a.hp < a.maxHp).map(a => ({
       uid: a.uid, name: a.name, heal: Math.min(eff.value, a.maxHp - a.hp),
     }));

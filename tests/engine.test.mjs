@@ -186,12 +186,12 @@ test('data: bosses and champions are internally consistent', () => {
     assert.ok(c.skill.name && c.skill.desc && c.skill.value > 0);
     assert.ok(TYPES[c.type], `${c.id}: champion affinity type valid`);
   }
-  assert.equal(CHAMPIONS.length, 6);
+  assert.equal(CHAMPIONS.length, 7);
   assert.ok(BOSSES.ragnaros.skill.shape === 'burst' && BOSSES.sindragosa.skill.slow);
 });
 
 test('type chart: every type beats exactly one and loses to exactly one', () => {
-  assert.equal(TYPE_ORDER.length, 6);
+  assert.equal(TYPE_ORDER.length, 7);
   for (const a of TYPE_ORDER) {
     const t = TYPES[a];
     assert.ok(TYPES[t.beats], `${a} beats valid type`);
@@ -887,6 +887,9 @@ test('AI: plans are valid and every step executes for all stages', () => {
     ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
     ['deathwing', 'cthun', 'yogg', 'kiljaeden'],
     ['halion', 'deathwing', 'cthun', 'yogg'],
+    ['thunderaan', 'lichking', 'sindragosa', 'deathwing'],
+    ['patchwerk', 'blackhand', 'ragnaros', 'thunderaan'],
+    ['ragnaros', 'deathwing', 'halion', 'lichking'],
   ];
   const champs = ['brenna', 'kaelen', 'sable', 'oren'];
   STAGES.forEach((stage, i) => {
@@ -913,7 +916,7 @@ test('AI: plans are valid and every step executes for all stages', () => {
   });
 });
 
-test('AI vs AI sequential campaign: full 10-act run is winnable with Link accumulation', () => {
+test('AI vs AI sequential campaign: full 13-act run is winnable with Link accumulation', () => {
   // The lineup each act is designed around; unknown bosses are skipped and the
   // squad is topped up with the highest-Link bosses owned.
   const preferred = {
@@ -927,6 +930,9 @@ test('AI vs AI sequential campaign: full 10-act run is winnable with Link accumu
     'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
     'ruby-sanctum': ['deathwing', 'cthun', 'yogg', 'kiljaeden'],
     'emerald-nightmare': ['halion', 'deathwing', 'cthun', 'yogg'],
+    'blackrock-foundry': ['thunderaan', 'lichking', 'sindragosa', 'deathwing'],
+    'scarlet-monastery': ['patchwerk', 'blackhand', 'ragnaros', 'thunderaan'],
+    'naxxramas': ['ragnaros', 'deathwing', 'halion', 'lichking'],
   };
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
@@ -952,7 +958,7 @@ test('AI vs AI sequential campaign: full 10-act run is winnable with Link accumu
   console.log('\n  AI-vs-AI sequential campaign (Link and recruits accumulate):');
   for (const line of report) console.log('   ', line);
   assert.equal(wins, STAGES.length, 'the AI-controlled player should be able to clear all acts with the intended lineups');
-  assert.equal(Object.keys(roster).length, 13, '3 starters + 10 recruited bosses');
+  assert.equal(Object.keys(roster).length, STARTER_BOSSES.length + STAGES.length, 'starters + one boss per act');
   // Every win raised the Link of its participants and the reward joined at 10.
   assert.ok(roster.patchwerk > 0 && roster.deathwing >= 10 && roster.xavius === 10);
 });
@@ -1340,8 +1346,8 @@ test('undo move: takes back the move until the unit acts', () => {
   assert.equal(R.getUnit(s, 'p0').moved, false);
 });
 
-test('new campaign coverage: 10 acts, every element appears as an enemy, and each act has an owned counter', () => {
-  assert.equal(STAGES.length, 10);
+test('new campaign coverage: 13 acts, every element appears as an enemy, and each act has an owned counter', () => {
+  assert.equal(STAGES.length, 13);
   const enemyTypes = new Set(STAGES.flatMap(st => st.enemies.map(e => BOSSES[e.boss].type)));
   for (const t of TYPE_ORDER) assert.ok(enemyTypes.has(t), `no enemy uses the ${t} element`);
 
@@ -3408,8 +3414,8 @@ test('sound: saved toggle defaults off, sanitises, and audio helpers stay safe h
 // ---------------------------------------------------------------------------
 // v0.28: pre-fight skirmishes & new enemy commanders
 // ---------------------------------------------------------------------------
-test('pre-fight skirmishes: two per act, 16 new enemy commanders, valid maps/spawns/enemies', () => {
-  assert.equal(PREFIGHTS.length, 20);
+test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
+  assert.equal(PREFIGHTS.length, STAGES.length * 2);
   assert.equal(PREFIGHT_REWARDS.link > 0 && PREFIGHT_REWARDS.gold > 0 && PREFIGHT_REWARDS.xpBase > 0, true);
   const ids = new Set();
   const commanders = new Set();
@@ -3453,7 +3459,7 @@ test('pre-fight skirmishes: two per act, 16 new enemy commanders, valid maps/spa
       assert.equal(bosses, 1, `${pf.id}: exactly one commander boss`);
     }
   }
-  assert.equal(commanders.size, 20, 'all 20 commanders lead a skirmish');
+  assert.equal(commanders.size, 20, 'all 20 commander bosses lead a skirmish');
   for (const id of commanders) {
     const b = BOSSES[id];
     assert.ok(b.enemyOnly, `${id}: enemyOnly flag`);
@@ -3526,6 +3532,9 @@ test('pre-fight balance: every skirmish is winnable with the intended roster and
     'dragon-soul': ['cthun', 'yogg', 'thunderaan', 'kiljaeden'],
     'ruby-sanctum': ['deathwing', 'cthun', 'yogg', 'kiljaeden'],
     'emerald-nightmare': ['halion', 'deathwing', 'cthun', 'yogg'],
+    'blackrock-foundry': ['thunderaan', 'lichking', 'sindragosa', 'deathwing'],
+    'scarlet-monastery': ['patchwerk', 'blackhand', 'ragnaros', 'thunderaan'],
+    'naxxramas': ['ragnaros', 'deathwing', 'halion', 'lichking'],
   };
   const save = freshSave();
   for (const stage of STAGES) {
@@ -3547,7 +3556,7 @@ test('pre-fight balance: every skirmish is winnable with the intended roster and
     applyVictory(save, stage.id, squad, { difficulty: 'normal' });
     assert.ok(isStageCleared(save, stage.id), `${stage.id} cleared`);
   }
-  assert.equal(Object.keys(save.roster).length, 13, 'prefight commanders are not recruited');
+  assert.equal(Object.keys(save.roster).length, STARTER_BOSSES.length + STAGES.length, 'prefight commanders are not recruited');
 });
 
 
@@ -3771,6 +3780,53 @@ test('Vexis: Fel Brand applies Vulnerable to nearby enemies; evolved skill reach
   assert.ok(R.hasStatus(nearby, 'vulnerable'), 'evolved Fel Brand reaches 3 tiles');
 });
 
+test('7-element cycle: Iron breaks Holy, Holy banishes Fel, Fel devours Shadow', () => {
+  assert.equal(typeMult('iron', 'holy'), 1.5);
+  assert.equal(typeMult('holy', 'iron'), 0.67);
+  assert.equal(typeMult('holy', 'fel'), 1.5);
+  assert.equal(typeMult('fel', 'holy'), 0.67);
+  assert.equal(typeMult('fel', 'shadow'), 1.5);
+  assert.equal(typeMult('storm', 'iron'), 1.5);
+  assert.equal(BOSSES.halion.type, 'fire', 'Halion is the third Fire act boss');
+  const counts = {};
+  for (const t of TYPE_ORDER) counts[t] = 0;
+  for (const st of STAGES) counts[BOSSES[st.enemies.find(e => e.isBoss).boss].type] += 1;
+  assert.deepEqual(counts, { fire: 3, frost: 2, storm: 1, iron: 1, holy: 1, fel: 2, shadow: 3 });
+});
+
+test('Aurelia: Dawn heals allies and Silences nearby enemies; evolved heals more', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: 'aurelia' }, { bossId: 'sindragosa', championId: null }]);
+  noStatuses(s);
+  const aur = place(s, 'p0', 4, 8);
+  const ally = R.getUnit(s, 'p1');
+  ally.hp = ally.maxHp - 20;
+  const near = place(s, 'e0', 5, 8); // 1 tile away
+  const far = place(s, 'e1', 9, 0);
+  R._debugSetActive(s, 'p0');
+  const eff = R.championSkillEffect(s, 'p0');
+  assert.equal(eff.effect, 'radiance');
+  const ev = R.useChampionSkill(s, 'p0');
+  assert.ok(ev.some(e => e.type === 'heal' && e.uid === 'p1' && e.amount === 8));
+  assert.equal(ally.hp, ally.maxHp - 12);
+  assert.ok(R.hasStatus(near, 'silence'), 'near enemy silenced');
+  assert.equal(R.hasStatus(far, 'silence'), false, 'far enemy untouched');
+  assert.equal(aur.championUsed, true);
+
+  const s2 = R.createBattle({
+    stageId: 'molten-core',
+    squad: [{ bossId: 'whitemane', championId: 'aurelia' }],
+    linkMap: { whitemane: 100 },
+  });
+  const evolved = R.championSkillEffect(s2, 'p0');
+  assert.equal(evolved.evolved, true);
+  assert.equal(evolved.value, 12);
+  const p = R.getUnit(s2, 'p0');
+  p.hp = p.maxHp - 30;
+  R._debugSetActive(s2, 'p0');
+  R.useChampionSkill(s2, 'p0');
+  assert.equal(p.hp, p.maxHp - 18, 'evolved Dawn heals 12');
+});
+
 test('capture trial: The Shattered Runes uses the capture objective and runes', () => {
   const trial = TRIAL_BY_ID['trial-runes'];
   assert.equal(trial.unlockedBy, 'black-temple');
@@ -3956,7 +4012,7 @@ test('medals: metrics, thresholds, permanent earning, auto-sync on persist and s
   for (const m of MINION_RECRUITS) save.roster[m.id] = save.roster[m.id] || 0;
   syncMedals(save);
   assert.ok(save.medals.includes('warband-builder'));
-  assert.ok(save.medals.includes('roster-complete'), '17 recruitable units');
+  assert.ok(save.medals.includes('roster-complete'), 'all recruitable units');
 
   save.roster.patchwerk = 100;
   save.xp.patchwerk = LEVEL_XP[MAX_LEVEL - 1];
