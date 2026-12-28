@@ -252,7 +252,7 @@ function openHelp() {
     </div>
     <div class="help-footer">
       <button class="btn danger" type="button" id="help-reset">Erase this slot</button>
-      <span class="muted small">Progress is stored in this browser only. Each slot has its own bosses, Link, Renown, relics and upgrades. For testing, open the console and run <b>__conquestReset()</b> (active slot) or <b>__conquestResetAll()</b>.</span>
+      <span class="muted small">Progress is stored in this browser only. Each slot has its own bosses, Link, Renown, relics and upgrades. For testing, open the console and run <b>__conquestReset()</b> (active slot) or <b>__conquestResetAll()</b>. Medals on the war map track permanent milestones and survive New Game+.</span>
     </div>
   </div>`;
   modal.classList.add('open');
@@ -351,6 +351,37 @@ function openChronicle() {
     <h2>Chronicle of the Realms</h2>
     <p class="muted small">${save.cleared.length} of ${STAGES.length} chapters completed · read every act's story here.</p>
     <div class="chronicle-grid">${cards}</div>
+  </div>`;
+  modal.classList.add('open');
+}
+
+// ---------------------------------------------------------------------------
+// Modal: medals / achievements
+// ---------------------------------------------------------------------------
+function openMedals() {
+  const modal = $('#modal');
+  if (!modal) return;
+  const status = Save.medalStatus(app.save);
+  const earned = status.filter((m) => m.earned).length;
+  const cards = status.map((m) => {
+    const pct = Math.min(100, Math.round((Math.min(m.current, m.threshold) / m.threshold) * 100));
+    const booleanMetric = m.metric === 'bossRushCleared' || m.metric === 'dailyCleared';
+    const prog = booleanMetric ? (m.earned ? 'Done' : 'Not yet') : `${Math.min(m.current, m.threshold)} / ${m.threshold}`;
+    return `<article class="medal-card ${m.earned ? 'earned' : ''}">
+      <div class="medal-icon" aria-hidden="true">${m.earned ? '🏅' : '🔒'}</div>
+      <div class="medal-body">
+        <div class="medal-head"><b>${esc(m.name)}</b><span class="medal-state">${m.earned ? 'Earned' : esc(prog)}</span></div>
+        <p class="muted small">${esc(m.desc)}</p>
+        <div class="medal-bar"><span style="width:${pct}%"></span></div>
+      </div>
+    </article>`;
+  }).join('');
+  modal.innerHTML = `
+  <div class="modal-card medals-modal-card" role="dialog" aria-modal="true" aria-label="Medals">
+    <button class="modal-x" type="button" data-close-modal aria-label="Close">✕</button>
+    <h2>Medals</h2>
+    <p class="muted small">${earned} of ${status.length} earned · permanent milestones across all runs and New Game+.</p>
+    <div class="medal-grid">${cards}</div>
   </div>`;
   modal.classList.add('open');
 }
@@ -579,6 +610,8 @@ function showMap() {
   const bossrushUnlocked = Save.isBossRushUnlocked(save);
   const bossrushBest = save.bossRushBest || 0;
   const bossrushCleared = !!save.bossRushCleared;
+  const medals = Save.medalStatus(save);
+  const medalEarned = medals.filter((m) => m.earned).length;
   const realmTotals = Save.realmFacilityTotals(save);
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
@@ -599,6 +632,7 @@ function showMap() {
         <button class="btn" type="button" data-codex>Boss codex</button>
         <button class="btn" type="button" data-market>Market &amp; Training</button>
         <button class="btn" type="button" data-chronicle>Chronicle</button>
+        <button class="btn" type="button" data-medals>Medals ${medalEarned}/${medals.length}</button>
       </div>
       <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared${ngPlus > 0 ? ` · <span class="ng-tag">NG+${ngPlus}</span>` : ''} · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete && ngPlus === 0 ? ' · the realms are yours' : ''}</p>
       <div class="difficulty-row">
@@ -2334,6 +2368,7 @@ export function initApp() {
     else if (e.target.closest('[data-codex]')) openCodex();
     else if (e.target.closest('[data-market]')) openMarket();
     else if (e.target.closest('[data-chronicle]')) openChronicle();
+    else if (e.target.closest('[data-medals]')) openMedals();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();

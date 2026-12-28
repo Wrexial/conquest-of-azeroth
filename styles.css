@@ -2075,3 +2075,39 @@ a.pf-pill:hover { border-color: var(--gold); color: var(--gold-2); }
 .protect-note { border-color: rgba(120, 220, 255, 0.42); color: #c9f0ff; background: rgba(120, 220, 255, 0.07); }
 .inspect-hint { color: var(--dim); font-size: 10.5px; }
 .champ-xp-line { margin-top: 5px; display: flex; flex-direction: column; gap: 2px; }
+
+/* --- medals --------------------------------------------------------------------- */
+.medals-modal-card { max-width: 1020px; }
+.medal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.medal-card {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1b1611, #13100c);
+  opacity: 0.78;
+}
+.medal-card.earned { opacity: 1; border-color: rgba(240, 200, 96, 0.48); background: linear-gradient(180deg, rgba(240, 200, 96, 0.09), #13100c); }
+.medal-icon {
+  width: 34px; height: 34px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid var(--line-2);
+  font-size: 17px;
+}
+.medal-card.earned .medal-icon { border-color: rgba(240, 200, 96, 0.6); }
+.medal-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.medal-head b { font-family: var(--serif); font-size: 15px; color: #f4ead6; }
+.medal-state { font-size: 10.5px; font-weight: 700; color: var(--gold); white-space: nowrap; }
+.medal-body p { margin: 2px 0 6px; line-height: 1.35; }
+.medal-bar { height: 4px; border-radius: 3px; background: #090705; overflow: hidden; }
+.medal-bar span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #c9973c, #ffe9a8); }

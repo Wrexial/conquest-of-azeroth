@@ -317,6 +317,22 @@ async function main() {
     await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'chronicle close');
     log('   chronicle: 10 chapters, chapter 1 open with story lines');
 
+    // Medals modal from the map.
+    log('2d. Medals');
+    const medalLabel = await cdp.eval(`document.querySelector('[data-medals]')?.innerText || ''`);
+    if (!/Medals 0\/17/.test(medalLabel)) throw new Error(`medals button wrong on fresh map: ${medalLabel}`);
+    await cdp.eval(`document.querySelector('[data-medals]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.medals-modal-card')`), 3000, 'medals modal');
+    await sleep(220);
+    const medalsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.medal-card').length, earned: document.querySelectorAll('.medal-card.earned').length, title: document.querySelector('.medals-modal-card h2')?.textContent || '' })`);
+    if (medalsInfo.cards !== 17 || medalsInfo.earned !== 0 || medalsInfo.title !== 'Medals') {
+      throw new Error(`medals modal wrong: ${JSON.stringify(medalsInfo)}`);
+    }
+    await shot('02d-medals');
+    await cdp.eval(`document.querySelector('[data-close-modal]').click()`);
+    await waitFor(() => cdp.eval(`!document.querySelector('.modal.open')`), 2000, 'medals close');
+    log('   medals: 17 cards, 0 earned on a fresh save');
+
     // -----------------------------------------------------------------------
     log('3. Warband picker');
     await cdp.eval(`document.querySelector('.stage-card .btn.primary').click()`);
@@ -590,6 +606,9 @@ async function main() {
         throw new Error(`field recruit missing after Act 1: ${JSON.stringify(saved.roster)}`);
       }
       log('   field recruit: Flamewaker joined at Link 10%');
+      const medalAfter = await cdp.eval(`document.querySelector('[data-medals]')?.innerText || ''`);
+      if (!/Medals 1\/17/.test(medalAfter)) throw new Error(`expected 1 medal after Act 1: ${medalAfter}`);
+      log('   medals: First Blood earned (1/17 on map)');
       const rosterAfterAct1 = Object.keys(saved.roster).length;
       if (saved.renown !== 6 || saved.buildings?.forge !== 0) {
         throw new Error(`Renown should be 6 after two skirmishes + Act 1 clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);

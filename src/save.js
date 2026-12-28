@@ -11,7 +11,7 @@ import {
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
   PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
-  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS,
+  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, MEDALS, MEDAL_BY_ID,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
@@ -48,6 +48,7 @@ export function freshSave() {
   for (const id of STARTER_BOSSES) roster[id] = 0;
   return {
     roster, cleared: [], helpSeen: false, fast: false, sound: false, difficulty: DEFAULT_DIFFICULTY,
+    medals: [],
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
     championXp: {},
@@ -214,6 +215,7 @@ export function sanitise(data) {
     bossRushCleared,
     ngPlus,
     daily,
+    medals: Array.isArray(data.medals) ? [...new Set(data.medals.filter(id => MEDAL_BY_ID[id]))] : [],
     trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
     version: 1,
   };
@@ -231,6 +233,7 @@ export function loadSave(slot = activeSlot()) {
 }
 
 export function persistSave(save, slot = activeSlot()) {
+  syncMedals(save);
   try {
     const key = SLOT_KEYS[Math.max(0, Math.min(SAVE_SLOTS - 1, Number(slot) | 0))];
     localStorage.setItem(key, JSON.stringify(save));
@@ -258,6 +261,54 @@ export function slotInfo(slot = activeSlot()) {
     renown: save.renown || 0,
     bosses: rosterIds(save).length,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Medals
+// ---------------------------------------------------------------------------
+export function medalMetrics(save) {
+  const roster = rosterIds(save);
+  const links = Object.values(save.roster || {}).map(Number);
+  const levels = roster.map((id) => levelOf(save, id));
+  const championRanks = Object.keys(CHAMPION_BY_ID).map((id) => championRankOf(save, id));
+  return {
+    cleared: (save.cleared || []).length,
+    prefights: (save.prefights || []).length,
+    roster: roster.length,
+    maxLink: links.length ? Math.max(...links) : 0,
+    maxLevel: levels.length ? Math.max(...levels) : 1,
+    relics: unlockedRelics(save).length,
+    minChampionRank: championRanks.length ? Math.min(...championRanks) : 1,
+    trials: (save.trials || []).length,
+    dailyCleared: save.daily && save.daily.cleared ? 1 : 0,
+    gauntletBest: save.gauntletBest || 0,
+    bossRushCleared: save.bossRushCleared ? 1 : 0,
+    ngPlus: save.ngPlus || 0,
+  };
+}
+
+export function syncMedals(save) {
+  if (!Array.isArray(save.medals)) save.medals = [];
+  const metrics = medalMetrics(save);
+  const newly = [];
+  for (const medal of MEDALS) {
+    if (save.medals.includes(medal.id)) continue;
+    if ((metrics[medal.metric] || 0) >= medal.threshold) {
+      save.medals.push(medal.id);
+      newly.push(medal);
+    }
+  }
+  return newly;
+}
+
+export function medalStatus(save) {
+  syncMedals(save);
+  const metrics = medalMetrics(save);
+  return MEDALS.map((medal) => ({
+    ...medal,
+    current: metrics[medal.metric] || 0,
+    earned: save.medals.includes(medal.id),
+  }));
 }
 
 // ---------------------------------------------------------------------------

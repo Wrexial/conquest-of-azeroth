@@ -13,7 +13,7 @@ import {
   FULL_RESTORE_HEAL, REVIVE_HP_PCT,
   MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
   PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
-  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, THEMES,
+  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, THEMES, MEDALS, MEDAL_BY_ID,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
 } from '../src/data.js';
@@ -32,6 +32,7 @@ import {
   energyOf, setEnergy, spendEnergy, restBoss,
   realmFacilityTotals, canSetRealmFacility, setRealmFacility,
   isActUnlocked, isStageUnlocked, isStageCleared, isPrefightCleared, isPrefightUnlocked, prefightsClearedForAct,
+  medalMetrics, syncMedals, medalStatus,
   allPrefightsCleared, applyPrefightVictory,
   championXpOf, championRankInfo, championRankOf, grantChampionXP,
 } from '../src/save.js';
@@ -3853,4 +3854,86 @@ test('status metadata: every status label has a description for the inspect pane
     assert.ok(STATUS_INFO[key] && STATUS_INFO[key].length > 8, `${key}: description`);
   }
   for (const key of Object.keys(STATUS_INFO)) assert.ok(key in STATUS_LABELS, `${key}: has a label`);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.35: Medals / achievements wall
+// ---------------------------------------------------------------------------
+test('medals: metrics, thresholds, permanent earning, auto-sync on persist and sanitising', () => {
+  assert.equal(MEDALS.length, 17);
+  const ids = new Set(MEDALS.map(m => m.id));
+  assert.equal(ids.size, MEDALS.length);
+  for (const m of MEDALS) {
+    assert.ok(MEDAL_BY_ID[m.id] === m);
+    assert.ok(m.name && m.desc && m.metric && m.threshold > 0);
+  }
+  const save = freshSave();
+  assert.deepEqual(save.medals, []);
+  assert.deepEqual(syncMedals(save), []);
+  const base = medalMetrics(save);
+  assert.equal(base.cleared, 0);
+  assert.equal(base.roster, 3);
+  assert.equal(base.maxLink, 0);
+
+  save.cleared = ['molten-core'];
+  syncMedals(save);
+  assert.ok(save.medals.includes('first-blood'));
+  save.cleared = STAGES.slice(0, 5).map(s => s.id);
+  syncMedals(save);
+  assert.ok(save.medals.includes('halfway-there'));
+  save.cleared = STAGES.map(s => s.id);
+  syncMedals(save);
+  assert.ok(save.medals.includes('realm-unifier'));
+
+  save.prefights = PREFIGHTS.slice(0, 10).map(p => p.id);
+  syncMedals(save);
+  assert.ok(save.medals.includes('skirmish-sweeper'));
+
+  // All recruitable units: starters + act rewards + minions.
+  for (const id of STARTER_BOSSES) save.roster[id] = save.roster[id] || 0;
+  for (const st of STAGES) save.roster[st.reward] = save.roster[st.reward] || 0;
+  for (const m of MINION_RECRUITS) save.roster[m.id] = save.roster[m.id] || 0;
+  syncMedals(save);
+  assert.ok(save.medals.includes('warband-builder'));
+  assert.ok(save.medals.includes('roster-complete'), '17 recruitable units');
+
+  save.roster.patchwerk = 100;
+  save.xp.patchwerk = LEVEL_XP[MAX_LEVEL - 1];
+  syncMedals(save);
+  assert.ok(save.medals.includes('perfect-pair'));
+  assert.ok(save.medals.includes('level-capped'));
+  assert.ok(save.medals.includes('relic-hunter'), 'all acts cleared unlocks all relics');
+  assert.ok(save.medals.includes('relic-master'));
+
+  for (const c of CHAMPIONS) save.championXp[c.id] = CHAMPION_RANK_XP[2];
+  save.trials = TRIALS.map(t => t.id);
+  save.daily = { date: '2026-01-01', cleared: true, rounds: 3, survivors: 2 };
+  save.gauntletBest = 5;
+  save.bossRushCleared = true;
+  save.ngPlus = 1;
+  syncMedals(save);
+  for (const id of ['champion-circle', 'trial-runner', 'daily-runner', 'gauntlet-survivor', 'rush-breaker', 'new-game-plus']) {
+    assert.ok(save.medals.includes(id), `earned ${id}`);
+  }
+  assert.ok(!save.medals.includes('gauntlet-legend'));
+  save.gauntletBest = 10;
+  syncMedals(save);
+  assert.ok(save.medals.includes('gauntlet-legend'));
+  assert.equal(save.medals.length, MEDALS.length);
+
+  // Medals are permanent even when metrics drop (e.g., New Game+ resetting acts).
+  save.cleared = [];
+  save.ngPlus = 0;
+  syncMedals(save);
+  assert.equal(save.medals.length, MEDALS.length, 'earned medals never vanish');
+  assert.equal(medalStatus(save).filter(m => m.earned).length, MEDALS.length);
+
+  const clean = sanitise({ medals: ['first-blood', 'bogus', 'first-blood'] });
+  assert.deepEqual(clean.medals, ['first-blood']);
+  // persistSave syncs medals automatically (before storage access).
+  const s2 = freshSave();
+  s2.cleared = ['molten-core'];
+  persistSave(s2);
+  assert.ok(s2.medals.includes('first-blood'));
 });

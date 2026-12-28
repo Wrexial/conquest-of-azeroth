@@ -1456,6 +1456,31 @@ for (const pf of PREFIGHTS) {
 }
 
 
+// ---------------------------------------------------------------------------
+// Medals (achievements wall). `metric` names a value computed from the save
+// (see medalMetrics in save.js); earning is permanent even through New Game+.
+// ---------------------------------------------------------------------------
+export const MEDALS = [
+  { id: 'first-blood', name: 'First Blood', desc: 'Clear any act.', metric: 'cleared', threshold: 1 },
+  { id: 'halfway-there', name: 'Halfway There', desc: 'Clear 5 acts.', metric: 'cleared', threshold: 5 },
+  { id: 'realm-unifier', name: 'Realm Unifier', desc: `Clear all ${STAGES.length} acts.`, metric: 'cleared', threshold: STAGES.length },
+  { id: 'skirmish-sweeper', name: 'Skirmish Sweeper', desc: 'Clear 10 pre-fight skirmishes.', metric: 'prefights', threshold: 10 },
+  { id: 'warband-builder', name: 'Warband Builder', desc: 'Bind 10 bosses to your banner.', metric: 'roster', threshold: 10 },
+  { id: 'roster-complete', name: 'Roster Complete', desc: 'Bind every recruitable unit.', metric: 'roster', threshold: STARTER_BOSSES.length + STAGES.length + MINION_RECRUITS.length },
+  { id: 'perfect-pair', name: 'Perfect Pair', desc: 'Reach Link 100 with any boss.', metric: 'maxLink', threshold: 100 },
+  { id: 'level-capped', name: 'Level Capped', desc: 'Train a boss to Level 5.', metric: 'maxLevel', threshold: MAX_LEVEL },
+  { id: 'relic-hunter', name: 'Relic Hunter', desc: 'Unlock 4 relics.', metric: 'relics', threshold: 4 },
+  { id: 'relic-master', name: 'Relic Master', desc: `Unlock all ${RELICS.length} relics.`, metric: 'relics', threshold: RELICS.length },
+  { id: 'champion-circle', name: 'Champion Circle', desc: 'Raise all 5 champions to Rank 3.', metric: 'minChampionRank', threshold: 3 },
+  { id: 'trial-runner', name: 'Trial Runner', desc: 'Clear both side trials.', metric: 'trials', threshold: TRIALS.length },
+  { id: 'daily-runner', name: 'Trial of the Day', desc: 'Clear a Daily Trial.', metric: 'dailyCleared', threshold: 1 },
+  { id: 'gauntlet-survivor', name: 'Gauntlet Survivor', desc: 'Clear 5 waves in one Endless Gauntlet run.', metric: 'gauntletBest', threshold: 5 },
+  { id: 'gauntlet-legend', name: 'Gauntlet Legend', desc: 'Clear 10 waves in one Endless Gauntlet run.', metric: 'gauntletBest', threshold: 10 },
+  { id: 'rush-breaker', name: 'Rush Breaker', desc: 'Clear the Boss Rush.', metric: 'bossRushCleared', threshold: 1 },
+  { id: 'new-game-plus', name: 'New Game+', desc: 'Begin New Game+ once.', metric: 'ngPlus', threshold: 1 },
+];
+export const MEDAL_BY_ID = Object.fromEntries(MEDALS.map(m => [m.id, m]));
+
 export function objectiveText(objective, bossName) {
   if (objective.type === 'assassinate') return `Slay ${bossName || 'the boss'} — the rest of his host does not matter.`;
   if (objective.type === 'survive') return `Hold out for ${objective.rounds} rounds — or defeat every enemy.`;
