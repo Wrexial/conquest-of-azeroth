@@ -1,31 +1,3 @@
-  oregorger: {
-    id: 'oregorger', name: 'Oregorger', epithet: 'The Iron Devourer', type: 'iron',
-    hp: 74, atk: 19, def: 16, spd: 7, move: 2, range: 1,
-    blurb: 'A gronnling gorged on iron ore. Nothing stops his rolling charge.',
-    skill: { name: 'Ravenous Roll', cd: 3, shape: 'line', length: 4, power: 1.45, push: 1,
-      desc: 'Rolls in a 4-tile line for 145% ATK and knocks enemies hit 1 tile away.' },
-  },
-  odyn: {
-    id: 'odyn', name: 'Odyn', epithet: 'The Allfather', type: 'holy',
-    hp: 78, atk: 21, def: 14, spd: 9, move: 2, range: 2,
-    blurb: 'Lord of the Valarjar. His golden spear judges all who enter the Halls of Valor.',
-    skill: { name: 'Spear of Light', cd: 4, shape: 'line', length: 4, power: 1.7, root: 1,
-      desc: 'Hurls a spear of light along a 4-tile line for 170% ATK and Roots enemies hit for 1 turn.' },
-  },
-  malygos: {
-    id: 'malygos', name: 'Malygos', epithet: 'The Spellweaver', type: 'frost',
-    hp: 62, atk: 20, def: 10, spd: 12, move: 3, range: 3,
-    blurb: 'The Aspect of Magic, his mind cracked by the Nexus. Arcane frost follows his breath.',
-    skill: { name: 'Arcane Breath', cd: 3, shape: 'line', length: 5, power: 1.65, slow: true,
-      desc: 'Blasts a 5-tile line for 165% ATK and Slows every enemy hit.' },
-  },
-  leishen: {
-    id: 'leishen', name: 'Lei Shen', epithet: 'The Thunder King', type: 'storm',
-    hp: 76, atk: 21, def: 13, spd: 11, move: 3, range: 2,
-    blurb: 'The first Mogu emperor, wrapped in lightning. His storm answers every challenge.',
-    skill: { name: 'Thunderstruck', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.7, slow: true,
-      desc: 'Calls lightning onto a plus-shaped area within 3 tiles for 170% ATK and Slows enemies hit.' },
-  },
   steelbreaker: {
     id: 'steelbreaker', name: 'Steelbreaker', epithet: 'The Iron Council', type: 'iron',
     hp: 82, atk: 20, def: 17, spd: 8, move: 2, range: 1,

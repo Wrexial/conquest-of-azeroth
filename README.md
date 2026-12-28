@@ -54,13 +54,15 @@ learn the cycle and the eight realms fall in order.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
-- **13 acts, 39 battles** — every act has **two pre-fight skirmishes** against enemy
+- **17 acts, 51 battles** — every act has **two pre-fight skirmishes** against enemy
   commanders before its boss (clear both to unlock the boss), then the act's hand-built boss
   battle; escalating power, a two-phase "slay Deathwing" finale (the Destroyer rises as
-  **Deathwing, the Worldbreaker** with summoned brood), **The Ruby Sanctum** (Halion, now a
-  Fire act), **The Emerald Nightmare** (Xavius), and the first Book II acts: **Blackrock
-  Foundry** (Blackhand — Iron), **Scarlet Monastery** (Whitemane — Holy) and **Naxxramas**
-  (Sapphiron — Frost). The campaign now covers all seven elements.
+  **Deathwing, the Worldbreaker** with summoned brood), **The Ruby Sanctum** (Halion, Fire),
+  **The Emerald Nightmare** (Xavius), and Book II acts: **Blackrock Foundry** (Blackhand —
+  Iron), **Scarlet Monastery** (Whitemane — Holy), **Naxxramas** (Sapphiron — Frost), **The
+  Iron Crucible** (Oregorger — Iron), **Halls of Valor** (Odyn — Holy), **The Nexus**
+  (Malygos — Frost) and **Throne of Thunder** (Lei Shen — Storm). The campaign covers all
+  seven elements.
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
 - **3 save slots** — each slot keeps its own bosses, Link, Renown, relics, upgrades and
@@ -101,7 +103,7 @@ learn the cycle and the eight realms fall in order.
 - **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
   completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
   Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
-- **Boss Codex** — open it from the top navbar to browse all 40 units (20 recruitable + 20
+- **Boss Codex** — open it from the top navbar to browse all 44 units (24 recruitable + 20
   enemy pre-fight commanders): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
@@ -127,7 +129,7 @@ learn the cycle and the eight realms fall in order.
   **Guard Charm** (15 Shield), **Omni Booster** (+3 ATK/DEF), **Full Restore** (heal 40
   + cleanse at low HP), **Revive Sigil** (auto-revive once at 30% HP) and **Calling Horn**
   (summons an AI-controlled Ghoul ally at battle start).
-- **New Game+** — clear all 13 acts to unlock a fresh campaign lap: acts lock again,
+- **New Game+** — clear all 17 acts to unlock a fresh campaign lap: acts lock again,
   enemies gain **+15% power per NG+ level** (up to NG+10, stacking with Heroic), and you
   keep every boss, Link, level, relic, building, resource and trial clear; extra Gold per lap.
   NG+ also unlocks cumulative enemy **affixes**: NG+1 **Swift** (+1 Move), NG+2 **Warded**
@@ -259,7 +261,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        40 original SVG portraits (bosses, pre-fight commanders, minions)
+assets/portraits/        44 original SVG portraits (bosses, pre-fight commanders, minions)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -280,7 +282,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.43. The full design document — pillars, systems spec,
+The current build is v0.44. The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**.
