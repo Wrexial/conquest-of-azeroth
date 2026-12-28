@@ -7,6 +7,7 @@ import {
   MAX_LEVEL, LEVEL_XP, LEVEL_STATS, GOLD_REWARDS, TRIAL_GOLD, FARM_PLOTS_MAX, FARM_PLOT_COSTS,
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
   NEW_GAME_PLUS, CHAMPION_BY_ID, PERFECT_LINK, ITEMS, ITEM_BY_ID,
+  MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 
@@ -273,6 +274,33 @@ export function isStageUnlocked(save, stageId) {
 
 export function isStageCleared(save, stageId) {
   return save.cleared.includes(stageId);
+}
+
+export function canRecruitMinion(save, minionId) {
+  const def = MINION_RECRUIT_BY_ID[minionId];
+  if (!def) return false;
+  if (minionId in save.roster) return false;
+  if (!save.cleared.includes(def.unlockedBy)) return false;
+  return (save.gold || 0) >= def.cost;
+}
+
+export function recruitMinion(save, minionId) {
+  if (!canRecruitMinion(save, minionId)) return false;
+  const def = MINION_RECRUIT_BY_ID[minionId];
+  save.gold = (save.gold || 0) - def.cost;
+  save.roster[minionId] = MINION_RECRUIT_LINK;
+  persistSave(save);
+  return true;
+}
+
+export function minionRecruitInfo(save) {
+  return MINION_RECRUITS.map((def) => ({
+    ...def,
+    name: BOSSES[def.id] ? BOSSES[def.id].name : def.id,
+    owned: def.id in save.roster,
+    unlocked: save.cleared.includes(def.unlockedBy),
+    affordable: (save.gold || 0) >= def.cost,
+  }));
 }
 
 export function isTrialUnlocked(save, trialId) {

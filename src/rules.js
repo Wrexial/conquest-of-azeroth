@@ -146,6 +146,8 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
   // Perfect Link: a champion paired with a boss of their own element.
   const champ = team === 'player' && championId ? CHAMPION_BY_ID[championId] : null;
   const perfectLink = !!(champ && champ.type === b.type);
+  // Champion/Warlord evolution: paired with their perfect boss at Link 100.
+  const championEvolved = !!(champ && link >= LINK_MAX && champ.perfectBoss === bossId);
   // Relics are player-only loadout items applied on top of Link stats.
   const relic = team === 'player' && relicId ? RELIC_BY_ID[relicId] : null;
   // Held consumable items (bought in the Market; consumed at battle start).
@@ -171,7 +173,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
     championId, relicId: relic ? relic.id : null, itemId: item ? item.id : null,
     team, x, y,
     ascended, evolved, level: team === 'player' ? lv : 1,
-    perfectLink,
+    perfectLink, championEvolved,
     hp: stats.hp, maxHp: stats.hp,
     atk: stats.atk, def: stats.def, spd: stats.spd,
     move: stats.move, range: stats.range,
@@ -987,11 +989,20 @@ export function useBossSkill(state, uid, tile) {
   return events;
 }
 
-export function championSkillEffect(state, uid) {
-  const u = getUnit(state, uid);
+// Effective champion skill for a unit (evolved champions use their upgraded values).
+export function championSkillFor(u) {
   if (!u || !u.championId) return null;
   const champ = CHAMPION_BY_ID[u.championId];
-  return champ ? champ.skill : null;
+  if (!champ) return null;
+  if (u.championEvolved && champ.evolve) {
+    return { ...champ.skill, value: champ.evolve.value, desc: champ.evolve.desc, evolved: true };
+  }
+  return champ.skill;
+}
+
+export function championSkillEffect(state, uid) {
+  const u = getUnit(state, uid);
+  return championSkillFor(u);
 }
 
 export function useChampionSkill(state, uid) {
@@ -999,7 +1010,8 @@ export function useChampionSkill(state, uid) {
   if (!u || !u.championId || u.championUsed || hasStatus(u, 'silence')) return [];
   const champ = CHAMPION_BY_ID[u.championId];
   if (!champ) return [];
-  const eff = champ.skill;
+  const eff = championSkillFor(u);
+  if (!eff) return [];
   const events = [];
 
   for (const ally of alliesOf(state, u)) {

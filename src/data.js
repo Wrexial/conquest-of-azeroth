@@ -162,6 +162,17 @@ export const BOSSES = {
 export const STARTER_BOSSES = ['patchwerk', 'sindragosa', 'alakir'];
 export const SQUAD_CAP = 4;
 
+// Lesser minions can be hired in the Market once the act they first appear in
+// has been cleared (Conquest-style recruiting of lesser warriors).
+export const MINION_RECRUIT_LINK = 10;
+export const MINION_RECRUITS = [
+  { id: 'flamewaker', unlockedBy: 'molten-core', cost: 35 },
+  { id: 'ghoul', unlockedBy: 'icecrown', cost: 40 },
+  { id: 'cultist', unlockedBy: 'icecrown', cost: 45 },
+  { id: 'stormcaller', unlockedBy: 'four-winds', cost: 50 },
+];
+export const MINION_RECRUIT_BY_ID = Object.fromEntries(MINION_RECRUITS.map(m => [m.id, m]));
+
 // Campaign difficulty. Heroic simply raises enemy HP and ATK via the same
 // `scale` knob each act already uses; it is stored in the save.
 export const DIFFICULTIES = {
@@ -262,24 +273,28 @@ export const NEW_GAME_PLUS = { scalePerLevel: 0.15, maxLevel: 10, goldBonusPerLe
 // ---------------------------------------------------------------------------
 export const CHAMPIONS = [
   {
-    id: 'kaelen', name: 'Kaelen', title: 'The Herald', type: 'fire',
+    id: 'kaelen', name: 'Kaelen', title: 'The Herald', type: 'fire', perfectBoss: 'ragnaros',
     skill: { name: 'Rally', effect: 'rally', value: 30,
       desc: 'All allies gain +30% ATK for 2 turns.' },
+    evolve: { value: 45, desc: 'All allies gain +45% ATK for 2 turns.' },
   },
   {
-    id: 'brenna', name: 'Brenna', title: 'The Bulwark', type: 'iron',
+    id: 'brenna', name: 'Brenna', title: 'The Bulwark', type: 'iron', perfectBoss: 'patchwerk',
     skill: { name: 'Bulwark', effect: 'bulwark', value: 10,
       desc: 'All allies gain a 10-point damage shield.' },
+    evolve: { value: 18, desc: 'All allies gain an 18-point damage shield.' },
   },
   {
-    id: 'sable', name: 'Sable', title: 'The Windstep', type: 'storm',
+    id: 'sable', name: 'Sable', title: 'The Windstep', type: 'storm', perfectBoss: 'alakir',
     skill: { name: 'Windstep', effect: 'windstep', value: 2,
       desc: 'All allies gain +2 Move for 1 turn.' },
+    evolve: { value: 3, desc: 'All allies gain +3 Move for 1 turn.' },
   },
   {
-    id: 'oren', name: 'Oren', title: 'The Lightbringer', type: 'frost',
+    id: 'oren', name: 'Oren', title: 'The Lightbringer', type: 'frost', perfectBoss: 'sindragosa',
     skill: { name: 'Mend', effect: 'mend', value: 10, cleanse: true,
       desc: 'All allies recover 10 HP and are cleansed of Slowed, Burning, Silenced and Vulnerable.' },
+    evolve: { value: 18, desc: 'All allies recover 18 HP and are cleansed of Slowed, Burning, Silenced and Vulnerable.' },
   },
 ];
 

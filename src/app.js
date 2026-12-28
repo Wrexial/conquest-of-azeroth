@@ -8,7 +8,7 @@ import {
   DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS, STARTER_BOSSES,
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
-  EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID,
+  EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -78,6 +78,21 @@ function openMarket() {
     </li>`;
   }).join('');
   const pips = Array.from({ length: FARM_PLOTS_MAX }, (_, i) => `<span class="pip ${i < plots ? 'on' : ''}"></span>`).join('');
+  const recruitRows = Save.minionRecruitInfo(save).map((r) => {
+    const b = BOSSES[r.id];
+    const stageName = STAGE_BY_ID[r.unlockedBy] ? STAGE_BY_ID[r.unlockedBy].name : r.unlockedBy;
+    const label = r.owned ? 'Bound' : !r.unlocked ? `Clear ${esc(stageName)}` : `Recruit · ${r.cost} Gold`;
+    const disabled = r.owned || !r.unlocked || !r.affordable;
+    return `<li class="recruit-row" style="--tc:${TYPES[b.type].color}">
+      ${medallion(r.id, 'sm')}
+      <div class="recruit-body">
+        <b>${esc(b.name)}</b> <span class="muted small">${esc(b.epithet)}</span>
+        <div class="row-gap">${typeChip(b.type)}<span class="muted small">Link ${MINION_RECRUIT_LINK}% if hired</span></div>
+        <span class="muted small">${esc(b.skill.name)} — ${esc(b.skill.desc)}</span>
+      </div>
+      <button class="btn small" type="button" data-recruit="${r.id}"${disabled ? ' disabled' : ''}>${label}</button>
+    </li>`;
+  }).join('');
   const itemRows = ITEMS.map((it) => {
     const stock = Save.itemStock(save, it.id);
     const afford = (save.gold || 0) >= it.cost;
@@ -104,6 +119,8 @@ function openMarket() {
     </div>
     <h3>Items <span class="muted small">— held items, equipped per boss on the warband picker, consumed when a battle starts</span></h3>
     <ul class="shop-list">${itemRows}</ul>
+    <h3>Recruit minions <span class="muted small">— clear the act they appear in, then hire them with Gold</span></h3>
+    <ul class="recruit-list">${recruitRows}</ul>
     <h3>Training grounds <span class="muted small">— Produce trains bosses (+${TRAIN_XP} XP each; +${LEVEL_STATS.hp} HP / +${LEVEL_STATS.atk} ATK per level, max Lv ${MAX_LEVEL})</span></h3>
     <ul class="train-list">${rows}</ul>
     <div class="help-footer"><span class="muted small">Battles also grant XP to every boss that fought. Gold and Produce are saved with this slot.</span></div>
@@ -119,6 +136,9 @@ function openMarket() {
   });
   modal.querySelectorAll('[data-buy-item]').forEach((btn) => {
     btn.addEventListener('click', () => { if (Save.buyItem(app.save, btn.dataset.buyItem)) rerender(); });
+  });
+  modal.querySelectorAll('[data-recruit]').forEach((btn) => {
+    btn.addEventListener('click', () => { if (Save.recruitMinion(app.save, btn.dataset.recruit)) rerender(); });
   });
 }
 
@@ -147,7 +167,7 @@ function openHelp() {
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market &amp; Training</b> on the war map to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP.</li>
-      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory.</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa): pairing them at Link 100 evolves the champion's skill too. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market &amp; Training for Gold.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource.</li>
@@ -557,7 +577,7 @@ function showMap() {
   return null;
 }
 
-const BOSSES_COUNT_TOTAL = () => STAGES.length + 3; // 3 starters + one reward per act
+const BOSSES_COUNT_TOTAL = () => Object.keys(BOSSES).length; // 11 bosses + 4 recruitable minions
 const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id];
 const levelMapFor = () => {
   const out = {};
@@ -637,7 +657,7 @@ function pickerCard(bossId) {
     <div class="rc-skill"><b>${esc(b.skill.name)}</b> <span class="muted">(CD ${Math.max(1, b.skill.cd - (ascended ? ASCENSION.cdReduction : 0))}${ascended ? ' · ascended' : ''})</span><br>${esc(b.skill.desc)}</div>
     ${ascended ? `<div class="ascend-note">★ ${esc(ASCENSION.desc)}</div>` : ''}
     ${selected ? `<label class="champ-row" data-stop="1"><span>Champion</span><select data-champ="${bossId}" aria-label="Champion for ${esc(b.name)}">${options}</select></label>` : ''}
-    ${selected ? `<div class="perfect-note${perfect ? ' on' : ''}">${perfect ? `★ Perfect Link — ${esc(pickChamp.name)} matches ${esc(b.name)}'s element (+${PERFECT_LINK.linkBonus} Link per win).` : `Pair a ${esc(TYPES[b.type].name)} champion for Perfect Link (+${PERFECT_LINK.linkBonus} Link per win).`}</div>` : ''}
+    ${selected ? `<div class="perfect-note${perfect ? ' on' : ''}">${perfect ? `★ Perfect Link — ${esc(pickChamp.name)} matches ${esc(b.name)}'s element (+${PERFECT_LINK.linkBonus} Link per win).${pickChamp.perfectBoss === bossId ? ' Pairing them at Link 100 also evolves the champion skill.' : ''}` : `Pair a ${esc(TYPES[b.type].name)} champion for Perfect Link (+${PERFECT_LINK.linkBonus} Link per win).`}</div>` : ''}
     ${selected && (hasItems || equippedItem) ? `<label class="champ-row relic-row" data-stop="1"><span>Item</span><select data-item="${bossId}" aria-label="Held item for ${esc(b.name)}"><option value="">None</option>${itemOptions}</select></label>` : ''}
     ${selected && ownedRelics.length ? `<label class="champ-row relic-row" data-stop="1"><span>Relic</span><select data-relic="${bossId}" aria-label="Relic for ${esc(b.name)}"><option value="">None</option>${relicOptions}</select></label>` : ''}
   </div>`;
@@ -1019,11 +1039,12 @@ function unitCardHtml(u) {
   const pct = Math.max(0, Math.round((u.hp / u.maxHp) * 100));
   const relic = u.relicId ? RELIC_BY_ID[u.relicId] : null;
   const item = u.itemId ? ITEM_BY_ID[u.itemId] : null;
+  const champEff = R.championSkillFor(u);
   return `
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
     ${medallion(u.bossId, `md${u.evolved ? ' evolved' : ''}`, !!u.ascended)}
     <div class="card-title">
-      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.championEvolved ? ' <span class="perfect-tag">★ Evolved Champion</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
       <div class="ct-sub">${esc(b.epithet)}</div>
       <div class="ct-tags">${typeChip(b.type)}<span class="${u.team === 'player' ? 't-player' : 't-enemy'}">${u.team === 'player' ? 'Your warband' : 'Enemy'}</span></div>
     </div>
@@ -1046,8 +1067,8 @@ function unitCardHtml(u) {
   ${u.perfectLink ? `<div class="perfect-block"><b>★ Perfect Link</b> — champion matches element (+${PERFECT_LINK.linkBonus} Link per victory).</div>` : ''}
   ${u.ascended ? `<div class="ascend-block"><b>★ Ascended</b> — +10% HP/ATK, +15% Boss Skill power, −1 cooldown.</div>` : u.evolved ? `<div class="ascend-block"><b>✦ Evolved</b> — +8% HP/ATK at Link 50.</div>` : ''}
   ${champ ? `<div class="skill-block champ">
-    <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : 'Once per battle'}</span></div>
-    <p>${esc(champ.skill.desc)}</p>
+    <div class="sk-head"><b>${esc(champ.name)} · ${esc(champ.skill.name)}${u.championEvolved ? ' ★' : ''}</b><span class="cd ${u.championUsed ? 'used' : 'ready'}">${u.championUsed ? 'Used' : u.championEvolved ? 'Evolved · once per battle' : 'Once per battle'}</span></div>
+    <p>${esc(champEff ? champEff.desc : champ.skill.desc)}</p>
   </div>` : ''}`;
 }
 

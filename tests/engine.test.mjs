@@ -10,6 +10,7 @@ import {
   PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP, TRIAL_XP, xpForAct,
   NEW_GAME_PLUS, EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID,
   POTION_HEAL, GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF,
+  MINION_RECRUITS, MINION_RECRUIT_BY_ID, MINION_RECRUIT_LINK,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
@@ -21,6 +22,7 @@ import {
   xpOf, xpInfo, levelOf, grantXP, farmCost, buyFarmPlot, buyProduce, trainBoss,
   canBeginNewGamePlus, beginNewGamePlus, MAX_NG_PLUS, ngPlusMult,
   itemStock, availableItemCount, equippedItem, buyItem, setEquippedItem, consumeItemForBattle,
+  canRecruitMinion, recruitMinion, minionRecruitInfo,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 
@@ -2854,4 +2856,106 @@ test('held items: market purchases, equip/stock rules, consumption and battle ef
   const ev2 = R.performAttack(sp, 'e0', 'p0');
   assert.ok(!ev2.some(e => e.type === 'heal'), 'Potion only triggers once per battle');
   assert.ok(attacker.alive);
+});
+
+
+// ---------------------------------------------------------------------------
+// v0.19: Champion evolution + minion recruitment
+// ---------------------------------------------------------------------------
+test('champion evolution: perfect boss at Link 100 upgrades the champion skill; wrong boss or Link 99 does not', () => {
+  const mk = (bossId, championId, link) => R.createBattle({
+    stageId: 'molten-core',
+    squad: [{ bossId, championId }],
+    linkMap: { [bossId]: link },
+  });
+  const rag = mk('ragnaros', 'kaelen', 100);
+  const u = R.getUnit(rag, 'p0');
+  assert.equal(u.championEvolved, true);
+  assert.equal(u.perfectLink, true);
+  noStatuses(rag);
+  R._debugSetActive(rag, 'p0');
+  const eff = R.championSkillEffect(rag, 'p0');
+  assert.equal(eff.value, 45);
+  assert.equal(eff.evolved, true);
+  const ev = R.useChampionSkill(rag, 'p0');
+  assert.ok(ev.some(e => e.type === 'buff' && e.text.includes('45')));
+  assert.equal(R.statusOf(u, 'atkUp').pct, 45);
+
+  const rag99 = mk('ragnaros', 'kaelen', 99);
+  assert.equal(R.getUnit(rag99, 'p0').championEvolved, false);
+  assert.equal(R.championSkillEffect(rag99, 'p0').value, 30);
+  const wrong = mk('ragnaros', 'brenna', 100); // Brenna's perfect boss is Patchwerk
+  assert.equal(R.getUnit(wrong, 'p0').championEvolved, false);
+  assert.equal(R.championSkillEffect(wrong, 'p0').value, 10);
+
+  const pat = mk('patchwerk', 'brenna', 100);
+  noStatuses(pat); R._debugSetActive(pat, 'p0');
+  assert.equal(R.championSkillEffect(pat, 'p0').value, 18);
+  R.useChampionSkill(pat, 'p0');
+  assert.equal(R.shieldOf(R.getUnit(pat, 'p0')), 18);
+
+  const al = mk('alakir', 'sable', 100);
+  noStatuses(al); R._debugSetActive(al, 'p0');
+  assert.equal(R.championSkillEffect(al, 'p0').value, 3);
+  R.useChampionSkill(al, 'p0');
+  assert.equal(R.statusOf(R.getUnit(al, 'p0'), 'haste').add, 3);
+
+  const sin = mk('sindragosa', 'oren', 100);
+  noStatuses(sin);
+  const sy = R.getUnit(sin, 'p0');
+  sy.hp = sy.maxHp - 30;
+  R._debugSetActive(sin, 'p0');
+  assert.equal(R.championSkillEffect(sin, 'p0').value, 18);
+  const evh = R.useChampionSkill(sin, 'p0');
+  assert.equal(sy.hp, sy.maxHp - 12);
+  assert.ok(evh.some(e => e.type === 'heal' && e.amount === 18));
+
+  // Data sanity: every champion has a valid perfect boss and evolve block.
+  for (const c of CHAMPIONS) {
+    assert.ok(BOSSES[c.perfectBoss], `${c.id}: perfectBoss exists`);
+    assert.equal(BOSSES[c.perfectBoss].type, c.type, `${c.id}: perfect boss matches affinity`);
+    assert.ok(c.evolve && c.evolve.value > c.skill.value && c.evolve.desc, `${c.id}: evolve block`);
+  }
+});
+
+test('minion recruitment: cleared acts unlock minions for Gold; each can be hired once at Link 10', () => {
+  assert.equal(MINION_RECRUITS.length, 4);
+  for (const m of MINION_RECRUITS) {
+    assert.ok(BOSSES[m.id], `${m.id}: valid minion`);
+    assert.ok(STAGE_BY_ID[m.unlockedBy], `${m.id}: unlock stage`);
+    assert.ok(m.cost > 0);
+    assert.equal(MINION_RECRUIT_BY_ID[m.id], m);
+  }
+  const save = freshSave();
+  assert.equal(canRecruitMinion(save, 'flamewaker'), false);
+  save.gold = 100;
+  assert.equal(canRecruitMinion(save, 'flamewaker'), false, 'needs the act cleared first');
+  save.cleared = ['molten-core'];
+  assert.equal(canRecruitMinion(save, 'flamewaker'), true);
+  assert.equal(canRecruitMinion(save, 'ghoul'), false, 'needs icecrown');
+
+  const info = minionRecruitInfo(save);
+  assert.equal(info.length, 4);
+  assert.equal(info.find(r => r.id === 'flamewaker').unlocked, true);
+  assert.equal(info.find(r => r.id === 'ghoul').unlocked, false);
+
+  assert.equal(recruitMinion(save, 'flamewaker'), true);
+  assert.equal(save.roster.flamewaker, MINION_RECRUIT_LINK);
+  assert.equal(save.gold, 100 - MINION_RECRUIT_BY_ID.flamewaker.cost);
+  assert.equal(canRecruitMinion(save, 'flamewaker'), false, 'already owned');
+  assert.equal(recruitMinion(save, 'flamewaker'), false);
+
+  save.cleared.push('icecrown');
+  save.gold = 10;
+  assert.equal(canRecruitMinion(save, 'ghoul'), false, 'cannot afford it');
+  save.gold = MINION_RECRUIT_BY_ID.ghoul.cost;
+  assert.equal(recruitMinion(save, 'ghoul'), true);
+  assert.equal(save.gold, 0);
+  assert.ok('ghoul' in save.roster);
+
+  const clean = sanitise({ roster: { flamewaker: 10, patchwerk: 5 }, gold: 50 });
+  assert.equal(clean.roster.flamewaker, 10);
+  const xg = grantXP(save, 'flamewaker', 15);
+  assert.equal(xg.bossId, 'flamewaker');
+  assert.equal(xg.after, 15);
 });
