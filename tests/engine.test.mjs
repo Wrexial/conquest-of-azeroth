@@ -186,7 +186,7 @@ test('data: bosses and champions are internally consistent', () => {
     assert.ok(c.skill.name && c.skill.desc && c.skill.value > 0);
     assert.ok(TYPES[c.type], `${c.id}: champion affinity type valid`);
   }
-  assert.equal(CHAMPIONS.length, 5);
+  assert.equal(CHAMPIONS.length, 6);
   assert.ok(BOSSES.ragnaros.skill.shape === 'burst' && BOSSES.sindragosa.skill.slow);
 });
 
@@ -2416,8 +2416,8 @@ test('save slots: slot 0 keeps the legacy key, slots are independent, and switch
 // ---------------------------------------------------------------------------
 // v0.15: side trials — escape & protect objectives
 // ---------------------------------------------------------------------------
-test('trials data: two valid side trials with escape/protect setups and unlock acts', () => {
-  assert.equal(TRIALS.length, 2);
+test('trials data: three valid side trials with escape/protect/capture setups and unlock acts', () => {
+  assert.equal(TRIALS.length, 3);
   const ids = new Set();
   for (const t of TRIALS) {
     assert.ok(!ids.has(t.id), `duplicate trial ${t.id}`);
@@ -2466,6 +2466,14 @@ test('trials data: two valid side trials with escape/protect setups and unlock a
         occupied.add(k);
       }
       assert.ok(t.allies.some(a => a.protected), `${t.id}: one ally must be protected`);
+    } else if (t.objective.type === 'capture') {
+      assert.ok(t.objective.need >= 1, `${t.id}: capture needs`);
+      assert.ok(Array.isArray(t.runes) && t.runes.length >= 1, `${t.id}: needs runes`);
+      for (const [rx, ry] of t.runes) {
+        assert.ok(rx >= 0 && rx < MAP_W && ry >= 0 && ry < MAP_H, `${t.id}: rune in bounds`);
+        assert.ok(walkable(rx, ry), `${t.id}: rune walkable`);
+        assert.ok(!occupied.has(`${rx},${ry}`), `${t.id}: rune not occupied`);
+      }
     } else {
       assert.fail(`${t.id}: unexpected objective ${t.objective.type}`);
     }
@@ -2474,6 +2482,7 @@ test('trials data: two valid side trials with escape/protect setups and unlock a
   }
   assert.equal(TRIAL_BY_ID['trial-escape'].objective.type, 'escape');
   assert.equal(TRIAL_BY_ID['trial-protect'].objective.type, 'protect');
+  assert.equal(TRIAL_BY_ID['trial-runes'].objective.type, 'capture');
 });
 
 test('escape trial: every survivor must reach a gate tile; AI heads for the gate', () => {
@@ -3726,6 +3735,56 @@ test('Mira: Void Pull drags nearby enemies 1 tile toward her; her evolved skill 
   assert.equal(evolved.evolved, true);
   assert.equal(evolved.value, 4);
   assert.equal(R.getUnit(s2, 'p0').championEvolved, true);
+});
+
+test('Vexis: Fel Brand applies Vulnerable to nearby enemies; evolved skill reaches 3 tiles', () => {
+  const s = fresh('molten-core', [{ bossId: 'patchwerk', championId: 'vexis' }]);
+  noStatuses(s);
+  const vex = place(s, 'p0', 4, 8);
+  const e0 = place(s, 'e0', 6, 8); // 2 tiles east
+  const e1 = place(s, 'e1', 7, 8); // 3 tiles east (out of base range)
+  const e2 = place(s, 'e2', 9, 0); // far away
+  R._debugSetActive(s, 'p0');
+  const eff = R.championSkillEffect(s, 'p0');
+  assert.equal(eff.effect, 'felbrand');
+  assert.equal(eff.value, 2);
+  const ev = R.useChampionSkill(s, 'p0');
+  assert.ok(ev.some(e => e.type === 'status' && e.kind === 'vulnerable' && e.uid === 'e0'));
+  assert.ok(R.hasStatus(e0, 'vulnerable'), 'e0 branded');
+  assert.equal(R.hasStatus(e1, 'vulnerable'), false, 'e1 out of base range');
+  assert.equal(R.hasStatus(e2, 'vulnerable'), false, 'e2 far away');
+  assert.equal(vex.championUsed, true);
+
+  const s2 = R.createBattle({
+    stageId: 'molten-core',
+    squad: [{ bossId: 'illidan', championId: 'vexis' }],
+    linkMap: { illidan: 100 },
+  });
+  const evolved = R.championSkillEffect(s2, 'p0');
+  assert.equal(evolved.evolved, true);
+  assert.equal(evolved.value, 3);
+  const u = R.getUnit(s2, 'p0');
+  const nearby = R.getUnit(s2, 'e0');
+  nearby.x = u.x + 3; nearby.y = u.y;
+  R._debugSetActive(s2, 'p0');
+  R.useChampionSkill(s2, 'p0');
+  assert.ok(R.hasStatus(nearby, 'vulnerable'), 'evolved Fel Brand reaches 3 tiles');
+});
+
+test('capture trial: The Shattered Runes uses the capture objective and runes', () => {
+  const trial = TRIAL_BY_ID['trial-runes'];
+  assert.equal(trial.unlockedBy, 'black-temple');
+  const s = R.createBattle({ stageId: 'trial-runes', squad: [{ bossId: 'patchwerk', championId: null }] });
+  assert.equal(s.objective.type, 'capture');
+  assert.equal(s.objective.need, 8);
+  assert.equal(s.runes.length, trial.runes.length);
+  assert.equal(R.checkResult(s), null);
+  const p = R.getUnit(s, 'p0');
+  p.x = s.runes[0].x; p.y = s.runes[0].y;
+  for (const e of s.units.filter(u => u.team === 'enemy' && u.alive)) { e.x = 9; e.y = 0; }
+  R._debugSetActive(s, 'p0');
+  R.endTurn(s);
+  assert.equal(s.progress, 1, 'holding a rune at round end adds charge');
 });
 
 test('boss rush: stage/encounters valid, bosses spawn in sequence, clearing all wins and wiping loses', () => {

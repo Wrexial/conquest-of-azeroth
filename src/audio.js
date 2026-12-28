@@ -4,6 +4,7 @@
 
 let ctx = null;
 let enabled = false;
+let ambient = null;
 
 function ensureContext() {
   if (typeof window === 'undefined') return null;
@@ -18,13 +19,83 @@ function ensureContext() {
   return ctx;
 }
 
+function startAmbient(c) {
+  if (ambient || !c) return;
+  try {
+    const master = c.createGain();
+    master.gain.value = 0.014;
+    master.connect(c.destination);
+    const filter = c.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 480;
+    filter.Q.value = 0.6;
+    filter.connect(master);
+    const notes = [110, 164.81, 220];
+    const oscs = notes.map((f, i) => {
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = i === 1 ? 'triangle' : 'sine';
+      osc.frequency.value = f;
+      g.gain.value = i === 0 ? 0.5 : 0.22;
+      osc.connect(g);
+      g.connect(filter);
+      osc.start();
+      return osc;
+    });
+    const lfo = c.createOscillator();
+    const lfoGain = c.createGain();
+    lfo.frequency.value = 0.07;
+    lfoGain.gain.value = 0.005;
+    lfo.connect(lfoGain);
+    lfoGain.connect(master.gain);
+    lfo.start();
+    ambient = { master, filter, oscs, lfo, lfoGain };
+  } catch {
+    ambient = null;
+  }
+}
+
+function stopAmbient() {
+  if (!ambient) return;
+  const a = ambient;
+  ambient = null;
+  try {
+    for (const osc of a.oscs) { osc.stop(); osc.disconnect(); }
+    a.lfo.stop(); a.lfo.disconnect();
+    a.lfoGain.disconnect(); a.filter.disconnect(); a.master.disconnect();
+  } catch { /* ignore */ }
+}
+
 export function setSoundEnabled(on) {
   enabled = !!on;
-  if (enabled) ensureContext();
+  if (enabled) {
+    const c = ensureContext();
+    if (c) startAmbient(c);
+  } else {
+    stopAmbient();
+  }
 }
 
 export function soundEnabled() {
   return enabled;
+}
+
+export function ambientPlaying() {
+  return !!ambient;
+}
+
+// Browsers may start an AudioContext suspended until the first gesture.
+if (typeof window !== 'undefined') {
+  const wake = () => {
+    if (!enabled) return;
+    const c = ensureContext();
+    if (c && c.state === 'suspended') {
+      try { c.resume(); } catch { /* ignore */ }
+    }
+    if (c && !ambient) startAmbient(c);
+  };
+  window.addEventListener('pointerdown', wake, { passive: true });
+  window.addEventListener('keydown', wake);
 }
 
 function tone(freq, dur, type = 'sine', gain = 0.04, slideTo = null, delay = 0) {

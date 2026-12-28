@@ -7,7 +7,7 @@ import {
   DIRS, key, inBounds, terrainAt, blocksMovement, reachableTiles, attackTargetsFrom,
   skillTargetsFrom, skillHitsFrom, calcDamage, shieldOf, moveRange,
   enemiesOf, getUnit, objectiveBoss, executeStep, dist, alliesOf, hasStatus,
-  terrainDamageMult, skillPowerOf,
+  terrainDamageMult, skillPowerOf, championSkillFor,
 } from './rules.js';
 
 function effectiveHp(u) {
@@ -232,6 +232,10 @@ export function suggestChampionUse(state, u) {
   const enemies = enemiesOf(state, u);
   const nearEnemies = allies.filter(a => enemies.some(e => dist(a, e) <= e.range + e.move)).length;
   if (u.championId === 'oren') return allies.some(a => a.hp <= a.maxHp - 10) ? true : null;
+  if (u.championId === 'vexis') {
+    const eff = championSkillFor(u);
+    return eff && enemies.some(e => dist(e, u) <= eff.value) ? true : null;
+  }
   if (nearEnemies >= Math.max(2, Math.ceil(allies.length / 2))) return true;
   return null;
 }

@@ -9,6 +9,9 @@ try {
   // Console commands for testing: wipe the active slot or all save slots.
   window.__conquestReset = (opts) => resetSaveForTesting(opts);
   window.__conquestResetAll = () => resetSaveForTesting({ all: true });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
+  }
 } catch (err) {
   console.error('[Conquest] failed to start', err);
   const boot = document.getElementById('boot');

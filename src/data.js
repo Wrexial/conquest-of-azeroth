@@ -522,6 +522,12 @@ export const CHAMPIONS = [
       desc: 'Pulls every enemy within 3 tiles 1 tile toward Mira (blocked by walls and units).' },
     evolve: { value: 4, desc: 'Pulls every enemy within 4 tiles 1 tile toward Mira (blocked by walls and units).' },
   },
+  {
+    id: 'vexis', name: 'Vexis', title: 'The Felbound', type: 'fel', perfectBoss: 'illidan',
+    skill: { name: 'Fel Brand', effect: 'felbrand', value: 2, pct: 25, turns: 2,
+      desc: 'Brands every enemy within 2 tiles: Vulnerable (+25% damage taken) for 2 turns.' },
+    evolve: { value: 3, desc: 'Brands every enemy within 3 tiles: Vulnerable (+25% damage taken) for 2 turns.' },
+  },
 ];
 
 export const CHAMPION_BY_ID = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
@@ -977,6 +983,32 @@ export const TRIALS = [
       { boss: 'cultist', x: 7, y: 5 },
     ],
   },
+  {
+    id: 'trial-runes', name: 'The Shattered Runes', region: 'The Black Temple', trial: true,
+    unlockedBy: 'black-temple',
+    intro: 'Illidan has broken the wards of the Black Temple. Hold the binding runes at the end of each round until they reach 8 charge — enemies standing on a rune block it.',
+    objective: { type: 'capture', need: 8 },
+    scale: 1.05,
+    terrain: [
+      '..........',
+      '..#....#..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..~....~..',
+      '..........',
+      '..#....#..',
+      '..........',
+    ],
+    runes: [[3, 2], [3, 6], [5, 4]],
+    playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    enemies: [
+      { boss: 'illidan', x: 8, y: 4, isBoss: true },
+      { boss: 'cultist', x: 7, y: 2 },
+      { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'ghoul', x: 6, y: 1 },
+    ],
+  },
 ];
 export const TRIAL_BY_ID = Object.fromEntries(TRIALS.map(t => [t.id, t]));
 
@@ -1259,7 +1291,7 @@ export const PREFIGHTS = [
     enemies: [
       { boss: 'vezax', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 6 },
-      { boss: 'cultist', x: 7, y: 2 },
+      { boss: 'cultist', x: 7, y: 2, championId: 'brenna' },
     ],
   },
   {
@@ -1304,7 +1336,7 @@ export const PREFIGHTS = [
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
     enemies: [
       { boss: 'felmyst', x: 8, y: 4, isBoss: true },
-      { boss: 'cultist', x: 7, y: 3 },
+      { boss: 'cultist', x: 7, y: 3, championId: 'vexis' },
       { boss: 'flamewaker', x: 7, y: 5 },
     ],
   },
@@ -1351,7 +1383,7 @@ export const PREFIGHTS = [
     enemies: [
       { boss: 'ultraxion', x: 8, y: 4, isBoss: true },
       { boss: 'flamewaker', x: 7, y: 3 },
-      { boss: 'cultist', x: 7, y: 5 },
+      { boss: 'cultist', x: 7, y: 5, championId: 'oren' },
     ],
   },
   {
@@ -1374,7 +1406,7 @@ export const PREFIGHTS = [
     enemies: [
       { boss: 'baltharus', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
-      { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'cultist', x: 7, y: 6, championId: 'kaelen' },
     ],
   },
   {
@@ -1419,7 +1451,7 @@ export const PREFIGHTS = [
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
     enemies: [
       { boss: 'nythendra', x: 8, y: 4, isBoss: true },
-      { boss: 'cultist', x: 7, y: 2 },
+      { boss: 'cultist', x: 7, y: 2, championId: 'mira' },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
   },
@@ -1453,7 +1485,7 @@ export function prefightsForAct(actId) {
 }
 
 // Theme inheritance for trials and pre-fight skirmishes.
-TRIALS.forEach((t) => { t.theme = t.id === 'trial-escape' ? 'icecrown' : 'fourwinds'; });
+TRIALS.forEach((t) => { t.theme = t.id === 'trial-escape' ? 'icecrown' : t.id === 'trial-runes' ? 'blacktemple' : 'fourwinds'; });
 PREFIGHTS.forEach((pf) => { pf.theme = STAGE_BY_ID[pf.actId] ? STAGE_BY_ID[pf.actId].theme : 'arena'; });
 
 // Give each skirmish a short 3-line prologue (intro, commander, objective hint).

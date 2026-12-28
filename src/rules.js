@@ -1197,6 +1197,18 @@ export function useChampionSkill(state, uid) {
     return events;
   }
 
+  if (eff.effect === 'felbrand') {
+    for (const enemy of enemiesOf(state, u)) {
+      if (dist(enemy, u) > eff.value) continue;
+      addStatus(enemy, { kind: 'vulnerable', pct: eff.pct || 25, turns: eff.turns || 2 });
+      events.push({ type: 'status', kind: 'vulnerable', uid: enemy.uid, x: enemy.x, y: enemy.y });
+    }
+    log(state, `${champ.name} invokes ${eff.name}.`);
+    u.acted = true;
+    u.championUsed = true;
+    return events;
+  }
+
   for (const ally of alliesOf(state, u)) {
     if (eff.effect === 'rally') {
       addStatus(ally, { kind: 'atkUp', pct: eff.value, turns: 2 });
@@ -1318,7 +1330,7 @@ export function previewChampionSkill(state, uid) {
   const u = getUnit(state, uid);
   const eff = championSkillEffect(state, uid);
   if (!u || !eff) return [];
-  if (eff.effect === 'voidpull') {
+  if (eff.effect === 'voidpull' || eff.effect === 'felbrand') {
     return enemiesOf(state, u).filter((e) => dist(e, u) <= eff.value).map((e) => ({ uid: e.uid, name: e.name }));
   }
   const allies = alliesOf(state, u);

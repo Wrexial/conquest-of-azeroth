@@ -197,11 +197,11 @@ function helpBodyHtml() {
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+50% damage) and is weak to one (−33%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
-      <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle. Most acts are won by routing every enemy; the finale is won by slaying Deathwing — but the Destroyer rises once more as the <b>Worldbreaker</b> when first defeated, with renewed strength and two summoned Flamewakers. Finish both phases to win. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add two more objectives: <b>escape</b> (get every surviving boss onto a gate tile) and <b>protect</b> (keep the marked AI ally alive for the required rounds). If your whole warband falls, the act is lost.</li>
+      <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle. Most acts are won by routing every enemy; the finale is won by slaying Deathwing — but the Destroyer rises once more as the <b>Worldbreaker</b> when first defeated, with renewed strength and two summoned Flamewakers. Finish both phases to win. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add three more objectives: <b>escape</b> (get every surviving boss onto a gate tile), <b>protect</b> (keep the marked AI ally alive for the required rounds) and <b>bind runes</b> (hold rune tiles until enough charge is stored). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market</b> in the top bar to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP on the <b>Warband</b> page.</li>
-      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> on the war map: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
@@ -236,7 +236,7 @@ function helpBodyHtml() {
       <li><b>Shield</b> — absorbs damage before HP. Lasts until broken.</li>
       <li><b>Rally / Windstep</b> — +30% ATK for two turns / +2 movement for one turn. <b>Mend</b> heals and cleanses Slowed, Burning, Silenced and Vulnerable.</li>
     </ul>
-    <p class="muted small">Enemy elites can carry champions too — later acts field foes with Rally, Bulwark or Mend. Silence them (or kill them first) to stop it. Some acts also send <b>reinforcement waves</b> at the start of later rounds.</p>
+    <p class="muted small">Enemy elites can carry champions too — later acts and skirmishes field foes with Rally, Bulwark, Mend, Void Pull or Fel Brand. Silence them (or kill them first) to stop it. Some acts also send <b>reinforcement waves</b> at the start of later rounds.</p>
     <h3>Controls</h3>
     <ul class="help-list">
       <li>Click a blue tile to move, click an enemy in range to attack, or use the action bar under the board. In Attack mode, cracked walls in range are also valid targets.</li>
@@ -817,7 +817,7 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>
     <section class="map-glance" aria-label="Challenges at a glance">
       <div class="glance-item"><span class="kicker">Daily Trial</span><b>${esc(dailyStage.name)}</b><span class="muted small">${dailyCleared ? 'Cleared today' : 'Fresh challenge'}</span></div>
-      <div class="glance-item"><span class="kicker">Side trials</span><b>${trialsClearedCount} / ${TRIALS.length} cleared</b><span class="muted small">Escape · Protect</span></div>
+      <div class="glance-item"><span class="kicker">Side trials</span><b>${trialsClearedCount} / ${TRIALS.length} cleared</b><span class="muted small">Escape · Protect · Bind runes</span></div>
       <div class="glance-item"><span class="kicker">Endless Gauntlet</span><b>Best ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'}</b><span class="muted small">${gauntletUnlocked ? 'Open' : 'Locked'}</span></div>
       <div class="glance-item"><span class="kicker">Boss Rush</span><b>Best ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses</b><span class="muted small">${bossrushCleared ? 'Cleared' : bossrushUnlocked ? 'Open' : 'Locked'}</span></div>
       <a class="btn small primary" href="#/challenges">Open challenges →</a>
@@ -1315,8 +1315,8 @@ function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
       <div class="board-col">
         <div class="board-wrap">
           <canvas id="board" width="640" height="576" aria-label="Battlefield"></canvas>
-          <div id="banner" class="banner"></div>
-          <div id="result" class="result hidden"></div>
+          <div id="banner" class="banner" role="status" aria-live="polite"></div>
+          <div id="result" class="result hidden" role="region" aria-label="Battle result" aria-live="polite"></div>
         </div>
         <div class="action-bar">
           <div id="preview" class="preview-line"></div>
@@ -2095,7 +2095,7 @@ function linkGainHtml(g, summary) {
   return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, `sm${evolved ? ' evolved' : ''}`, g.after >= LINK_MAX)}<span><b>${esc(b.name)}</b> Link ${g.before}% → ${g.after}% <em class="gain">${up}</em>${lvUp}${pl}</span></li>`;
 }
 
-function renderResult(result, summary, st) {
+function renderResultInner(result, summary, st) {
   const el = app.battleEls.result;
   if (!el) return;
   const stage = st.stage;
@@ -2292,6 +2292,78 @@ function renderResult(result, summary, st) {
         </div>
       </div>`;
   }
+}
+
+// --- result sharing ---------------------------------------------------------------
+function shareResultText() {
+  const r = app.lastResult || {};
+  const stage = r.stage || {};
+  const lines = [];
+  lines.push(`Conquest of Azeroth — ${stage.name || 'Battle'}${r.rounds ? ` · ${r.rounds} round${r.rounds === 1 ? '' : 's'}` : ''}`);
+  lines.push(r.result === 'win' ? 'Victory! The realms bend to my banner.' : 'Defeat — the battle continues.');
+  if (app.squad && app.squad.length) {
+    lines.push(`Warband: ${app.squad.map((p) => BOSSES[p.bossId] ? BOSSES[p.bossId].name : p.bossId).join(', ')}`);
+  }
+  lines.push(`${location.origin}${location.pathname}#/map`);
+  return lines.join('\n');
+}
+
+async function shareResult(btn) {
+  const text = btn.dataset.shareText || shareResultText();
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Conquest of Azeroth', text });
+      btn.textContent = 'Shared!';
+      return;
+    } catch { /* fall through to clipboard */ }
+  }
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    }
+  } catch { /* fall through */ }
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      ta.remove();
+    } catch { /* ignore */ }
+  }
+  btn.textContent = copied ? 'Copied!' : 'Result ready';
+  if (!copied) btn.title = text;
+}
+
+function renderResult(result, summary, st) {
+  app.lastResult = {
+    result,
+    stage: st.stage,
+    rounds: st.round,
+    isDaily: !!st.isDaily,
+    isTrial: !!st.isTrial,
+    isPrefight: !!st.isPrefight,
+    isBossRush: !!st.isBossRush,
+    isGauntlet: !!st.isGauntlet,
+  };
+  renderResultInner(result, summary, st);
+  const el = app.battleEls && app.battleEls.result;
+  if (!el) return;
+  const inner = el.querySelector('.result-inner');
+  const actions = inner ? inner.querySelector('.result-actions') : null;
+  if (!actions) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn small ghost';
+  btn.dataset.shareResult = '';
+  btn.dataset.shareText = shareResultText();
+  btn.textContent = 'Share result';
+  actions.appendChild(btn);
 }
 
 // --- pointer handling ---------------------------------------------------------------
@@ -2534,6 +2606,10 @@ function showBattle() {
   el.speedBtn.addEventListener('click', toggleSpeed);
   el.threatBtn.addEventListener('click', toggleThreat);
   el.soundBtn.addEventListener('click', toggleSound);
+  el.result.addEventListener('click', (e) => {
+    const shareBtn = e.target.closest('[data-share-result]');
+    if (shareBtn) shareResult(shareBtn);
+  });
   el.inspectCard.addEventListener('scroll', (e) => {
     const body = e.target && e.target.closest ? e.target.closest('.inspect-body') : null;
     if (body && el.inspectCard.dataset.uid) {
@@ -2549,6 +2625,13 @@ function showBattle() {
     }
   });
   window.addEventListener('keydown', handleBattleKey);
+  const beforeUnload = (e) => {
+    if (app.battle && app.ui === ui && !app.battle.result && !ui.resultShown) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  };
+  window.addEventListener('beforeunload', beforeUnload);
 
   window.scrollTo(0, 0);
   if (!app.save.helpSeen) {
@@ -2560,6 +2643,7 @@ function showBattle() {
 
   return () => {
     window.removeEventListener('keydown', handleBattleKey);
+    window.removeEventListener('beforeunload', beforeUnload);
     for (const id of ui.timers) window.clearTimeout(id);
     ui.timers = [];
     if (el.banner) window.clearTimeout(el.banner._hideTimer);
@@ -2578,6 +2662,16 @@ export function initApp() {
   setSoundEnabled(app.save.sound);
   preloadPortraits();
   window.addEventListener('hashchange', router);
+
+  // Guard navbar navigation during a fight so a stray click cannot abandon it.
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('.topbar a[href^="#/"]');
+    if (!link) return;
+    if (app.battle && !app.battle.result) {
+      const ok = window.confirm('Retreat from this battle? Progress in the current fight will be lost.');
+      if (!ok) e.preventDefault();
+    }
+  }, true);
 
   const modal = $('#modal');
   if (modal) {

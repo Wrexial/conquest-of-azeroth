@@ -1,0 +1,19 @@
+{
+  "name": "Conquest of Azeroth",
+  "short_name": "Conquest",
+  "description": "A tactical boss-battler inspired by Pokémon Conquest and World of Warcraft raid bosses.",
+  "start_url": "./index.html#/map",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0a09",
+  "theme_color": "#0b0a09",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -225,9 +225,9 @@ async function main() {
     await cdp.send('Page.navigate', { url: `${BASE}/#/map` });
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 8000, 'map screen');
     await sleep(600);
-    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length })`);
+    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link') })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.cards !== 10 || booted.locked !== 9 || booted.nav !== 9 || booted.activeNav !== 'map' || booted.roster !== 0) {
+    if (!booted.booted || booted.cards !== 10 || booted.locked !== 9 || booted.nav !== 9 || booted.activeNav !== 'map' || booted.roster !== 0 || !booted.manifest || !booted.skip) {
       throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
     }
     await checkPortraits('map', 10); // campaign tab shows only the 10 stage cards
@@ -253,9 +253,9 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband tab');
     await sleep(200);
     const warbandUi = await cdp.eval(`({ cards: document.querySelectorAll('.map-warband .roster-strip .roster-card').length, stages: document.querySelectorAll('.map-warband .stage-card').length, train: document.querySelectorAll('.map-warband [data-train]').length, rest: document.querySelectorAll('.map-warband [data-rest]').length, champs: document.querySelectorAll('.map-warband .champ-rank-row').length, title: document.querySelector('.map-warband h1')?.innerText || '' })`);
-    if (warbandUi.cards !== 3 || warbandUi.stages !== 0 || warbandUi.train !== 3 || warbandUi.rest !== 3 || warbandUi.champs !== 5 || warbandUi.title !== 'Your warband') throw new Error(`warband tab wrong on fresh map: ${JSON.stringify(warbandUi)}`);
+    if (warbandUi.cards !== 3 || warbandUi.stages !== 0 || warbandUi.train !== 3 || warbandUi.rest !== 3 || warbandUi.champs !== 6 || warbandUi.title !== 'Your warband') throw new Error(`warband tab wrong on fresh map: ${JSON.stringify(warbandUi)}`);
     await checkPortraits('warband', 3);
-    log('   warband: 3 starter bosses, training grounds (3 rows) and champions (5 rows)');
+    log('   warband: 3 starter bosses, training grounds (3 rows) and champions (6 rows)');
     await shot('01b-warband');
 
     log('1c. Challenges tab');
@@ -268,8 +268,8 @@ async function main() {
     }
     log('   daily trial: ' + dailyInfo.title.replace(/\s+/g, ' ').slice(0, 60));
     const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.map-challenges .trial-card').length, locked: document.querySelectorAll('.map-challenges .trial-card.locked').length })`);
-    if (trialsInfo.cards !== 2 || trialsInfo.locked !== 2) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
-    log('   side trials: 2 cards shown, both locked on a fresh save');
+    if (trialsInfo.cards !== 3 || trialsInfo.locked !== 3) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
+    log('   side trials: 3 cards shown, all locked on a fresh save');
     const gauntletInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .gauntlet-banner'), text: document.querySelector('.map-challenges .gauntlet-banner')?.innerText || '' })`);
     if (!gauntletInfo.banner || !/endless gauntlet/i.test(gauntletInfo.text) || !/Black Temple/i.test(gauntletInfo.text)) {
       throw new Error(`gauntlet banner wrong on fresh map: ${JSON.stringify(gauntletInfo)}`);
@@ -453,6 +453,15 @@ async function main() {
           }
           log('   sound toggle: off -> on -> off (persisted)');
 
+          // Navbar guard: cancelling the retreat confirm keeps the fight alive.
+          const hashBeforeGuard = await cdp.eval(`location.hash`);
+          await cdp.eval(`(() => { window.__origConfirm = window.confirm; window.confirm = () => false; document.querySelector('.top-nav a[href="#/market"]').click(); })()`);
+          await sleep(120);
+          const guardState = await cdp.eval(`({ hash: location.hash, battle: !!document.querySelector('.battle-screen') })`);
+          await cdp.eval(`window.confirm = window.__origConfirm`);
+          if (guardState.hash !== hashBeforeGuard || !guardState.battle) throw new Error(`battle nav guard failed: ${JSON.stringify({ hashBeforeGuard, guardState })}`);
+          log('   battle nav guard: cancelling the retreat confirm keeps the fight open');
+
           // Rich active-unit panel: meta, tile info, matchups, skill shape/power.
           const richActive = await cdp.eval(`({ meta: !!document.querySelector('.active-card .unit-meta'), tile: !!document.querySelector('.active-card .tile-info'), matchup: !!document.querySelector('.active-card .matchup-row'), skillMeta: !!document.querySelector('.active-card .skill-meta') })`);
           if (!richActive.meta || !richActive.tile || !richActive.matchup || !richActive.skillMeta) {
@@ -606,6 +615,10 @@ async function main() {
         await shot(`07-result-${bi + 1}-${battleResult}`);
         const overlay = await cdp.eval(`(() => { const el = document.querySelector('#result'); return el ? el.innerText.replace(/\\s+/g, ' ').trim() : ''; })()`);
         log(`   result: ${battleResult} | overlay: ${overlay.slice(0, 160)}`);
+        const shareInfo = await cdp.eval(`(() => { const b = document.querySelector('#result [data-share-result]'); return b ? { label: b.textContent, text: b.dataset.shareText || '' } : null; })()`);
+        if (!shareInfo || !/Share result/i.test(shareInfo.label) || !/Conquest of Azeroth/.test(shareInfo.text) || !/Warband:/.test(shareInfo.text)) {
+          throw new Error(`share result button missing/wrong: ${JSON.stringify(shareInfo)}`);
+        }
 
         if (battleResult === 'win') {
           battleWon = true;
@@ -694,7 +707,7 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband [data-train="patchwerk"]')`), 3000, 'warband management after market');
       await sleep(180);
       const manageUi = await cdp.eval(`({ train: document.querySelectorAll('.map-warband [data-train]').length, rest: document.querySelectorAll('.map-warband [data-rest]').length, champions: document.querySelectorAll('.map-warband .champ-rank-row').length, champRanks: [...document.querySelectorAll('.map-warband .champ-rank-row .lvl-tag')].map(e => e.innerText) })`);
-      if (manageUi.train !== rosterAfterAct1 || manageUi.rest !== rosterAfterAct1 || manageUi.champions !== 5) {
+      if (manageUi.train !== rosterAfterAct1 || manageUi.rest !== rosterAfterAct1 || manageUi.champions !== 6) {
         throw new Error(`warband management wrong: ${JSON.stringify(manageUi)}`);
       }
       await cdp.eval(`document.querySelector('.map-warband [data-train="patchwerk"]').click()`);
@@ -778,6 +791,11 @@ async function main() {
       const trialObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
       if (!/gate/i.test(trialObj.obj) || !/Side Trial/i.test(trialObj.kicker)) throw new Error(`escape trial picker wrong: ${JSON.stringify(trialObj)}`);
       log('   side trial picker: The Frozen Escape unlocked, escape objective shown');
+      await cdp.eval(`location.hash = '#/squad/trial-runes'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Shattered Runes'`), 5000, 'runes trial picker');
+      const runesObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
+      if (!/runes/i.test(runesObj.obj) || !/Side Trial/i.test(runesObj.kicker)) throw new Error(`runes trial picker wrong: ${JSON.stringify(runesObj)}`);
+      log('   side trial picker: The Shattered Runes unlocked, capture objective shown');
       await cdp.eval(`location.hash = '#/squad/gauntlet'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Endless Gauntlet'`), 5000, 'gauntlet picker');
       const gauntletPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enabled: !document.querySelector('#begin-btn')?.disabled, picked: document.querySelectorAll('.roster-card.pick.selected').length })`);
