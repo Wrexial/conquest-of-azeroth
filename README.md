@@ -62,6 +62,16 @@ learn the cycle and the realms fall in order.
 - **Longer, less RPS-heavy fights** — all creatures have **+15% HP**, bosses **+40% HP**,
   and type swings were softened to **+35% / −25%**, so battles last 5–9 rounds and skill
   cooldowns, positioning, shields and statuses matter more than bringing one hard counter.
+  **v0.65** adds **mid-battle save & resume** (refresh the tab and resume from the round
+  you left off, with a banner on the campaign map and quick Retry on defeat), **Mythic**
+  difficulty (+30% enemy HP/ATK, with the Mythic Slayer medal), a deterministic **Weekly
+  Challenge** with rotating mutators, a **Draft Trial** (pick four bosses from eight random
+  offers), two fixed-squad **Puzzle** side trials, boss skill riders (summons, ally shields,
+  terrain creation), two-phase bosses, new **ice/holy terrain**, enemy elites and side-goal
+  allies, **squad presets**, **auto-repeat** for cleared acts, codex/roster filter & sort,
+  four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
+  champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
+
   A **v0.63 balance pass** eased Act 1 to 80% enemy power, lowered Ulduar's shrine
   domination target to 4, lifted mid/late Act 11–28 scales to 1.22–1.65 (with light
   nudges through Acts 3–7/9–10), and fixed the balance probe's champion-rotation report
@@ -167,7 +177,7 @@ learn the cycle and the realms fall in order.
   Flamewaker, Act 2 Ghoul, Act 3 Cultist, Act 5 Stormcaller, Act 11 Blackwing Whelp, Act 12
   Scarlet Crusader, Act 13 Nerubian Ambusher, Act 16 Mana Wyrm, Act 22 Abomination, Act 25
   Frost Wyrm, Act 27 Val’kyr, Act 28 Felguard).
-- **Held items** — buy nine items with Gold at the **Bazaar**, equip one per boss on
+- **Held items** — buy eleven items with Gold at the **Bazaar**, equip one per boss on
   the warband picker, and they are consumed at battle start: **Potion** (auto-heal 25),
   **Guard Charm** (15 Shield), **Omni Booster** (+3 ATK/DEF), **Full Restore** (heal 40
   + cleanse at low HP), **Revive Sigil** (auto-revive once at 30% HP), **Calling Horn**
@@ -220,10 +230,12 @@ learn the cycle and the realms fall in order.
   **Bank** (+3 Gold per victory), **Granary** (+1 Produce), **Dojo** (+2 XP per
   participating boss) or **Shrine** (+1 Link per participating boss); bonuses stack across
   cleared acts.
-- **Relics** — 16 relics now span all three Books: the original 8 plus **Obsidian Scale**
+- **Relics** — 20 relics now span all three Books: the original 8 plus **Obsidian Scale**
   (DEF + Burning immunity), **Dreamleaf Ward** (HP + Silence immunity), **Boneward Charm**,
   **Stormcaller's Edge**, **Aegis of Dawn** (starting Shield), **Titanforged Heart**
-  (high-ground damage), **Silver Hand Sigil** and **Sargeras' Ember**. Equip one relic
+  (high-ground damage), **Silver Hand Sigil**, **Sargeras' Ember**, **Frostbrand Rune** (basic attacks Slow),
+  **Inferno Core** (basic attacks Burn), **Verdant Heart** (end-of-turn regen) and
+  **Executioner's Edge** (+30% vs targets below 35% HP). Equip one relic
   per boss on the warband picker; effects stack stats, cooldowns, high-ground damage,
   immunity and shields.
 - **No RNG in combat** — damage previews are exact and shown before you commit.
@@ -344,7 +356,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    131 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    132 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -355,7 +367,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.64 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.65 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

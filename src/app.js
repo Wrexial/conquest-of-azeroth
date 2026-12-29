@@ -19,6 +19,8 @@ import { BattleView } from './battleView.js';
 import { portraitUrl, preloadPortraits } from './portraits.js';
 import * as Save from './save.js';
 import { dailyChallenge, todayKey } from './daily.js';
+import { weeklyChallenge, thisWeekKey } from './weekly.js';
+import { makeDraftChallenge } from './draft.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, GAUNTLET_UNLOCK_STAGE, gauntletWave } from './gauntlet.js';
 import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
 import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_UNLOCK_STAGE } from './worldboss.js';
@@ -55,6 +57,13 @@ const app = {
   townView: 'map',
   campaignFilter: 'all',
   campaignElement: 'all',
+  draft: null,
+  draftPicks: [],
+  rosterSort: 'default',
+  rosterElement: 'all',
+  codexFilter: 'all',
+  codexElement: 'all',
+  codexSort: 'default',
 };
 
 // ---------------------------------------------------------------------------
@@ -100,6 +109,9 @@ function championRowsHtml(save) {
         <b>${esc(c.name)}</b> <span class="lvl-tag">Rank ${info.rank}</span>
         ${xpBar({ xp: info.xp, pct: info.pct, next: info.next })}
         <span class="muted small">${info.maxed ? 'Max rank' : `XP ${info.xp} / ${info.next}`} · ${esc(c.skill.name)} · +${info.bonusPct}% HP/ATK to paired boss</span>
+        <span class="muted small"><b>${esc(c.skill.name)}</b> — ${esc(c.skill.desc)}</span>
+        <span class="muted small">${info.rank >= 5 ? 'Rank 5 active: +25% champion skill effect.' : 'Rank 5 bonus: +25% champion skill effect.'}</span>
+        ${c.quote ? `<span class="champ-quote">“${esc(c.quote)}”</span>` : ''}
       </div>
       <span class="muted small">${esc(TYPES[c.type].name)} affinity</span>
     </li>`;
@@ -545,7 +557,27 @@ function showCodex() {
   const save = app.save;
   const ownedCount = Save.rosterIds(save).length;
   const total = BOSSES_COUNT_TOTAL();
-  const cards = Object.values(BOSSES).map((b) => {
+  const filter = ['all', 'owned', 'unowned'].includes(app.codexFilter) ? app.codexFilter : 'all';
+  const element = TYPE_ORDER.includes(app.codexElement) ? app.codexElement : 'all';
+  const sort = ['default', 'name', 'hp', 'atk', 'type'].includes(app.codexSort) ? app.codexSort : 'default';
+  const elementOptions = [`<option value="all"${element === 'all' ? ' selected' : ''}>All elements</option>`, ...TYPE_ORDER.map((t) => `<option value="${t}"${element === t ? ' selected' : ''}>${esc(TYPES[t].name)}</option>`)].join('');
+  const sortOptions = [['default', 'Codex order'], ['name', 'Name A–Z'], ['hp', 'Highest HP'], ['atk', 'Highest ATK'], ['type', 'Element']]
+    .map(([id, label]) => `<option value="${id}"${sort === id ? ' selected' : ''}>${label}</option>`).join('');
+  const filterOptions = [['all', 'All entries'], ['owned', 'Bound'], ['unowned', 'Not yet bound']]
+    .map(([id, label]) => `<option value="${id}"${filter === id ? ' selected' : ''}>${label}</option>`).join('');
+  const codexEntries = Object.values(BOSSES).filter((b) => {
+    if (element !== 'all' && b.type !== element) return false;
+    if (filter === 'owned' && !(b.id in save.roster)) return false;
+    if (filter === 'unowned' && (b.id in save.roster)) return false;
+    return true;
+  }).sort((a, b) => {
+    if (sort === 'name') return a.name.localeCompare(b.name);
+    if (sort === 'hp') return b.hp - a.hp;
+    if (sort === 'atk') return b.atk - a.atk;
+    if (sort === 'type') return TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || a.name.localeCompare(b.name);
+    return 0;
+  });
+  const cards = codexEntries.map((b) => {
     const owned = b.id in save.roster;
     const link = Save.linkOf(save, b.id);
     const ascended = owned && link >= LINK_MAX;
@@ -597,15 +629,92 @@ function showCodex() {
       </div>
       <a class="btn ghost small" href="#/town">← Town</a>
     </div>
-    <div class="codex-grid">${cards}</div>
+    <div class="campaign-controls codex-controls">
+      <label class="campaign-element"><span class="muted small">Show</span><select id="codex-filter" aria-label="Filter codex ownership">${filterOptions}</select></label>
+      <label class="campaign-element"><span class="muted small">Element</span><select id="codex-element" aria-label="Filter codex element">${elementOptions}</select></label>
+      <label class="campaign-element"><span class="muted small">Sort</span><select id="codex-sort" aria-label="Sort codex">${sortOptions}</select></label>
+      <span class="muted small campaign-count">${codexEntries.length} of ${Object.keys(BOSSES).length} entries</span>
+    </div>
+    ${cards ? `<div class="codex-grid">${cards}</div>` : '<div class="campaign-empty"><p class="muted">No codex entries match this filter.</p></div>'}
   </section>`;
   window.scrollTo(0, 0);
+  const root = screen.querySelector('.codex-page');
+  if (root) {
+    const bind = (sel, key) => {
+      const el = root.querySelector(sel);
+      if (el) el.addEventListener('change', () => { app[key] = el.value; showCodex(); });
+    };
+    bind('#codex-filter', 'codexFilter');
+    bind('#codex-element', 'codexElement');
+    bind('#codex-sort', 'codexSort');
+  }
   return null;
 }
 
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
+function snapshotBattle() {
+  const st = app.battle;
+  if (!st || st.result) return;
+  Save.saveBattleSnapshot({
+    stageId: st.stageId,
+    state: st,
+    squad: app.squad,
+    flags: {
+      isTrial: !!st.isTrial, trialId: st.trialId || null,
+      isPrefight: !!st.isPrefight, prefightId: st.prefightId || null,
+      isGauntlet: !!st.isGauntlet, isBossRush: !!st.isBossRush, isWorldBoss: !!st.isWorldBoss,
+      isDaily: !!st.isDaily, dailyDate: st.dailyDate || null,
+      isWeekly: !!st.isWeekly, weeklyKey: st.weeklyKey || null, weeklyMutators: st.weeklyMutators || [],
+      isDraft: !!st.isDraft, draftMutators: st.draftMutators || [],
+    },
+  });
+}
+
+function restoreSavedBattle() {
+  const snap = Save.loadBattleSnapshot();
+  if (!snap) return false;
+  const st = snap.state;
+  Object.assign(st, snap.flags || {});
+  app.battle = st;
+  app.squad = Array.isArray(snap.squad) ? snap.squad : [];
+  return true;
+}
+
+function pendingBattleSummary() {
+  const snap = Save.loadBattleSnapshot();
+  if (!snap || !snap.state || !snap.state.stageId) return null;
+  const st = snap.state;
+  const name = (st.stage && st.stage.name) || st.stageId;
+  return { stageId: st.stageId, name, round: st.round || 1 };
+}
+
+function retryBattle() {
+  const st = app.battle;
+  if (!st) return;
+  const stageId = st.stageId;
+  const wasDaily = !!st.isDaily;
+  const dailyDate = st.dailyDate || null;
+  const wasWeekly = !!st.isWeekly;
+  const weeklyKey = st.weeklyKey || null;
+  const wasDraft = !!st.isDraft;
+  Save.clearBattleSnapshot();
+  if (app.view) app.view.stop();
+  if (wasDaily) {
+    const ch = dailyChallenge(dailyDate || todayKey());
+    startDailyBattle(ch);
+    return;
+  }
+  if (wasWeekly) { startWeeklyBattle(weeklyChallenge(weeklyKey || thisWeekKey())); return; }
+  if (wasDraft) { navigate('#/draft'); return; }
+  if (app.squad.length && app.squad.every((p) => Save.energyOf(app.save, p.bossId) >= ENERGY_BATTLE_COST)) {
+    startBattle(stageId);
+  } else {
+    navigate(`#/squad/${stageId}`);
+  }
+}
+
 function parseHash() {
   const raw = window.location.hash.replace(/^#\/?/, '');
   const [route, arg] = raw.split('/');
@@ -654,16 +763,18 @@ function router() {
     app.teardown = showSquad(arg);
     return;
   }
-  if (route === 'battle' && arg && app.battle && app.battle.stageId === arg) {
-    app.teardown = showBattle();
+  if (route === 'battle' && arg) {
+    if (!app.battle || app.battle.stageId !== arg) restoreSavedBattle();
+    if (app.battle && app.battle.stageId === arg && !app.battle.result) {
+      app.teardown = showBattle();
+      return;
+    }
+    const known = STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID;
+    if (known) { navigate(`#/squad/${arg}`); return; }
+    navigate('#/town');
     return;
   }
-  if (route === 'battle' && STAGE_BY_ID[arg]) {
-    // Reloaded mid-battle: the fight is not saved, go back to the warband picker.
-    navigate(`#/squad/${arg}`);
-    return;
-  }
-  const pageRoutes = { bazaar: showBazaar, market: showBazaar, farmstead: showFarmstead, training: showTraining, champions: showChampions, codex: showCodex, chronicle: showChronicle, medals: showMedals, help: showHelp };
+  const pageRoutes = { bazaar: showBazaar, market: showBazaar, farmstead: showFarmstead, training: showTraining, champions: showChampions, draft: showDraft, codex: showCodex, chronicle: showChronicle, medals: showMedals, help: showHelp };
   if (pageRoutes[route]) {
     app.teardown = pageRoutes[route]();
     return;
@@ -778,6 +889,7 @@ function stageCard(stage) {
 function dailyBannerHtml(save) {
   const daily = dailyChallenge(todayKey());
   const dailyStage = STAGE_BY_ID[daily.stageId];
+  const weekly = weeklyChallenge(thisWeekKey());
   const dailyCleared = !!(save.daily && save.daily.date === daily.dateKey && save.daily.cleared);
   return `<section class="daily-banner">
       <div class="daily-info">
@@ -1201,6 +1313,39 @@ function townMapHtml(save, selectedKey = null, mission = {}, tourTarget = null) 
   </div>`;
 }
 
+function weeklyBannerHtml(save) {
+  const weekly = weeklyChallenge(thisWeekKey());
+  const stage = STAGE_BY_ID[weekly.stageId];
+  const cleared = !!(save.weekly && save.weekly.week === weekly.weekKey && save.weekly.cleared);
+  const mutNames = weekly.mutators.map((id) => (NG_PLUS_AFFIX_BY_ID[id] ? NG_PLUS_AFFIX_BY_ID[id].name : id));
+  return `<section class="daily-banner weekly-banner">
+      <div class="daily-info">
+        <p class="kicker">Weekly Challenge · ${esc(weekly.weekKey)}</p>
+        <h3>${esc(stage.name)} <span class="muted small">· ${esc(objectiveShort(stage.objective))} · Link ${weekly.link} · Mutators: ${mutNames.map(esc).join(' + ')}</span></h3>
+        <div class="daily-squad">${weekly.squad.map((p) => `<span class="daily-unit">${medallion(p.bossId, 'sm')}<span>${esc(BOSSES[p.bossId].name)}<em>${esc(CHAMPION_BY_ID[p.championId].name)} · ${esc(CHAMPION_BY_ID[p.championId].skill.name)}</em></span></span>`).join('')}</div>
+        <p class="muted small">${weekly.mutators.map((id) => { const a = NG_PLUS_AFFIX_BY_ID[id]; return a ? esc(a.desc) : ''; }).join(' · ')}</p>
+      </div>
+      <div class="daily-action">
+        ${cleared ? '<span class="badge done">Cleared this week</span>' : '<span class="badge open">Fresh weekly</span>'}
+        <button class="btn ${cleared ? '' : 'primary'}" type="button" data-weekly>${cleared ? 'Replay weekly' : 'Start weekly challenge →'}</button>
+        <p class="muted small">${cleared ? 'Weekly Renown already claimed.' : `First clear this week awards +4 Renown.`}</p>
+      </div>
+    </section>`;
+}
+
+function draftCardHtml() {
+  return `<section class="daily-banner draft-banner">
+      <div class="daily-info">
+        <p class="kicker">Draft Trial</p>
+        <h3>Pick four from eight offers <span class="muted small">· random act · Link 80 · two random mutators</span></h3>
+        <p class="muted small">A fresh draft every visit: eight boss + champion offers, pick any four, then face a random act with rotating enemy affixes. Draft battles pay a small Gold/XP reward and never change campaign clears.</p>
+      </div>
+      <div class="daily-action">
+        <a class="btn" href="#/draft">Open draft →</a>
+      </div>
+    </section>`;
+}
+
 const CHALLENGE_TABS = ['daily', 'trials', 'endless', 'worldboss'];
 const CAMPAIGN_BOOKS = [
   { id: 'book-1', kicker: 'Book I · Acts 1–10', title: 'The First Campaign', from: 1, to: 10 },
@@ -1358,13 +1503,31 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
     </div>
     ${booksHtml || '<div class="campaign-empty"><p class="muted">No acts match this filter.</p><button class="btn small" type="button" data-campaign-filter="all">Show all acts</button></div>'}`;
   } else if (section === 'warband') {
+    const rElement = TYPE_ORDER.includes(app.rosterElement) ? app.rosterElement : 'all';
+    const rSort = ['default', 'link', 'level', 'element', 'name'].includes(app.rosterSort) ? app.rosterSort : 'default';
+    const warbandIds = rosterIds.filter((id) => rElement === 'all' || BOSSES[id].type === rElement).sort((a, b) => {
+      const ba = BOSSES[a], bb = BOSSES[b];
+      if (rSort === 'link') return Save.linkOf(save, b) - Save.linkOf(save, a);
+      if (rSort === 'level') return Save.levelOf(save, b) - Save.levelOf(save, a) || Save.linkOf(save, b) - Save.linkOf(save, a);
+      if (rSort === 'element') return TYPE_ORDER.indexOf(ba.type) - TYPE_ORDER.indexOf(bb.type) || ba.name.localeCompare(bb.name);
+      if (rSort === 'name') return ba.name.localeCompare(bb.name);
+      return rosterIds.indexOf(a) - rosterIds.indexOf(b);
+    });
+    const wElemOptions = [`<option value="all"${rElement === 'all' ? ' selected' : ''}>All elements</option>`, ...TYPE_ORDER.map((t) => `<option value="${t}"${rElement === t ? ' selected' : ''}>${esc(TYPES[t].name)}</option>`)].join('');
+    const wSortOptions = [['default', 'Roster order'], ['link', 'Highest Link'], ['level', 'Highest level'], ['element', 'Element'], ['name', 'Name A–Z']]
+      .map(([id, label]) => `<option value="${id}"${rSort === id ? ' selected' : ''}>${label}</option>`).join('');
     body = `
     <div class="market-res warband-res">
       <span class="gold-tag">Gold ${save.gold || 0}</span>
       <span class="produce-tag">Produce ${save.produce || 0}</span>
       <span class="muted small">Spend Produce to train bosses and Gold to restore Energy.</span>
     </div>
-    <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
+    <div class="campaign-controls warband-controls">
+      <label class="campaign-element"><span class="muted small">Element</span><select id="roster-element" aria-label="Filter roster by element">${wElemOptions}</select></label>
+      <label class="campaign-element"><span class="muted small">Sort</span><select id="roster-sort" aria-label="Sort roster">${wSortOptions}</select></label>
+      <span class="muted small campaign-count">${warbandIds.length} of ${rosterIds.length} bosses</span>
+    </div>
+    <div class="roster-strip">${warbandIds.length ? warbandIds.map(mapRosterCard).join('') : '<p class="muted">No bosses match this filter.</p>'}</div>
     ${rosterIds.length < BOSSES_COUNT_TOTAL()
       ? `<p class="hint muted small">Defeat an act's master, hire minions at the Bazaar, or defeat RECRUIT targets in battle to bind more. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
       : '<p class="hint muted small">Every recruitable boss is bound to your banner.</p>'}
@@ -1397,7 +1560,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
       ${tabLink('worldboss', 'World Boss', save.worldBossCleared ? '<span class="tab-check" title="Cleared">✓</span>' : '')}
     </nav>`;
     const panels = {
-      daily: `${dailyBannerHtml(save)}`,
+      daily: `${dailyBannerHtml(save)}${weeklyBannerHtml(save)}${draftCardHtml()}`,
       trials: `<p class="muted small challenge-tab-lede">${trialsClearedCount} of ${TRIALS.length} cleared · special objectives unlocked by campaign acts.</p>${trialsGridHtml(save)}`,
       endless: `${gauntletBannerHtml(save)}${bossrushBannerHtml(save)}`,
       worldboss: `${worldBossBannerHtml(save)}`,
@@ -1477,9 +1640,14 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
         <a class="btn ghost small" href="#/town">← Town</a>
       </div>`;
 
+  const resumeInfo = (section === 'campaign' || section === 'realm') ? pendingBattleSummary() : null;
+  const resumeHtml = resumeInfo && !resumeInfo.result
+    ? `<div class="resume-banner" role="status"><span>Battle in progress — <b>${esc(resumeInfo.name)}</b> · Round ${resumeInfo.round}</span><a class="btn small primary" href="#/battle/${resumeInfo.stageId}">Resume battle →</a></div>`
+    : '';
   $('#screen').innerHTML = `
   <section class="screen map-screen ${section === 'campaign' ? '' : 'page-screen '}map-${section}">
     ${baseHead}
+    ${resumeHtml}
     <div class="map-body">${body}</div>
   </section>`;
   if (!preserveScroll) window.scrollTo(0, 0);
@@ -1504,6 +1672,16 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
     if (campaignEl) campaignEl.addEventListener('change', () => {
       app.campaignElement = campaignEl.value;
       showMap('campaign', true);
+    });
+    const rosterElementEl = screen.querySelector('#roster-element');
+    if (rosterElementEl) rosterElementEl.addEventListener('change', () => {
+      app.rosterElement = rosterElementEl.value;
+      showMap('warband', true);
+    });
+    const rosterSortEl = screen.querySelector('#roster-sort');
+    if (rosterSortEl) rosterSortEl.addEventListener('change', () => {
+      app.rosterSort = rosterSortEl.value;
+      showMap('warband', true);
     });
     screen.querySelectorAll('[data-town-focus]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1558,6 +1736,10 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
     });
     const dailyBtn = screen.querySelector('[data-daily]');
     if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
+    const weeklyBtn = screen.querySelector('[data-weekly]');
+    if (weeklyBtn) weeklyBtn.addEventListener('click', () => startWeeklyBattle(weeklyChallenge(thisWeekKey())));
+    const draftBtn = screen.querySelector('[data-draft]');
+    if (draftBtn) draftBtn.addEventListener('click', () => navigate('#/draft'));
     screen.querySelectorAll('[data-realm-facility]').forEach((sel) => {
       sel.addEventListener('change', () => { if (Save.setRealmFacility(app.save, sel.dataset.realmFacility, sel.value)) showMap('realm', true); });
     });
@@ -1612,7 +1794,7 @@ function enemyList(stage, scale = stage.scale) {
     <li style="--tc:${TYPES[b.type].color}">
       ${medallion(b.id, 'sm')}
       <div class="el-body">
-        <div class="el-name">${esc(b.name)}${e.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}${BOSSES[e.boss].phase2 ? ' <span class="phase-tag">2-PHASE</span>' : ''}${e.recruit ? ' <span class="recruit-tag">RECRUIT</span>' : ''}${champ ? ` <span class="champ-tag">${esc(champ.name)} · ${esc(champ.skill.name)}</span>` : ''}</div>
+        <div class="el-name">${esc(b.name)}${e.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}${e.elite ? ' <span class="elite-tag">ELITE</span>' : ''}${BOSSES[e.boss].phase2 ? ' <span class="phase-tag">2-PHASE</span>' : ''}${e.recruit ? ' <span class="recruit-tag">RECRUIT</span>' : ''}${champ ? ` <span class="champ-tag">${esc(champ.name)} · ${esc(champ.skill.name)}</span>` : ''}</div>
         <div class="muted small">${typeChip(b.type)} HP ${hp} · ATK ${atk} · DEF ${b.def} · SPD ${b.spd} · MV ${b.move} · RNG ${b.range}</div>
         <div class="muted small"><b>${esc(b.skill.name)}</b> — ${esc(b.skill.desc)}</div>
         ${champ ? `<div class="muted small"><b>Champion: ${esc(champ.skill.name)}</b> — ${esc(champ.skill.desc)}</div>` : ''}
@@ -1684,9 +1866,8 @@ function pickerCard(bossId) {
 
 function renderSquadPickers() {
   const grid = $('#roster-grid');
-  if (!grid) return;
   const ids = Save.rosterIds(app.save);
-  grid.innerHTML = ids.map(pickerCard).join('');
+  if (grid) grid.innerHTML = ids.map(pickerCard).join('');
 
   const list = $('#warband-list');
   if (list) {
@@ -1777,6 +1958,13 @@ function showSquad(stageId) {
   }
 
   const stage = stageFor(stageId);
+  const fixedSquad = Array.isArray(stage.fixedSquad) ? stage.fixedSquad : null;
+  if (fixedSquad) {
+    app.squad = fixedSquad.slice(0, SQUAD_CAP).map((bossId, i) => ({
+      bossId,
+      championId: (Array.isArray(stage.fixedChampions) && stage.fixedChampions[i]) || CHAMPIONS[i % CHAMPIONS.length].id,
+    }));
+  }
   const back = challengeReturnTarget(stageId);
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const bossDef = bossEntry ? BOSSES[bossEntry.boss] : null;
@@ -1817,60 +2005,130 @@ function showSquad(stageId) {
         <p class="objective-line"><b>Objective</b> ${esc(objectiveText(stage.objective, bossDef ? bossDef.name : ''))}</p>
         ${stage.story && stage.story.length ? `<details class="story-box" open><summary>Story prologue</summary>${storyLinesHtml(stage)}</details>` : ''}
         ${exploitHtml}
+        ${(() => {
+          const leadPick = app.squad[0];
+          const leadBoss = leadPick ? BOSSES[leadPick.bossId] : null;
+          const leadChamp = leadPick && leadPick.championId ? CHAMPION_BY_ID[leadPick.championId] : null;
+          if (!bossDef) return '';
+          return `<div class="versus-line">${leadBoss ? `<span><b>${esc(leadBoss.name)}</b>${leadChamp ? ` · ${esc(leadChamp.name)}` : ''}<em>“${esc(leadChamp && leadChamp.quote ? leadChamp.quote : leadBoss.blurb)}”</em></span><span class="vs">vs</span>` : ''}<span><b>${esc(bossDef.name)}</b><em>“${esc(bossDef.blurb)}”</em></span></div>`;
+        })()}
       </div>
       <div class="enemy-panel">
         <h3>Enemy host <span class="muted small">${stage.enemies.length} units · ${stage.terrain[0].length}×${stage.terrain.length} field · power ${Math.round(scale * 100)}%</span></h3>
         ${ngAffixList.length ? `<div class="affix-row">NG+${ngPlus} affixes: ${ngAffixList.map((a) => `<span class="affix-tag" title="${esc(a.desc)}">${esc(a.name)}</span>`).join(' ')}</div>` : ''}
         <ul class="enemy-list">${enemyList(stage, scale)}</ul>
-        ${stage.allies && stage.allies.length ? `<p class="wave-note muted small"><b>Protected ally</b> ${stage.allies.filter((a) => a.protected).map((a) => `${esc(BOSSES[a.boss].name)} — keep them alive for ${stage.objective.rounds} rounds`).join('; ')}</p>` : ''}
+        ${stage.allies && stage.allies.length ? `<p class="wave-note muted small"><b>${stage.objective.type === 'protect' ? 'Protected ally' : 'Side goal'}</b> ${stage.allies.map((a) => `${esc(BOSSES[a.boss].name)}${a.protected ? ` — keep them alive for ${stage.objective.rounds} rounds` : ''}${a.sideGoal ? ' · survives to join your banner' : ''}`).join('; ')}</p>` : ''}
         ${stage.waves && stage.waves.length ? `<p class="wave-note muted small"><b>Reinforcements</b> ${stage.waves.map((w) => `round ${w.round}: ${w.enemies.map((e) => esc(BOSSES[e.boss].name)).join(', ')}`).join(' · ')}</p>` : ''}
       </div>
     </div>
 
     <div class="squad-layout">
       <div class="squad-pick">
-        <h2 class="section-title">Choose your warband <span class="muted">— click a boss to add or remove it</span></h2>
-        <div id="roster-grid" class="roster-grid"></div>
+        <h2 class="section-title">${fixedSquad ? 'Fixed puzzle warband' : 'Choose your warband'} <span class="muted">${fixedSquad ? '— this puzzle supplies its own team' : '— click a boss to add or remove it'}</span></h2>
+        ${fixedSquad
+          ? `<div class="fixed-warband-list">${app.squad.map((p, i) => `<div class="fixed-pick">${medallion(p.bossId, 'sm')}<span><b>${esc(BOSSES[p.bossId].name)}</b><em>${esc(CHAMPION_BY_ID[p.championId].name)} · ${esc(CHAMPION_BY_ID[p.championId].skill.name)}</em></span><span class="order-num">${i + 1}</span></div>`).join('')}</div>`
+          : '<div id="roster-grid" class="roster-grid"></div>'}
       </div>
       <aside class="warband-panel">
         <h2 class="section-title">Warband <span class="muted" id="warband-count"></span></h2>
+        ${fixedSquad ? '' : '<div class="preset-bar" id="preset-bar"></div>'}
         <ol id="warband-list" class="warband-list"></ol>
         <p class="hint muted small">Deployment order matches the order you pick. Each champion can only ride one boss per battle.</p>
+        ${STAGE_BY_ID[stageId] ? `<label class="auto-repeat-toggle"><input type="checkbox" id="auto-repeat"${app.save.autoRepeat ? ' checked' : ''}${Save.isStageCleared(app.save, stageId) ? '' : ' disabled'}> <span>Auto-repeat this act after victory${Save.isStageCleared(app.save, stageId) ? '' : ' (clear it once first)'}</span></label>` : ''}
         <button id="begin-btn" class="btn primary big stretch" type="button">Begin battle</button>
       </aside>
     </div>
   </section>`;
 
   const grid = $('#roster-grid');
-  grid.addEventListener('click', (e) => {
-    if (e.target.closest('[data-stop]') || e.target.closest('select')) return;
-    const card = e.target.closest('[data-boss]');
-    if (card) togglePick(card.dataset.boss);
-  });
-  grid.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    if (e.target.closest('[data-stop]')) return;
-    const card = e.target.closest('[data-boss]');
-    if (card) { e.preventDefault(); togglePick(card.dataset.boss); }
-  });
-  grid.addEventListener('change', (e) => {
-    const itemSel = e.target.closest('select[data-item]');
-    if (itemSel) { setItem(itemSel.dataset.item, itemSel.value); return; }
-    const relicSel = e.target.closest('select[data-relic]');
-    if (relicSel) { setRelic(relicSel.dataset.relic, relicSel.value); return; }
-    const sel = e.target.closest('select[data-champ]');
-    if (!sel) return;
-    const pick = app.squad.find((p) => p.bossId === sel.dataset.champ);
-    if (pick) { pick.championId = sel.value; renderSquadPickers(); }
-  });
+  if (grid) {
+    grid.addEventListener('click', (e) => {
+      if (e.target.closest('[data-stop]') || e.target.closest('select')) return;
+      const card = e.target.closest('[data-boss]');
+      if (card) togglePick(card.dataset.boss);
+    });
+    grid.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (e.target.closest('[data-stop]')) return;
+      const card = e.target.closest('[data-boss]');
+      if (card) { e.preventDefault(); togglePick(card.dataset.boss); }
+    });
+    grid.addEventListener('change', (e) => {
+      const itemSel = e.target.closest('select[data-item]');
+      if (itemSel) { setItem(itemSel.dataset.item, itemSel.value); return; }
+      const relicSel = e.target.closest('select[data-relic]');
+      if (relicSel) { setRelic(relicSel.dataset.relic, relicSel.value); return; }
+      const sel = e.target.closest('select[data-champ]');
+      if (!sel) return;
+      const pick = app.squad.find((p) => p.bossId === sel.dataset.champ);
+      if (pick) { pick.championId = sel.value; renderSquadPickers(); }
+    });
+  }
   $('#begin-btn').addEventListener('click', () => {
     if (app.squad.length === 0) return;
     startBattle(stageId);
   });
+  const autoRepeatEl = $('#auto-repeat');
+  if (autoRepeatEl) autoRepeatEl.addEventListener('change', () => {
+    app.save.autoRepeat = autoRepeatEl.checked;
+    Save.persistSave(app.save);
+  });
 
   renderSquadPickers();
+  if (!fixedSquad) renderPresetBar();
   window.scrollTo(0, 0);
   return null;
+}
+
+const SQUAD_PRESET_KEY = 'conquest-of-azeroth.squads.v1';
+function loadSquadPresets() {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(SQUAD_PRESET_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((p) => p && typeof p.name === 'string' && Array.isArray(p.picks)) : [];
+  } catch { return []; }
+}
+function storeSquadPresets(list) {
+  try { window.localStorage.setItem(SQUAD_PRESET_KEY, JSON.stringify(list.slice(0, 6))); } catch { /* ignore */ }
+}
+function renderPresetBar() {
+  const bar = $('#preset-bar');
+  if (!bar) return;
+  const presets = loadSquadPresets();
+  bar.innerHTML = `<div class="preset-head"><span class="muted small">Squad presets</span><button class="btn small ghost" type="button" data-preset-save>Save current squad</button></div>
+    ${presets.length
+      ? `<div class="preset-list">${presets.map((p, i) => `<span class="preset-pill"><button type="button" class="preset-load" data-preset-load="${i}" title="${esc(p.picks.map((x) => BOSSES[x.bossId] ? BOSSES[x.bossId].name : x.bossId).join(', '))}">${esc(p.name)}</button><button type="button" class="preset-del" data-preset-del="${i}" aria-label="Delete ${esc(p.name)}">×</button></span>`).join('')}</div>`
+      : '<p class="muted small">Save your current warband to reload it quickly.</p>'}`;
+  const saveBtn = bar.querySelector('[data-preset-save]');
+  if (saveBtn) saveBtn.addEventListener('click', () => {
+    if (!app.squad.length) return;
+    const list = loadSquadPresets();
+    let n = 1;
+    while (list.some((p) => p.name === `Squad ${n}`)) n++;
+    list.push({ name: `Squad ${n}`, picks: app.squad.map((p) => ({ bossId: p.bossId, championId: p.championId })) });
+    storeSquadPresets(list);
+    renderPresetBar();
+  });
+  bar.querySelectorAll('[data-preset-load]').forEach((btn) => btn.addEventListener('click', () => {
+    const preset = loadSquadPresets()[Number(btn.dataset.presetLoad)];
+    if (!preset) return;
+    const used = new Set();
+    app.squad = preset.picks
+      .filter((p) => (p.bossId in app.save.roster) && Save.energyOf(app.save, p.bossId) > 0)
+      .slice(0, SQUAD_CAP)
+      .map((p) => {
+        let champ = p.championId && CHAMPION_BY_ID[p.championId] && !used.has(p.championId) ? p.championId : null;
+        if (!champ) champ = CHAMPIONS.find((c) => !used.has(c.id)).id;
+        used.add(champ);
+        return { bossId: p.bossId, championId: champ };
+      });
+    renderSquadPickers();
+  }));
+  bar.querySelectorAll('[data-preset-del]').forEach((btn) => btn.addEventListener('click', () => {
+    const list = loadSquadPresets();
+    list.splice(Number(btn.dataset.presetDel), 1);
+    storeSquadPresets(list);
+    renderPresetBar();
+  }));
 }
 
 function startDailyBattle(challenge) {
@@ -1893,20 +2151,135 @@ function startDailyBattle(challenge) {
   navigate(`#/battle/${challenge.stageId}`);
 }
 
+function startWeeklyBattle(challenge) {
+  const linkMap = {};
+  for (const pick of challenge.squad) linkMap[pick.bossId] = challenge.link;
+  const squad = challenge.squad.map((p) => ({
+    ...p,
+    relicId: Save.equippedRelic(app.save, p.bossId),
+  }));
+  app.battle = R.createBattle({
+    stageId: challenge.stageId, squad, linkMap,
+    difficulty: challenge.difficulty || 'normal',
+    upgrades: app.save.buildings,
+    levels: levelMapFor(),
+    championRanks: championRankMap(),
+    extraAffixes: challenge.mutators || [],
+  });
+  app.battle.isWeekly = true;
+  app.battle.weeklyKey = challenge.weekKey;
+  app.battle.weeklyMutators = challenge.mutators || [];
+  app.ui = null;
+  navigate(`#/battle/${challenge.stageId}`);
+}
+
+function showDraft() {
+  if (!app.draft) {
+    app.draft = makeDraftChallenge();
+    app.draftPicks = [];
+  }
+  const screen = $('#screen');
+  if (!screen) return null;
+  const draft = app.draft;
+  const stage = STAGE_BY_ID[draft.stageId];
+  const mutNames = draft.mutators.map((id) => (NG_PLUS_AFFIX_BY_ID[id] ? NG_PLUS_AFFIX_BY_ID[id].name : id));
+  const offerCards = draft.offers.map((o, i) => {
+    const b = BOSSES[o.bossId];
+    const c = CHAMPION_BY_ID[o.championId];
+    const picked = app.draftPicks.includes(o.bossId);
+    return `<button type="button" class="draft-offer ${picked ? 'selected' : ''}" data-draft-pick="${o.bossId}" style="--tc:${TYPES[b.type].color}">
+      ${medallion(o.bossId, 'lg')}
+      <span class="draft-offer-body">
+        <b>${esc(b.name)}</b> <em>${esc(b.epithet)}</em>
+        <span class="row-gap">${typeChip(b.type)}<span class="muted small">${esc(c.name)} · ${esc(c.skill.name)}</span></span>
+        <small class="muted">${esc(c.skill.desc)}</small>
+      </span>
+      <span class="pick-badge">${picked ? '✓' : ''}</span>
+    </button>`;
+  }).join('');
+  screen.innerHTML = `
+  <section class="screen page-screen draft-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Challenge mode</p>
+        <h1>Draft Trial</h1>
+        <p class="lede">Pick exactly four bosses from the eight offers below. Champions are paired with each offer; the drafted warband fights a random act at Link 80 with two rotating enemy mutators.</p>
+      </div>
+      <a class="btn ghost small" href="#/challenges/daily">← Challenges</a>
+    </div>
+    <div class="page-card">
+      <div class="draft-meta">
+        <span class="pill">${esc(stage.name)}</span>
+        <span class="pill">${stage.terrain[0].length}×${stage.terrain.length} field</span>
+        <span class="pill">${esc(objectiveShort(stage.objective))}</span>
+        <span class="pill">Mutators: ${mutNames.map(esc).join(' + ')}</span>
+      </div>
+      <div class="draft-grid">${offerCards}</div>
+      <div class="draft-actions">
+        <span class="muted small">${app.draftPicks.length} / 4 drafted</span>
+        <a class="btn ghost small" href="#/challenges/daily">Cancel</a>
+        <button class="btn ghost small" type="button" data-draft-reroll>Re-roll offers</button>
+        <button class="btn primary small" type="button" data-draft-start${app.draftPicks.length === 4 ? '' : ' disabled'}>Start draft battle →</button>
+      </div>
+    </div>
+  </section>`;
+  window.scrollTo(0, 0);
+  const root = screen.querySelector('.draft-page');
+  if (!root) return null;
+  root.querySelectorAll('[data-draft-pick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.draftPick;
+      const idx = app.draftPicks.indexOf(id);
+      if (idx >= 0) app.draftPicks.splice(idx, 1);
+      else if (app.draftPicks.length < SQUAD_CAP) app.draftPicks.push(id);
+      showDraft();
+    });
+  });
+  const reroll = root.querySelector('[data-draft-reroll]');
+  if (reroll) reroll.addEventListener('click', () => { app.draft = makeDraftChallenge(); app.draftPicks = []; showDraft(); });
+  const start = root.querySelector('[data-draft-start]');
+  if (start) start.addEventListener('click', startDraftBattle);
+  return null;
+}
+
+function startDraftBattle() {
+  const draft = app.draft;
+  if (!draft || app.draftPicks.length !== SQUAD_CAP) return;
+  const picks = app.draftPicks.map((bossId) => draft.offers.find((o) => o.bossId === bossId)).filter(Boolean);
+  if (picks.length !== SQUAD_CAP) return;
+  const linkMap = {};
+  for (const p of picks) linkMap[p.bossId] = 80;
+  const squad = picks.map((p) => ({ ...p, relicId: Save.equippedRelic(app.save, p.bossId) }));
+  app.battle = R.createBattle({
+    stageId: draft.stageId, squad, linkMap,
+    difficulty: 'normal', upgrades: app.save.buildings,
+    levels: levelMapFor(), championRanks: championRankMap(),
+    extraAffixes: draft.mutators,
+  });
+  app.battle.isDraft = true;
+  app.battle.draftMutators = draft.mutators;
+  app.squad = squad;
+  app.ui = null;
+  navigate(`#/battle/${draft.stageId}`);
+}
+
 function startBattle(stageId) {
   if (app.squad.length === 0) return;
-  if (app.squad.some((p) => Save.energyOf(app.save, p.bossId) < ENERGY_BATTLE_COST)) return;
+  const stageDef = stageFor(stageId);
+  const fixed = !!(stageDef && Array.isArray(stageDef.fixedSquad));
+  if (!fixed && app.squad.some((p) => Save.energyOf(app.save, p.bossId) < ENERGY_BATTLE_COST)) return;
   const squad = app.squad.map((p) => {
-    Save.spendEnergy(app.save, p.bossId, ENERGY_BATTLE_COST);
+    if (!fixed) Save.spendEnergy(app.save, p.bossId, ENERGY_BATTLE_COST);
     return {
       ...p,
       relicId: Save.equippedRelic(app.save, p.bossId),
-      itemId: Save.consumeItemForBattle(app.save, p.bossId),
+      itemId: fixed ? null : Save.consumeItemForBattle(app.save, p.bossId),
     };
   });
-  Save.persistSave(app.save);
+  if (!fixed) Save.persistSave(app.save);
+  const linkMap = fixed ? Object.fromEntries(app.squad.map((p) => [p.bossId, 50])) : app.save.roster;
   app.battle = R.createBattle({
-    stageId, squad, linkMap: app.save.roster,
+    stageId, squad, linkMap,
     difficulty: app.save.difficulty,
     upgrades: app.save.buildings,
     levels: levelMapFor(),
@@ -1964,6 +2337,7 @@ function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
           <canvas id="board" width="${boardW}" height="${boardH}" aria-label="Battlefield — ${stage.terrain[0].length} by ${stage.terrain.length} tiles"></canvas>
           <div id="banner" class="banner" role="status" aria-live="polite"></div>
           <div id="result" class="result hidden" role="region" aria-label="Battle result" aria-live="polite"></div>
+          <div id="board-summary" class="sr-only" role="status" aria-live="polite"></div>
         </div>
         <div class="action-bar">
           <div id="preview" class="preview-line"></div>
@@ -2203,7 +2577,7 @@ function unitCardHtml(u, st = null) {
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
     ${medallion(u.bossId, `md${u.evolved ? ' evolved' : ''}`, !!u.ascended)}
     <div class="card-title">
-      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.championEvolved ? ' <span class="perfect-tag">★ Evolved Champion</span>' : ''}${u.phase > 1 ? ' <span class="phase-tag">PHASE 2</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.recruitTarget ? ' <span class="recruit-tag">RECRUIT</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.championEvolved ? ' <span class="perfect-tag">★ Evolved Champion</span>' : ''}${u.phase > 1 ? ' <span class="phase-tag">PHASE 2</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.sideGoal ? ' <span class="sidegoal-tag">SIDE GOAL</span>' : ''}${u.recruitTarget ? ' <span class="recruit-tag">RECRUIT</span>' : ''}${u.elite ? ' <span class="elite-tag">ELITE</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
       <div class="ct-sub">${esc(u.phase > 1 && u.phaseName ? u.phaseName : b.epithet)}</div>
       <div class="ct-tags">${typeChip(b.type)}<span class="${isPlayer ? 't-player' : 't-enemy'}">${isPlayer ? 'Your warband' : 'Enemy'}</span>${(u.affixes || []).map((id) => { const a = NG_PLUS_AFFIX_BY_ID[id]; return a ? `<span class="affix-tag" title="${esc(a.desc)}">${esc(a.name)}</span>` : ''; }).join('')}</div>
     </div>
@@ -2456,6 +2830,18 @@ function refresh() {
 
   const u = R.activeUnit(st);
   el.roundNum.textContent = String(st.round);
+  if (el.boardSummary) {
+    const players = st.units.filter((x) => x.team === 'player' && x.alive).length;
+    const enemies = st.units.filter((x) => x.team === 'enemy' && x.alive).length;
+    const actText = u ? `${u.team === 'player' ? 'Your' : 'Enemy'} ${u.name} is active (${u.hp}/${u.maxHp} HP).` : '';
+    const summary = st.result
+      ? `Battle finished: ${st.result}. Allies ${players}, enemies ${enemies}.`
+      : `Round ${st.round}. ${objectiveShort(st.objective)}. ${actText} Allies ${players}, enemies ${enemies}.`;
+    if (ui.lastBoardSummary !== summary) {
+      ui.lastBoardSummary = summary;
+      el.boardSummary.textContent = summary;
+    }
+  }
   if (el.objProgress) {
     let prog = '';
     if (st.objective.type === 'survive') {
@@ -2563,6 +2949,7 @@ function refresh() {
   updateSpeedButton();
   updateThreatButton();
   updateSoundButton();
+  snapshotBattle();
 }
 
 // --- battle flow ---------------------------------------------------------------
@@ -2683,6 +3070,7 @@ function finishLater(ms = 550) {
 function finishBattle() {
   const st = app.battle, ui = app.ui;
   if (!st || !ui || ui.resultShown) return;
+  Save.clearBattleSnapshot();
   ui.resultShown = true;
   ui.finishing = false;
   ui.busy = true;
@@ -2690,7 +3078,15 @@ function finishBattle() {
   const result = st.result || 'draw';
   playSfx(result === 'win' ? 'victory' : 'defeat');
   let summary = null;
-  if (st.isDaily) {
+  if (st.isWeekly) {
+    summary = Save.recordWeekly(app.save, st.weeklyKey, {
+      won: result === 'win',
+      rounds: st.round,
+      survivors: st.units.filter((u) => u.team === 'player' && u.alive).length,
+    });
+  } else if (st.isDraft) {
+    summary = result === 'win' ? Save.applyDraftResult(app.save, app.squad, { difficulty: 'normal' }) : { draft: true, goldGain: 0, produceGain: 0, renownGain: 0, xpGains: [], championXpGains: [] };
+  } else if (st.isDaily) {
     summary = Save.recordDaily(app.save, st.dailyDate, {
       won: result === 'win',
       rounds: st.round,
@@ -2718,7 +3114,10 @@ function finishBattle() {
   } else if (st.isTrial) {
     if (result === 'win') summary = Save.applyTrialVictory(app.save, st.trialId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   } else if (result === 'win') {
-    const recruited = [...new Set(st.units.filter((u) => u.recruitTarget && !u.alive).map((u) => u.bossId))];
+    const recruited = [...new Set([
+      ...st.units.filter((u) => u.recruitTarget && !u.alive).map((u) => u.bossId),
+      ...st.units.filter((u) => u.sideGoal && u.alive).map((u) => u.bossId),
+    ])];
     summary = Save.applyVictory(app.save, st.stageId, app.squad, {
       difficulty: st.difficulty || app.save.difficulty,
       recruited,
@@ -2730,6 +3129,15 @@ function finishBattle() {
   computeHighlights();
   renderResult(result, summary, st);
   refresh();
+  const campaignAct = !st.isTrial && !st.isPrefight && !st.isGauntlet && !st.isBossRush && !st.isWorldBoss && !st.isDaily && !st.isWeekly && !st.isDraft && STAGE_BY_ID[st.stageId];
+  if (result === 'win' && app.save.autoRepeat && campaignAct) {
+    const ref = st;
+    const timer = setTimeout(() => {
+      app.autoRepeatTimer = null;
+      if (app.battle === ref && app.save.autoRepeat && window.location.hash.startsWith('#/battle/')) retryBattle();
+    }, 1800);
+    app.autoRepeatTimer = timer;
+  }
 }
 
 function championGainHtml(summary) {
@@ -2768,9 +3176,11 @@ function renderResultInner(result, summary, st) {
   if (!el) return;
   const stage = st.stage;
   const dailyRun = !!(summary && summary.daily);
+  const weeklyRun = !!(summary && summary.weekly);
+  const draftRun = !!st.isDraft;
   const trialDef = st.isTrial ? TRIAL_BY_ID[st.trialId] : null;
   const prefightDef = st.isPrefight ? PREFIGHT_BY_ID[st.prefightId] : null;
-  const ret = challengeReturnTarget(stage && stage.id, dailyRun || !!st.isDaily);
+  const ret = challengeReturnTarget(stage && stage.id, dailyRun || !!st.isDaily || weeklyRun || draftRun);
   el.classList.remove('hidden');
   if (result === 'win' && dailyRun) {
     el.innerHTML = `
@@ -2783,6 +3193,37 @@ function renderResultInner(result, summary, st) {
           : '<p class="muted small">Today\'s daily Renown was already claimed.</p>'}
         <div class="result-actions">
           <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
+        </div>
+      </div>`;
+    return;
+  }
+  if (result === 'win' && weeklyRun) {
+    el.innerHTML = `
+      <div class="result-inner win">
+        <p class="kicker">Weekly Challenge · ${esc(summary.weekKey)}</p>
+        <h2>Victory</h2>
+        <p class="result-line">${esc(stage.name)} cleared with the weekly warband${summary.rounds ? ` in ${summary.rounds} rounds` : ''}.</p>
+        ${summary.renownGain > 0
+          ? `<p class="renown-note">+${summary.renownGain} Renown <span class="muted small">— first weekly clear</span></p>`
+          : '<p class="muted small">This week\'s weekly Renown was already claimed.</p>'}
+        <div class="result-actions">
+          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
+        </div>
+      </div>`;
+    return;
+  }
+  if (result === 'win' && draftRun) {
+    const s = summary || {};
+    el.innerHTML = `
+      <div class="result-inner win">
+        <p class="kicker">Draft Trial cleared</p>
+        <h2>Victory</h2>
+        <p class="result-line">Your drafted warband takes ${esc(stage.name)} in ${st.round} round${st.round === 1 ? '' : 's'}.</p>
+        <p class="renown-note">+${s.goldGain || 0} Gold · +${s.xpGains ? s.xpGains.reduce((n, g) => n + (g.xpGain || 0), 0) : 0} XP <span class="muted small">— draft reward</span></p>
+        ${xpGainHtml(s)}
+        <div class="result-actions">
+          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
+          <a class="btn" href="#/draft">New draft</a>
         </div>
       </div>`;
     return;
@@ -2883,6 +3324,7 @@ function renderResultInner(result, summary, st) {
             <p class="small muted">${esc(newBoss.blurb)}</p>
           </div>
         </div>` : ''}
+        ${stage.epilogue ? `<p class="epilogue-line"><b>Epilogue</b> ${esc(stage.epilogue)}</p>` : ''}
         ${summary && summary.recruited && summary.recruited.length ? `<div class="field-recruits">${summary.recruited.map((id) => `<span class="field-recruit">${medallion(id, 'sm')}<span><b>${esc(BOSSES[id].name)}</b> joined from the field at Link ${MINION_RECRUIT_LINK}%</span></span>`).join('')}</div>` : ''}
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
         ${xpGainHtml(summary)}
@@ -2897,6 +3339,33 @@ function renderResultInner(result, summary, st) {
       </div>`;
   } else {
     const stalemate = result === 'draw';
+    if (draftRun) {
+      el.innerHTML = `
+        <div class="result-inner lose">
+          <p class="kicker">Draft Trial · ${esc(stage.name)}</p>
+          <h2>${stalemate ? 'The draft stalls' : 'The draft falls'}</h2>
+          <p class="result-line">Your drafted warband did not survive the trial. Re-roll a new set of offers and try again.</p>
+          <div class="result-actions">
+            <a class="btn primary" href="#/draft">New draft</a>
+            ${'<button class="btn" type="button" data-retry-battle>Retry battle</button>'}
+            <a class="btn" href="${ret.href}">${esc(ret.returnLabel)}</a>
+          </div>
+        </div>`;
+      return;
+    }
+    if (weeklyRun) {
+      el.innerHTML = `
+        <div class="result-inner lose">
+          <p class="kicker">Weekly Challenge · ${esc(summary.weekKey)}</p>
+          <h2>${stalemate ? 'The weekly stalls' : 'The weekly slips away'}</h2>
+          <p class="result-line">The weekly warband and mutators are fixed for the whole week — regroup and try again.</p>
+          <div class="result-actions">
+            <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
+            ${'<button class="btn" type="button" data-retry-battle>Retry battle</button>'}
+          </div>
+        </div>`;
+      return;
+    }
     if (st.isGauntlet) {
       const s = summary || {};
       const cleared = s.cleared || 0;
@@ -2914,6 +3383,7 @@ function renderResultInner(result, summary, st) {
           <div class="result-actions">
             <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
             <a class="btn" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet again</a>
+            <button class="btn" type="button" data-retry-battle>Retry battle</button>
           </div>
         </div>`;
       return;
@@ -2934,6 +3404,7 @@ function renderResultInner(result, summary, st) {
           <div class="result-actions">
             <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
             <a class="btn" href="#/squad/${BOSSRUSH_ID}">Try Boss Rush again</a>
+            <button class="btn" type="button" data-retry-battle>Retry battle</button>
           </div>
         </div>`;
       return;
@@ -3296,6 +3767,7 @@ function showBattle() {
     inspectCard: $('#inspect-card'),
     queueCard: $('#queue-card'),
     logCard: $('#log-card'),
+    boardSummary: $('#board-summary'),
   };
   app.battleEls = el;
 
@@ -3320,6 +3792,7 @@ function showBattle() {
   el.result.addEventListener('click', (e) => {
     const shareBtn = e.target.closest('[data-share-result]');
     if (shareBtn) shareResult(shareBtn);
+    if (e.target.closest('[data-retry-battle]')) retryBattle();
   });
   el.inspectCard.addEventListener('scroll', (e) => {
     const body = e.target && e.target.closest ? e.target.closest('.inspect-body') : null;
@@ -3359,6 +3832,7 @@ function showBattle() {
     ui.timers = [];
     if (el.banner) window.clearTimeout(el.banner._hideTimer);
     if (app.view === view) { view.destroy(); app.view = null; }
+    Save.clearBattleSnapshot();
     app.battle = null;
     app.ui = null;
     app.battleEls = null;
@@ -3443,6 +3917,7 @@ export function resetSaveForTesting(opts = {}) {
   app.battle = null;
   app.ui = null;
   app.battleEls = null;
+  Save.clearBattleSnapshot();
   setSoundEnabled(app.save.sound);
   if (window.location.hash === '#/town' || window.location.hash === '#/realm' || !window.location.hash) { markNav('town'); showMap('realm'); }
   else navigate('#/town');

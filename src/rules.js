@@ -18,8 +18,8 @@ import { WORLDBOSS_STAGE, WORLDBOSS_ID } from './worldboss.js';
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MAX_ROUNDS = 80;
 
-const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough', 'w': 'water', '^': 'high', 'x': 'cracked' };
-const TERRAIN_COST = { floor: 1, rough: 2, lava: 2, high: 1 };
+const TERRAIN_CHARS = { '.': 'floor', '#': 'wall', '~': 'lava', '%': 'rough', 'w': 'water', '^': 'high', 'x': 'cracked', 'i': 'ice', 'h': 'holy' };
+const TERRAIN_COST = { floor: 1, rough: 2, lava: 2, high: 1, ice: 2, holy: 1 };
 // Cracked walls are destructible: they block movement and line of sight like
 // walls, have 20 HP, and can be broken by basic attacks or skill blasts.
 export const CRACKED_WALL_HP = 20;
@@ -99,6 +99,7 @@ const REFRESHING = new Set(['slow', 'haste', 'silence', 'vulnerable', 'burn', 'r
 
 function unitImmune(u, kind) {
   if (kind === 'burn' && u.type === 'fire') return true;
+  if (u.team === 'player' && u.itemId === 'wardstone' && (kind === 'silence' || kind === 'vulnerable')) return true;
   const relic = u.team === 'player' && u.relicId ? RELIC_BY_ID[u.relicId] : null;
   return !!(relic && Array.isArray(relic.immune) && relic.immune.includes(kind));
 }
@@ -161,7 +162,7 @@ export function skillPowerOf(u) {
   return skill.power * (u.ascended ? ASCENSION.powerMult : 1);
 }
 
-export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, upgrades = null, level = 1, recruitTarget = false, championRank = 1, affixes = null }) {
+export function makeUnit({ uid, bossId, championId = null, relicId = null, itemId = null, team, x, y, link = 0, scale = 1, isBoss = false, elite = false, upgrades = null, level = 1, recruitTarget = false, championRank = 1, affixes = null, sideGoal = false }) {
   const b = BOSSES[bossId];
   if (!b) throw new Error(`Unknown boss: ${bossId}`);
   const lv = Math.max(1, Math.min(MAX_LEVEL, Math.floor(Number(level) || 1)));
@@ -230,16 +231,17 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
     skillCd: 0, skillCdMax,
     championUsed: false,
     itemUsed: false,
-    npc: false, protected: false,
+    npc: false, protected: false, elite: !!elite, sideGoal: !!sideGoal,
     statuses: [],
     alive: true,
   };
   if (item && item.id === 'guard') unit.statuses.push({ kind: 'shield', amount: GUARD_SHIELD });
+  if (item && item.id === 'wardstone') unit.statuses.push({ kind: 'shield', amount: 6 });
   if (relic && relic.startShield) unit.statuses.push({ kind: 'shield', amount: relic.startShield });
   return unit;
 }
 
-export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0, championRanks = null }) {
+export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'normal', upgrades = null, levels = null, ngPlus = 0, championRanks = null, extraAffixes = [] }) {
   const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || PREFIGHT_BY_ID[stageId]
     || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null)
     || (stageId === BOSSRUSH_ID ? BOSSRUSH_STAGE : null)
@@ -253,7 +255,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
   const firstWave = stage.objective.type === 'gauntlet' ? gauntletWave(1) : null;
   const firstBossrush = stage.objective.type === 'bossrush' ? bossrushEncounter(0) : null;
   const scale = baseScale * (firstWave ? firstWave.scale : firstBossrush ? firstBossrush.scale : 1);
-  const ngAffixes = affixesForNgPlus(ng);
+  const ngAffixes = [...new Set([...affixesForNgPlus(ng), ...(Array.isArray(extraAffixes) ? extraAffixes : [])])].filter((id) => NG_PLUS_AFFIX_BY_ID[id]);
   const obstacles = {};
   for (let y = 0; y < mapH; y++) {
     for (let x = 0; x < mapW; x++) {
@@ -275,7 +277,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
   stage.enemies.forEach((e, i) => {
     units.push(makeUnit({
       uid: `e${i}`, bossId: e.boss, team: 'enemy', x: e.x, y: e.y,
-      scale, isBoss: !!e.isBoss, championId: e.championId || null,
+      scale, isBoss: !!e.isBoss, elite: !!e.elite, championId: e.championId || null,
       recruitTarget: !!e.recruit, affixes: ngAffixes,
     }));
   });
@@ -289,6 +291,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     if (a.atkBonus) ally.atk += a.atkBonus;
     ally.npc = true;
     ally.protected = !!a.protected;
+    ally.sideGoal = !!a.sideGoal;
     units.push(ally);
   });
 
@@ -1024,7 +1027,9 @@ export function calcDamage(attacker, target, power = 1, bonus = 1) {
   const mult = typeMult(attacker.type, target.type);
   const vuln = statusOf(target, 'vulnerable');
   const vulnMul = vuln ? 1 + vuln.pct / 100 : 1;
-  const raw = effAtk(attacker) * power * mult * (1 - target.def / (target.def + 40)) * vulnMul * bonus;
+  const relic = attacker.team === 'player' && attacker.relicId ? RELIC_BY_ID[attacker.relicId] : null;
+  const exec = relic && relic.execute && target.maxHp > 0 && target.hp / target.maxHp <= 0.35 ? 1 + relic.execute : 1;
+  const raw = effAtk(attacker) * power * mult * (1 - target.def / (target.def + 40)) * vulnMul * bonus * exec;
   return { amount: Math.max(1, Math.round(raw)), mult };
 }
 
@@ -1174,6 +1179,16 @@ export function performAttack(state, uid, targetUid) {
       log(state, `${u.name} leeches ${healed} HP.`);
     }
   }
+  if (target.alive && relic) {
+    if (relic.onHitSlow && addStatus(target, { kind: 'slow', turns: 1 })) {
+      events.push({ type: 'slow', uid: target.uid, x: target.x, y: target.y });
+      log(state, `${target.name} is chilled by ${u.name}'s Frostbrand Rune.`);
+    }
+    if (relic.onHitBurn && addStatus(target, { kind: 'burn', dmg: relic.onHitBurn.dmg, turns: relic.onHitBurn.turns })) {
+      events.push({ type: 'status', kind: 'burn', uid: target.uid, x: target.x, y: target.y });
+      log(state, `${target.name} is set alight by ${u.name}'s Inferno Core.`);
+    }
+  }
   u.acted = true;
   return events;
 }
@@ -1280,6 +1295,45 @@ export function useBossSkill(state, uid, tile) {
   for (const wt of areaTiles) {
     if (terrainAt(state, wt.x, wt.y) === 'cracked') damageObstacle(state, wt.x, wt.y, wallDmg, events);
   }
+  // New skill riders: summoned minions, ally shields and battlefield terrain.
+  if (Array.isArray(skill.summon)) {
+    for (const addId of skill.summon) {
+      if (!BOSSES[addId]) continue;
+      const tile = freeTileNear(state, u.x, u.y);
+      if (!tile) continue;
+      const count = state.units.filter((x) => x.team === u.team).length;
+      const uid = `${u.team === 'enemy' ? 'e' : 'p'}s${count}`;
+      const add = makeUnit({
+        uid, bossId: addId, team: u.team, x: tile.x, y: tile.y,
+        scale: u.team === 'enemy' ? (u.scale || 1) : 1,
+        link: u.team === 'player' ? (u.link || 0) : 0,
+      });
+      add.npc = true;
+      add.summoned = true;
+      state.units.push(add);
+      state.order.push(uid);
+      log(state, `${u.name} calls a ${BOSSES[addId].name} to the fight!`);
+    }
+  }
+  if (skill.shieldAllies) {
+    for (const ally of alliesOf(state, u)) {
+      addStatus(ally, { kind: 'shield', amount: skill.shieldAllies });
+      events.push({ type: 'buff', uid: ally.uid, x: ally.x, y: ally.y, text: `Shield ${skill.shieldAllies}` });
+    }
+    log(state, `${u.name}'s ${skill.name} shields the warband.`);
+  }
+  if (skill.terrain && ['lava', 'ice', 'holy', 'floor'].includes(skill.terrain)) {
+    let changed = 0;
+    for (const wt of areaTiles) {
+      const t = terrainAt(state, wt.x, wt.y);
+      if (['wall', 'water', 'cracked'].includes(t)) continue;
+      if (state.terrain[wt.y][wt.x] !== skill.terrain) {
+        state.terrain[wt.y][wt.x] = skill.terrain;
+        changed += 1;
+      }
+    }
+    if (changed > 0) log(state, `${u.name}'s ${skill.name} leaves ${changed} tile${changed === 1 ? '' : 's'} of ${skill.terrain}.`);
+  }
   log(state, `${u.name} uses ${skill.name} — ${targets.length} target${targets.length > 1 ? 's' : ''} hit.`);
   u.acted = true;
   u.skillCd = u.skillCdMax || skill.cd;
@@ -1291,10 +1345,16 @@ export function championSkillFor(u) {
   if (!u || !u.championId) return null;
   const champ = CHAMPION_BY_ID[u.championId];
   if (!champ) return null;
-  if (u.championEvolved && champ.evolve) {
-    return { ...champ.skill, value: champ.evolve.value, desc: champ.evolve.desc, evolved: true };
+  const base = u.championEvolved && champ.evolve
+    ? { ...champ.skill, value: champ.evolve.value, desc: champ.evolve.desc, evolved: true }
+    : { ...champ.skill };
+  const rank = Math.max(1, Math.min(5, Number(u.championRank) || 1));
+  if (rank >= 5) {
+    base.value = Math.round(base.value * 1.25);
+    base.rank5 = true;
+    base.desc = `${base.desc} (Rank 5: +25% effect)`;
   }
-  return champ.skill;
+  return base;
 }
 
 export function championSkillEffect(state, uid) {
@@ -1419,7 +1479,30 @@ export function endTurn(state) {
     }
   }
 
+  // Consecrated ground heals; ice slows non-Frost units on their next turn.
+  if (u.alive && terrainAt(state, u.x, u.y) === 'holy' && u.hp < u.maxHp) {
+    const heal = Math.min(3, u.maxHp - u.hp);
+    u.hp += heal;
+    if (heal > 0) events.push({ type: 'heal', uid: u.uid, x: u.x, y: u.y, amount: heal });
+  }
+  const iceSlowed = u.alive && terrainAt(state, u.x, u.y) === 'ice' && u.type !== 'frost' && !hasStatus(u, 'slow');
   if (u.alive) tickStatuses(u);
+  if (iceSlowed && u.alive) {
+    addStatus(u, { kind: 'slow', turns: 1 });
+    events.push({ type: 'slow', uid: u.uid, x: u.x, y: u.y });
+    log(state, `${u.name} slips on the ice — Slowed next turn.`);
+  }
+  if (u.alive) {
+    let regen = 0;
+    const relic = u.relicId ? RELIC_BY_ID[u.relicId] : null;
+    if (relic && relic.regen) regen += relic.regen;
+    if (u.itemId === 'lifedew') regen += 4;
+    if (regen > 0 && u.hp < u.maxHp) {
+      const healed = Math.min(regen, u.maxHp - u.hp);
+      u.hp += healed;
+      events.push({ type: 'heal', uid: u.uid, x: u.x, y: u.y, amount: healed });
+    }
+  }
   checkResult(state);
   if (state.result) { state.activeUid = null; return events; }
   advanceTurn(state);

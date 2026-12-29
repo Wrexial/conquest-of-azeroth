@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.64';
+export const GAME_VERSION = '0.65';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -285,8 +285,8 @@ export const BOSSES = {
     id: 'tirion', name: 'Tirion Fordring', epithet: 'The Ashbringer', type: 'holy',
     hp: 76, atk: 22, def: 13, spd: 11, move: 3, range: 1,
     blurb: 'Highlord of the Silver Hand. The Ashbringer burns away shadow and fel alike.',
-    skill: { name: 'Ashbringer', cd: 4, shape: 'burst', range: 2, radius: 1, power: 1.85, silence: 1,
-      desc: 'Cleaves a plus-shaped area within 2 tiles for 185% ATK and Silences enemies hit for 1 turn.' },
+    skill: { name: 'Ashbringer', cd: 4, shape: 'burst', range: 2, radius: 1, power: 1.85, silence: 1, shieldAllies: 8,
+      desc: 'Cleaves a plus-shaped area within 2 tiles for 185% ATK, Silences enemies hit for 1 turn and grants allies an 8-point Shield.' },
   },
   loken: {
     id: 'loken', name: 'Loken', epithet: 'The Betrayer of Ulduar', type: 'storm',
@@ -301,6 +301,7 @@ export const BOSSES = {
     blurb: 'The Burning Legion\'s dread commander. His chaos tears worlds apart.',
     skill: { name: 'Chaos Nova', cd: 4, shape: 'self', radius: 3, power: 1.45, vulnerable: { pct: 25, turns: 2 },
       desc: 'Detonates a 3-tile aura for 145% ATK; enemies hit become Vulnerable (+25% damage taken) for 2 turns.' },
+    phase2: { name: 'Archimonde, Defiler Reborn', hpPct: 0.45, atkMult: 1.08, adds: ['flamewaker', 'flamewaker'] },
   },
   // --- Book III bosses (Acts 22-28) -----------------------------------------
   chogall: {
@@ -314,8 +315,8 @@ export const BOSSES = {
     id: 'nefarian', name: 'Nefarian', epithet: 'Lord of Blackwing', type: 'fire',
     hp: 86, atk: 23, def: 16, spd: 9, move: 2, range: 2,
     blurb: 'Nefarian fuses dragon and deathless into a single weapon of shadowflame.',
-    skill: { name: 'Shadowflame Breath', cd: 3, shape: 'cone', length: 4, power: 1.55, burn: { dmg: 8, turns: 2 },
-      desc: 'Breathes a 4-tile cone of shadowflame for 155% ATK and sets enemies Burning (8 × 2 turns). Fire bosses cannot burn.' },
+    skill: { name: 'Shadowflame Breath', cd: 3, shape: 'cone', length: 4, power: 1.55, burn: { dmg: 8, turns: 2 }, summon: ['blackwhelp'],
+      desc: 'Breathes a 4-tile cone of shadowflame for 155% ATK, sets enemies Burning (8 × 2 turns) and calls a Blackwing Whelp. Fire bosses cannot burn.' },
   },
   mimiron: {
     id: 'mimiron', name: 'Mimiron', epithet: 'The Grand Architect', type: 'storm',
@@ -328,8 +329,8 @@ export const BOSSES = {
     id: 'kelthuzad', name: "Kel'Thuzad", epithet: 'The Archlich', type: 'frost',
     hp: 84, atk: 22, def: 14, spd: 10, move: 2, range: 3,
     blurb: "Kel'Thuzad's frozen citadel gathers the dead by the thousand.",
-    skill: { name: 'Frost Blast', cd: 3, shape: 'burst', range: 3, radius: 1, power: 1.8, slow: true,
-      desc: 'Detonates frost in a plus-shaped area within 3 tiles for 180% ATK and Slows enemies hit.' },
+    skill: { name: 'Frost Blast', cd: 3, shape: 'burst', range: 3, radius: 1, power: 1.8, slow: true, summon: ['ghoul'],
+      desc: 'Detonates frost in a plus-shaped area within 3 tiles for 180% ATK, Slows enemies hit and raises a Ghoul.' },
   },
   garrosh: {
     id: 'garrosh', name: 'Garrosh Hellscream', epithet: 'The Iron Warchief', type: 'iron',
@@ -342,15 +343,16 @@ export const BOSSES = {
     id: 'uther', name: 'Uther the Lightbringer', epithet: 'The Silver Hand', type: 'holy',
     hp: 86, atk: 23, def: 16, spd: 10, move: 3, range: 1,
     blurb: 'Uther\'s hammer shines with the first light of the Silver Hand.',
-    skill: { name: 'Hammer of Light', cd: 4, shape: 'burst', range: 2, radius: 1, power: 1.9, root: 1,
-      desc: 'Calls down a plus-shaped hammer strike within 2 tiles for 190% ATK and Roots enemies hit for 1 turn.' },
+    skill: { name: 'Hammer of Light', cd: 4, shape: 'burst', range: 2, radius: 1, power: 1.9, root: 1, shieldAllies: 10,
+      desc: 'Calls down a plus-shaped hammer strike within 2 tiles for 190% ATK, Roots enemies hit for 1 turn and grants allies a 10-point Shield.' },
   },
   guldan: {
     id: 'guldan', name: "Gul'dan", epithet: 'The Dark Harbinger', type: 'fel',
     hp: 96, atk: 25, def: 15, spd: 10, move: 3, range: 3,
     blurb: "Gul'dan trades worlds for power and has never once honoured a bargain.",
-    skill: { name: 'Fel Eruption', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.85, vulnerable: { pct: 25, turns: 2 },
-      desc: 'Erupts fel fire in a plus-shaped area within 3 tiles for 185% ATK; enemies hit become Vulnerable (+25% damage taken) for 2 turns.' },
+    skill: { name: 'Fel Eruption', cd: 4, shape: 'burst', range: 3, radius: 1, power: 1.85, vulnerable: { pct: 25, turns: 2 }, terrain: 'lava',
+      desc: 'Erupts fel fire in a plus-shaped area within 3 tiles for 185% ATK, leaves lava behind and makes enemies hit Vulnerable (+25% damage taken) for 2 turns.' },
+    phase2: { name: "Gul'dan, Empowered", hpPct: 0.42, atkMult: 1.08, adds: ['felguard', 'cultist'] },
   },
   // --- World Boss (solo encounter) -------------------------------------------
   felreaver: {
@@ -588,6 +590,7 @@ export const MINION_RECRUIT_BY_ID = Object.fromEntries(MINION_RECRUITS.map(m => 
 export const DIFFICULTIES = {
   normal: { id: 'normal', name: 'Normal', mult: 1, desc: 'The campaign as balanced.' },
   heroic: { id: 'heroic', name: 'Heroic', mult: 1.15, desc: 'Enemies have +15% HP and ATK.' },
+  mythic: { id: 'mythic', name: 'Mythic', mult: 1.3, desc: 'Enemies have +30% HP and ATK. Clearing any act on Mythic earns the Mythic Slayer medal.' },
 };
 export const DEFAULT_DIFFICULTY = 'normal';
 export function difficultyDef(id) {
@@ -644,6 +647,8 @@ export const ITEMS = [
   { id: 'terrainboots', name: 'Terrain Boots', cost: 40, desc: 'Held: rubble and lava cost 1 movement, and the holder ignores lava damage.' },
   { id: 'cleanse', name: 'Cleansing Tonic', cost: 40, desc: `Held: once at half HP or below, cleanses Slow/Burn/Silence/Vulnerable/Rooted and raises a ${CLEANSE_SHIELD}-point Shield.` },
   { id: 'highcharm', name: 'Highland Charm', cost: 35, desc: `Held: +${Math.round(HIGHLAND_CHARM_BONUS * 100)}% damage while standing on high ground.` },
+  { id: 'wardstone', name: 'Wardstone', cost: 45, desc: 'Held: starts each battle with a 6-point Shield and immunity to Silence and Vulnerable.' },
+  { id: 'lifedew', name: 'Lifedew Flask', cost: 40, desc: 'Held: restores 4 HP at the end of each of the holder\'s turns.' },
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 
@@ -726,42 +731,49 @@ export function affixesForNgPlus(level) {
 export const CHAMPIONS = [
   {
     id: 'kaelen', name: 'Kaelen', title: 'The Herald', type: 'fire', perfectBoss: 'ragnaros',
+    quote: "A spark is all it takes.",
     skill: { name: 'Rally', effect: 'rally', value: 30,
       desc: 'All allies gain +30% ATK for 2 turns.' },
     evolve: { value: 45, desc: 'All allies gain +45% ATK for 2 turns.' },
   },
   {
     id: 'brenna', name: 'Brenna', title: 'The Bulwark', type: 'iron', perfectBoss: 'patchwerk',
+    quote: "Stand behind me.",
     skill: { name: 'Bulwark', effect: 'bulwark', value: 10,
       desc: 'All allies gain a 10-point damage shield.' },
     evolve: { value: 18, desc: 'All allies gain an 18-point damage shield.' },
   },
   {
     id: 'sable', name: 'Sable', title: 'The Windstep', type: 'storm', perfectBoss: 'alakir',
+    quote: "Catch me if the wind does.",
     skill: { name: 'Windstep', effect: 'windstep', value: 2,
       desc: 'All allies gain +2 Move for 1 turn.' },
     evolve: { value: 3, desc: 'All allies gain +3 Move for 1 turn.' },
   },
   {
     id: 'oren', name: 'Oren', title: 'The Lightbringer', type: 'frost', perfectBoss: 'sindragosa',
+    quote: "The Light mends what steel cannot.",
     skill: { name: 'Mend', effect: 'mend', value: 10, cleanse: true,
       desc: 'All allies recover 10 HP and are cleansed of Slowed, Burning, Silenced, Vulnerable and Rooted.' },
     evolve: { value: 18, desc: 'All allies recover 18 HP and are cleansed of Slowed, Burning, Silenced, Vulnerable and Rooted.' },
   },
   {
     id: 'mira', name: 'Mira', title: 'The Voidtouched', type: 'shadow', perfectBoss: 'xavius',
+    quote: "The Void is patient. I am not.",
     skill: { name: 'Void Pull', effect: 'voidpull', value: 3,
       desc: 'Pulls every enemy within 3 tiles 1 tile toward Mira (blocked by walls and units).' },
     evolve: { value: 4, desc: 'Pulls every enemy within 4 tiles 1 tile toward Mira (blocked by walls and units).' },
   },
   {
     id: 'vexis', name: 'Vexis', title: 'The Felbound', type: 'fel', perfectBoss: 'illidan',
+    quote: "Every bargain has a price.",
     skill: { name: 'Fel Brand', effect: 'felbrand', value: 2, pct: 25, turns: 2,
       desc: 'Brands every enemy within 2 tiles: Vulnerable (+25% damage taken) for 2 turns.' },
     evolve: { value: 3, desc: 'Brands every enemy within 3 tiles: Vulnerable (+25% damage taken) for 2 turns.' },
   },
   {
     id: 'aurelia', name: 'Aurelia', title: 'The Dawnbringer', type: 'holy', perfectBoss: 'whitemane',
+    quote: "Dawn always follows the longest night.",
     skill: { name: 'Dawn', effect: 'radiance', value: 8, radius: 2, silence: 1,
       desc: 'Heals all allies for 8 HP and Silences enemies within 2 tiles for 1 turn.' },
     evolve: { value: 12, desc: 'Heals all allies for 12 HP and Silences enemies within 2 tiles for 1 turn.' },
@@ -797,6 +809,10 @@ export const RELICS = [
   { id: 'titanheart', name: 'Titanforged Heart', desc: '+16 max HP and +20% damage on high ground.', hp: 16, highGround: 0.2, unlockedBy: 'mimiron-workshop' },
   { id: 'silverhand', name: 'Silver Hand Sigil', desc: '+3 ATK and +3 DEF.', atk: 3, def: 3, unlockedBy: 'silver-hand' },
   { id: 'sargeras', name: "Sargeras' Ember", desc: '+18 max HP, +4 ATK and +15% damage on high ground.', hp: 18, atk: 4, highGround: 0.15, unlockedBy: 'tomb-of-sargeras' },
+  { id: 'frostbrand', name: 'Frostbrand Rune', desc: 'Basic attacks Slow the target for 1 turn.', onHitSlow: true, unlockedBy: 'the-nexus' },
+  { id: 'infernocore', name: 'Inferno Core', desc: 'Basic attacks set the target Burning (5 × 2 turns).', onHitBurn: { dmg: 5, turns: 2 }, unlockedBy: 'blackrock-foundry' },
+  { id: 'verdant', name: 'Verdant Heart', desc: 'Restores 3 HP at the end of each of the holder\'s turns.', regen: 3, unlockedBy: 'the-underhold' },
+  { id: 'executioner', name: "Executioner's Edge", desc: '+30% damage against targets below 35% HP.', execute: 0.3, unlockedBy: 'bastion-of-twilight' },
 ];
 export const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
 
@@ -1233,7 +1249,7 @@ export const STAGES = [
     playerSpawns: [[0, 7], [1, 7], [2, 7], [0, 6]],
     enemies: [
       { boss: 'whitemane', x: 8, y: 2, isBoss: true },
-      { boss: 'cultist', x: 7, y: 4 },
+      { boss: 'cultist', x: 7, y: 4, championId: 'kaelen' },
       { boss: 'ghoul', x: 8, y: 6 },
       { boss: 'crusader', x: 6, y: 2, recruit: true },
       { boss: 'flamewaker', x: 8, y: 0 },
@@ -1329,7 +1345,7 @@ export const STAGES = [
       '..^....^..',
     ],
     playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
-    allies: [{ boss: 'valkyr', x: 2, y: 8, protected: true, link: 100, hpBonus: 30 }],
+    allies: [{ boss: 'valkyr', x: 2, y: 8, protected: true, sideGoal: true, link: 100, hpBonus: 30 }],
     enemies: [
       { boss: 'odyn', x: 8, y: 2, isBoss: true },
       { boss: 'stormcaller', x: 7, y: 4 },
@@ -1438,7 +1454,7 @@ export const STAGES = [
       { boss: 'steelbreaker', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
-      { boss: 'flamewaker', x: 5, y: 1 },
+      { boss: 'flamewaker', x: 5, y: 1, championId: 'brenna' },
       { boss: 'flamewaker', x: 9, y: 0 },
     ],
   },
@@ -1451,16 +1467,16 @@ export const STAGES = [
       { text: 'Protect the repentant Crusader for six rounds; if they fall, the trial is lost. Iron breaks holy.' },
     ],
     objective: { type: 'protect', rounds: 6, ally: 'Crusader' },
-    allies: [{ boss: 'crusader', x: 2, y: 7, protected: true, link: 100, hpBonus: 30 }],
+    allies: [{ boss: 'crusader', x: 2, y: 7, protected: true, sideGoal: true, link: 100, hpBonus: 30 }],
     scale: 1.35,
     reward: 'tirion',
     rewardLine: 'Tirion lowers the Ashbringer and kneels. The Highlord joins your banner.',
     terrain: [
       '..........',
       '..^....^..',
-      '..........',
+      '..h...h...',
       '..~....~..',
-      '..........',
+      '...h......',
       '..~....~..',
       '..........',
       '..^....^..',
@@ -1469,7 +1485,7 @@ export const STAGES = [
     enemies: [
       { boss: 'tirion', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
-      { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'cultist', x: 7, y: 6, championId: 'oren' },
       { boss: 'ghoul', x: 6, y: 4 },
       { boss: 'cultist', x: 9, y: 0 },
     ],
@@ -1536,7 +1552,7 @@ export const STAGES = [
       { boss: 'flamewaker', x: 9, y: 2 },
       { boss: 'cultist', x: 9, y: 6 },
       { boss: 'ghoul', x: 8, y: 2 },
-      { boss: 'cultist', x: 11, y: 0 },
+      { boss: 'supremus', x: 11, y: 0, elite: true },
     ],
     events: [
       { round: 3, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava',
@@ -1573,7 +1589,7 @@ export const STAGES = [
     enemies: [
       { boss: 'chogall', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 2 },
-      { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'cultist', x: 7, y: 6, championId: 'vexis' },
       { boss: 'abomination', x: 6, y: 4, recruit: true },
       { boss: 'cultist', x: 9, y: 0 },
     ],
@@ -1612,7 +1628,7 @@ export const STAGES = [
       { boss: 'flamewaker', x: 7, y: 2 },
       { boss: 'flamewaker', x: 7, y: 6 },
       { boss: 'ghoul', x: 9, y: 3 },
-      { boss: 'cultist', x: 9, y: 8 },
+      { boss: 'gorefiend', x: 9, y: 8, elite: true },
     ],
     events: [
       { round: 4, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'floor',
@@ -1721,9 +1737,9 @@ export const STAGES = [
     enemies: [
       { boss: 'garrosh', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
-      { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'cultist', x: 7, y: 6, championId: 'kaelen' },
       { boss: 'ghoul', x: 6, y: 4 },
-      { boss: 'ghoul', x: 9, y: 0 },
+      { boss: 'baltharus', x: 9, y: 0, elite: true },
     ],
     events: [
       { round: 4, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava',
@@ -1739,19 +1755,19 @@ export const STAGES = [
       { text: 'Protect the Val\'kyr for six rounds; if she falls, the trial is lost. Iron breaks Holy; bring your Iron champions.' },
     ],
     objective: { type: 'protect', rounds: 6, ally: "Val'kyr" },
-    allies: [{ boss: 'valkyr', x: 0, y: 8, protected: true, link: 100, hpBonus: 30 }],
+    allies: [{ boss: 'valkyr', x: 0, y: 8, protected: true, sideGoal: true, link: 100, hpBonus: 30 }],
     scale: 1.6,
     reward: 'uther',
     rewardLine: 'Uther lowers his hammer and raises a hand in salute. The Lightbringer joins your banner.',
     terrain: [
       '..........',
-      '..^....^..',
+      '..^h...^..',
       '..........',
       '.~..##..~.',
       '..........',
       '.~..##..~.',
       '..........',
-      '..^....^..',
+      '..h....^..',
       '..........',
     ],
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
@@ -1808,7 +1824,13 @@ export const STAGES = [
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
 const STAGE_THEME_SEQUENCE = ['molten', 'icecrown', 'blacktemple', 'ahnqiraj', 'fourwinds', 'ulduar', 'sunwell', 'dragonsoul', 'ruby', 'emerald', 'blackrock', 'scarlet', 'naxx', 'nerub', 'valhalla', 'nexus', 'thunder', 'assembly', 'sanctum', 'lightning', 'hellfire', 'twilight', 'blackwing', 'workshop', 'necropolis', 'underhold', 'enclave', 'tomb'];
-STAGES.forEach((stage, i) => { stage.theme = STAGE_THEME_SEQUENCE[i] || 'arena'; });
+STAGES.forEach((stage, i) => {
+  stage.theme = STAGE_THEME_SEQUENCE[i] || 'arena';
+  const rewardBoss = BOSSES[stage.reward];
+  stage.epilogue = rewardBoss
+    ? `${rewardBoss.name} yields, and the echoes of ${stage.name} fade. Their strength now marches under your banner.`
+    : `The echoes of ${stage.name} fade, and the road deeper into ${stage.region} lies open.`;
+});
 
 // ---------------------------------------------------------------------------
 // Side Trials: optional fixed missions unlocked by clearing a campaign act.
@@ -1976,6 +1998,59 @@ export const TRIALS = [
       { round: 3, enemies: [{ boss: 'ghoul', x: 8, y: 1 }, { boss: 'ghoul', x: 8, y: 7 }] },
       { round: 5, enemies: [{ boss: 'ghoul', x: 7, y: 4 }, { boss: 'cultist', x: 8, y: 4 }] },
       { round: 6, enemies: [{ boss: 'ghoul', x: 6, y: 2 }] },
+    ],
+  },
+  {
+    id: 'trial-puzzle-stand', name: 'Puzzle: The Last Stand', region: 'Ulduar', trial: true, puzzle: true,
+    unlockedBy: 'ulduar',
+    intro: 'A fixed trio must hold the dais for 5 rounds against Mimiron\'s storm host. There is no bench and no substitutions — make every turn count.',
+    objective: { type: 'survive', rounds: 5 },
+    scale: 0.95,
+    fixedSquad: ['patchwerk', 'sindragosa', 'alakir'],
+    fixedChampions: ['brenna', 'oren', 'sable'],
+    terrain: [
+      '..........',
+      '..........',
+      '..##..##..',
+      '..........',
+      '....^^....',
+      '..........',
+      '..##..##..',
+      '..........',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'mimiron', x: 8, y: 4, isBoss: true },
+      { boss: 'stormcaller', x: 8, y: 2 },
+      { boss: 'stormcaller', x: 8, y: 6 },
+      { boss: 'ghoul', x: 9, y: 4 },
+    ],
+  },
+  {
+    id: 'trial-puzzle-duel', name: 'Puzzle: The Duel', region: 'Blackwing Descent', trial: true, puzzle: true,
+    unlockedBy: 'blackwing-descent',
+    intro: 'A fixed pair of champions faces Nefarian and his whelps. Slay the Lord of Blackwing — his escort does not matter.',
+    objective: { type: 'assassinate' },
+    scale: 0.95,
+    fixedSquad: ['tirion', 'odyn'],
+    fixedChampions: ['aurelia', 'kaelen'],
+    terrain: [
+      '..........',
+      '..~....~..',
+      '..........',
+      '...###....',
+      '..........',
+      '...###....',
+      '..........',
+      '..~....~..',
+      '..........',
+    ],
+    playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    enemies: [
+      { boss: 'nefarian', x: 8, y: 4, isBoss: true },
+      { boss: 'flamewaker', x: 7, y: 2 },
+      { boss: 'flamewaker', x: 7, y: 6 },
     ],
   },
 ];
@@ -3366,7 +3441,9 @@ TRIALS.forEach((t) => {
     : t.id === 'trial-runes' ? 'blacktemple'
       : t.id === 'trial-flag' ? 'warsong'
         : t.id === 'trial-hill' ? 'highmaul'
-          : t.id === 'trial-siege' ? 'siege' : 'fourwinds';
+          : t.id === 'trial-siege' ? 'siege'
+            : t.id === 'trial-puzzle-stand' ? 'workshop'
+              : t.id === 'trial-puzzle-duel' ? 'blackwing' : 'fourwinds';
 });
 // Book III trials inherit their new act themes when added later.
 PREFIGHTS.forEach((pf) => { pf.theme = STAGE_BY_ID[pf.actId] ? STAGE_BY_ID[pf.actId].theme : 'arena'; });
@@ -3425,6 +3502,7 @@ export const MEDALS = [
   { id: 'realm-steward', name: 'Realm Steward', desc: 'Commission 5 kingdom facilities.', metric: 'facilities', threshold: 5 },
   { id: 'champion-legend', name: 'Champion Legend', desc: 'Raise every champion to Rank 5.', metric: 'minChampionRank', threshold: CHAMPION_MAX_RANK },
   { id: 'colossus-breaker', name: 'Colossus Breaker', desc: 'Defeat the Fel Reaver world boss.', metric: 'worldBossCleared', threshold: 1 },
+  { id: 'mythic-slayer', name: 'Mythic Slayer', desc: 'Clear any act on Mythic difficulty.', metric: 'mythicClears', threshold: 1 },
 ];
 export const MEDAL_BY_ID = Object.fromEntries(MEDALS.map(m => [m.id, m]));
 

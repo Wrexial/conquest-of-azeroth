@@ -37,8 +37,11 @@ import {
   medalMetrics, syncMedals, medalStatus,
   allPrefightsCleared, applyPrefightVictory,
   championXpOf, championRankInfo, championRankOf, grantChampionXP,
+  recordWeekly, applyDraftResult,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
+import { weeklyChallenge, thisWeekKey, WEEKLY_RENOWN } from '../src/weekly.js';
+import { makeDraftChallenge } from '../src/draft.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
 import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_TOTAL, bossrushEncounter, bossrushEncounters } from '../src/bossrush.js';
 import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_REWARDS, WORLDBOSS_UNLOCK_STAGE } from '../src/worldboss.js';
@@ -83,7 +86,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
     assert.equal(s.terrain.length, mapH, `${s.id}: row count`);
     s.terrain.forEach((row, y) => {
       assert.equal(row.length, mapW, `${s.id}: row ${y} width`);
-      for (const ch of row) assert.ok('. # ~ % w ^ x'.includes(ch), `${s.id}: bad char ${ch}`);
+      for (const ch of row) assert.ok('. # ~ % w ^ x i h'.includes(ch), `${s.id}: bad char ${ch}`);
     });
     const walkable = (x, y) => !'#wx'.includes(s.terrain[y][x]);
 
@@ -239,6 +242,8 @@ test('data: bosses and champions are internally consistent', () => {
     if (b.skill.pull) assert.ok(b.skill.pull >= 1, `${b.id}: pull must be at least 1`);
     if (b.skill.drain) assert.ok(b.skill.drain > 0 && b.skill.drain <= 1, `${b.id}: drain must be a fraction`);
     if (b.skill.silence) assert.ok(b.skill.silence >= 1, `${b.id}: silence needs turns`);
+    if (b.skill.summon) assert.ok(Array.isArray(b.skill.summon) && b.skill.summon.every(id => BOSSES[id]), `${b.id}: summon targets valid`);
+    if (b.phase2) assert.ok(b.phase2.adds.every(id => BOSSES[id]), `${b.id}: phase2 adds valid`);
   }
   const champIds = new Set();
   for (const c of CHAMPIONS) {
@@ -2108,10 +2113,11 @@ test('relics: data is valid, unlock by clearing acts, and sanitise enforces owne
     assert.ok(r.name && r.desc, `${r.id}: needs name and desc`);
     assert.ok(STAGE_BY_ID[r.unlockedBy], `${r.id}: unknown unlock stage ${r.unlockedBy}`);
     const effect = (r.hp || 0) + (r.atk || 0) + (r.def || 0) + (r.move || 0) + (r.range || 0) + (r.cd || 0) + (r.lifesteal || 0)
-      + (r.startShield || 0) + (r.highGround || 0) + (Array.isArray(r.immune) && r.immune.length ? 1 : 0);
+      + (r.startShield || 0) + (r.highGround || 0) + (Array.isArray(r.immune) && r.immune.length ? 1 : 0)
+      + (r.onHitSlow ? 1 : 0) + (r.onHitBurn ? 1 : 0) + (r.regen || 0) + (r.execute || 0);
     assert.ok(effect > 0, `${r.id}: has no effect`);
   }
-  assert.equal(RELICS.length, 16);
+  assert.equal(RELICS.length, 20);
 
   const fresh = freshSave();
   assert.deepEqual(fresh.equipment, {});
@@ -2518,7 +2524,7 @@ test('save slots: slot 0 keeps the legacy key, slots are independent, and switch
 // v0.15: side trials — escape & protect objectives
 // ---------------------------------------------------------------------------
 test('trials data: six valid side trials with escape/protect/capture/flag/hill/survive setups and unlock acts', () => {
-  assert.equal(TRIALS.length, 6);
+  assert.equal(TRIALS.length, 8);
   const ids = new Set();
   for (const t of TRIALS) {
     assert.ok(!ids.has(t.id), `duplicate trial ${t.id}`);
@@ -2608,8 +2614,18 @@ test('trials data: six valid side trials with escape/protect/capture/flag/hill/s
           }
         }
       }
+    } else if (t.objective.type === 'assassinate' || t.objective.type === 'rout') {
+      assert.ok(t.enemies.some(e => e.isBoss), `${t.id}: needs a crown boss`);
     } else {
       assert.fail(`${t.id}: unexpected objective ${t.objective.type}`);
+    }
+    if (t.objective.type === 'assassinate') {
+      assert.ok(t.enemies.some(e => e.isBoss), `${t.id}: assassinate needs a boss`);
+    }
+    if (t.fixedSquad) {
+      assert.ok(Array.isArray(t.fixedSquad) && t.fixedSquad.every(id => BOSSES[id]), `${t.id}: fixed squad valid`);
+      assert.ok(t.fixedSquad.length >= 1 && t.fixedSquad.length <= 4, `${t.id}: fixed squad size`);
+      if (t.fixedChampions) assert.ok(t.fixedChampions.every(id => CHAMPION_BY_ID[id]), `${t.id}: fixed champions valid`);
     }
     assert.ok(t.scale > 0 && t.scale <= 2);
     assert.ok(t.intro && t.name && t.region);
@@ -2948,13 +2964,13 @@ test('evolution: Link 50–99 grants +8% HP/ATK, Ascension at 100 replaces it wi
 });
 
 test('held items: market purchases, equip/stock rules, consumption and battle effects', () => {
-  assert.equal(ITEMS.length, 9);
+  assert.equal(ITEMS.length, 11);
   for (const it of ITEMS) {
     assert.ok(ITEM_BY_ID[it.id]);
     assert.ok(it.name && it.desc && it.cost > 0);
   }
   const save = freshSave();
-  assert.deepEqual(save.items, { potion: 0, guard: 0, booster: 0, fullheal: 0, revive: 0, horn: 0, terrainboots: 0, cleanse: 0, highcharm: 0 });
+  assert.deepEqual(save.items, { potion: 0, guard: 0, booster: 0, fullheal: 0, revive: 0, horn: 0, terrainboots: 0, cleanse: 0, highcharm: 0, wardstone: 0, lifedew: 0 });
   assert.deepEqual(save.itemEquip, {});
   assert.equal(buyItem(save, 'potion'), false, 'cannot buy without Gold');
   save.gold = 100;
@@ -3641,7 +3657,7 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
       assert.equal(pf.terrain.length, mapH, `${pf.id}: row count`);
       pf.terrain.forEach((row, y) => {
         assert.equal(row.length, mapW, `${pf.id}: row ${y} width`);
-        for (const ch of row) assert.ok('. # ~ % w ^ x'.includes(ch), `${pf.id}: bad char ${ch}`);
+        for (const ch of row) assert.ok('. # ~ % w ^ x i h'.includes(ch), `${pf.id}: bad char ${ch}`);
       });
       const walkable = (x, y) => !'#wx'.includes(pf.terrain[y][x]);
       const occupied = new Set();
@@ -4408,7 +4424,7 @@ test('status metadata: every status label has a description for the inspect pane
 // v0.35: Medals / achievements wall
 // ---------------------------------------------------------------------------
 test('medals: metrics, thresholds, permanent earning, auto-sync on persist and sanitising', () => {
-  assert.equal(MEDALS.length, 23);
+  assert.equal(MEDALS.length, 24);
   const ids = new Set(MEDALS.map(m => m.id));
   assert.equal(ids.size, MEDALS.length);
   for (const m of MEDALS) {
@@ -4467,12 +4483,13 @@ test('medals: metrics, thresholds, permanent earning, auto-sync on persist and s
   save.gauntletBest = 10;
   // New Book III / town / minion / world-boss / champion medals.
   save.worldBossCleared = true;
+  save.mythicCleared = ['molten-core'];
   save.buildings = { forge: 3, bastion: 3, shrine: 3 };
   save.realmFacilities = {};
   for (const st of STAGES.slice(0, 5)) save.realmFacilities[st.id] = 'bank';
   for (const c of CHAMPIONS) save.championXp[c.id] = CHAMPION_RANK_XP[CHAMPION_MAX_RANK - 1];
   syncMedals(save);
-  for (const id of ['book-three', 'minion-collector', 'town-architect', 'realm-steward', 'champion-legend', 'colossus-breaker']) {
+  for (const id of ['book-three', 'minion-collector', 'town-architect', 'realm-steward', 'champion-legend', 'colossus-breaker', 'mythic-slayer']) {
     assert.ok(save.medals.includes(id), `earned ${id}`);
   }
   save.gauntletBest = 10;
@@ -4552,4 +4569,98 @@ test('NG+ affixes: unlock by level, modify enemy stats, grant lifesteal, and lea
   assert.ok(heal > 0);
   assert.ok(ev.some(e => e.type === 'heal' && e.uid === 'e0' && e.amount === heal));
   assert.equal(rag.hp, 300 + heal);
+});
+
+test('v0.65: mythic, weekly, draft, new relics/items, puzzle squads and rank-5 champions', () => {
+  // Mythic difficulty adds a harder tier and records the medal metric.
+  assert.equal(DIFFICULTIES.mythic.mult, 1.3);
+  const s = freshSave();
+  const squad = [{ bossId: 'patchwerk', championId: 'brenna' }];
+  applyVictory(s, 'molten-core', squad, { difficulty: 'mythic' });
+  assert.deepEqual(s.mythicCleared, ['molten-core']);
+  assert.equal(medalMetrics(s).mythicClears, 1);
+  assert.ok(MEDAL_BY_ID['mythic-slayer']);
+  // Weekly challenge is deterministic for a key, valid, and pays Renown once per week.
+  const wk = weeklyChallenge('2026-W01');
+  assert.deepEqual(weeklyChallenge('2026-W01'), wk);
+  assert.ok(STAGE_BY_ID[wk.stageId]);
+  assert.equal(wk.squad.length, 4);
+  assert.equal(new Set(wk.squad.map((p) => p.bossId)).size, 4);
+  assert.equal(new Set(wk.squad.map((p) => p.championId)).size, 4);
+  assert.equal(new Set(wk.mutators).size, 2);
+  assert.equal(typeof thisWeekKey(), 'string');
+  const renownBefore = s.renown;
+  const w1 = recordWeekly(s, '2026-W01', { won: true, rounds: 4, survivors: 2 });
+  assert.equal(w1.firstThisWeek, true);
+  assert.equal(w1.renownGain, WEEKLY_RENOWN);
+  const w2 = recordWeekly(s, '2026-W01', { won: true, rounds: 3, survivors: 3 });
+  assert.equal(w2.renownGain, 0);
+  assert.equal(s.renown, renownBefore + WEEKLY_RENOWN);
+  // Draft offers eight unique boss/champion pairs and pays a flat reward.
+  const draft = makeDraftChallenge();
+  assert.equal(draft.offers.length, 8);
+  assert.equal(new Set(draft.offers.map((o) => o.bossId)).size, 8);
+  assert.equal(new Set(draft.offers.map((o) => o.championId)).size, 8);
+  assert.equal(draft.mutators.length, 2);
+  const goldBefore = s.gold;
+  const dr = applyDraftResult(s, [{ bossId: 'patchwerk' }]);
+  assert.equal(dr.goldGain, 15);
+  assert.equal(s.gold, goldBefore + 15);
+  // Wardstone starts with Shield and blocks Silence; Lifedew heals at end of turn.
+  const wardState = R.createBattle({
+    stageId: 'molten-core-1',
+    squad: [{ bossId: 'patchwerk', itemId: 'wardstone', championId: 'brenna' }],
+    linkMap: { patchwerk: 50 },
+  });
+  const p0 = R.getUnit(wardState, 'p0');
+  assert.equal((R.statusOf(p0, 'shield') || p0.statuses.find((x) => x.kind === 'shield') || {}).amount, 6);
+  const wardEnemy = R.getUnit(wardState, 'e0');
+  wardEnemy.championId = 'aurelia';
+  wardEnemy.x = p0.x + 1;
+  wardEnemy.y = p0.y;
+  wardState.activeUid = wardEnemy.uid;
+  R.useChampionSkill(wardState, wardEnemy.uid);
+  assert.equal(R.hasStatus(p0, 'silence'), false);
+  const dewState = R.createBattle({
+    stageId: 'molten-core-1',
+    squad: [{ bossId: 'patchwerk', itemId: 'lifedew', championId: 'brenna' }],
+    linkMap: { patchwerk: 50 },
+  });
+  const d0 = R.getUnit(dewState, 'p0');
+  d0.hp = 10;
+  dewState.activeUid = d0.uid;
+  R.endTurn(dewState);
+  assert.ok(d0.hp >= 14, `lifedew should heal 4, got ${d0.hp}`);
+  // New relics: Frostbrand slows on basic attack, Executioner boosts low-HP damage, Verdant regens.
+  const atkState = R.createBattle({
+    stageId: 'molten-core-1',
+    squad: [{ bossId: 'patchwerk', relicId: 'frostbrand', championId: 'brenna' }],
+    linkMap: { patchwerk: 50 },
+  });
+  const fp = R.getUnit(atkState, 'p0');
+  const e0 = R.getUnit(atkState, 'e0');
+  const beforeSlow = e0.statuses.some((x) => x.kind === 'slow');
+  atkState.activeUid = fp.uid;
+  fp.x = 1; fp.y = 0; e0.x = 2; e0.y = 0;
+  R.performAttack(atkState, fp.uid, e0.uid);
+  assert.equal(beforeSlow, false);
+  assert.ok(e0.alive ? e0.statuses.some((x) => x.kind === 'slow') : true);
+  const execUnit = R.makeUnit({ uid: 'x', bossId: 'patchwerk', team: 'player', x: 0, y: 0, relicId: 'executioner', link: 50 });
+  const plainUnit = { ...execUnit, relicId: null };
+  const lowTarget = { ...R.makeUnit({ uid: 't', bossId: 'cultist', team: 'enemy', x: 1, y: 0, scale: 1 }), hp: 1 };
+  assert.ok(R.calcDamage(execUnit, lowTarget).amount > R.calcDamage(plainUnit, lowTarget).amount);
+  assert.ok(RELIC_BY_ID.verdant.regen > 0 && RELIC_BY_ID.infernocore.onHitBurn);
+  // Rank 5 champion skills gain +25% effect; puzzle trials have fixed squads.
+  const champ = R.makeUnit({ uid: 'c', bossId: 'patchwerk', team: 'player', x: 0, y: 0, championId: 'brenna', championRank: 5 });
+  const base = R.makeUnit({ uid: 'c', bossId: 'patchwerk', team: 'player', x: 0, y: 0, championId: 'brenna', championRank: 1 });
+  const s5 = R.championSkillFor(champ), s1 = R.championSkillFor(base);
+  assert.equal(s5.rank5, true);
+  assert.ok(s5.value > s1.value);
+  for (const id of ['trial-puzzle-stand', 'trial-puzzle-duel']) {
+    const t = TRIAL_BY_ID[id];
+    assert.ok(t.fixedSquad && t.fixedSquad.length >= 2);
+    const st = R.createBattle({ stageId: id, squad: t.fixedSquad.map((bossId, i) => ({ bossId, championId: t.fixedChampions?.[i] || null })), linkMap: Object.fromEntries(t.fixedSquad.map((b) => [b, 50])) });
+    simulateBattle(st);
+    assert.equal(st.result, 'win', `${id} should be winnable at Link 50`);
+  }
 });

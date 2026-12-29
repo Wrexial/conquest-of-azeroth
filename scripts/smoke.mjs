@@ -331,7 +331,7 @@ async function main() {
     if (tabsInfo.tabs !== 4 || !/daily/i.test(tabsInfo.active) || !tabsInfo.daily) {
       throw new Error(`challenges sub-tabs wrong: ${JSON.stringify(tabsInfo)}`);
     }
-    const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .daily-banner'), units: document.querySelectorAll('.map-challenges .daily-unit').length, btn: !!document.querySelector('.map-challenges [data-daily]'), title: document.querySelector('.map-challenges .daily-banner h3')?.innerText || '', stages: document.querySelectorAll('.map-challenges .stage-card').length, trials: document.querySelectorAll('.map-challenges .trial-card').length })`);
+    const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .daily-banner'), units: document.querySelectorAll('.map-challenges .daily-banner:not(.weekly-banner):not(.draft-banner) .daily-unit').length, btn: !!document.querySelector('.map-challenges [data-daily]'), title: document.querySelector('.map-challenges .daily-banner h3')?.innerText || '', stages: document.querySelectorAll('.map-challenges .stage-card').length, trials: document.querySelectorAll('.map-challenges .trial-card').length })`);
     if (!dailyInfo.banner || dailyInfo.units !== 4 || !dailyInfo.btn || !dailyInfo.title || dailyInfo.stages !== 0 || dailyInfo.trials !== 0) {
       throw new Error(`daily trial banner wrong: ${JSON.stringify(dailyInfo)}`);
     }
@@ -342,8 +342,8 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .trial-card')`), 3000, 'side trials sub-tab');
     await sleep(150);
     const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.map-challenges .trial-card').length, locked: document.querySelectorAll('.map-challenges .trial-card.locked').length, daily: !!document.querySelector('.map-challenges .daily-banner') })`);
-    if (trialsInfo.cards !== 6 || trialsInfo.locked !== 6 || trialsInfo.daily) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
-    log('   side trials: 6 cards shown, all locked on a fresh save');
+    if (trialsInfo.cards !== 8 || trialsInfo.locked !== 8 || trialsInfo.daily) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
+    log('   side trials: 8 cards shown, all locked on a fresh save');
     await shot('01c-challenges-trials');
 
     await cdp.eval(`document.querySelector('.challenge-tabs a[href="#/challenges/endless"]').click()`);
@@ -449,16 +449,16 @@ async function main() {
     await cdp.eval(`location.hash = '#/town'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-node-medals')`), 3000, 'town for medals');
     const medalLabel = await cdp.eval(`document.querySelector('.map-realm .town-node-medals em')?.innerText || ''`);
-    if (!/0 \/ 23/.test(medalLabel)) throw new Error(`Town Hall of Medals count wrong on fresh save: ${medalLabel}`);
+    if (!/0 \/ 24/.test(medalLabel)) throw new Error(`Town Hall of Medals count wrong on fresh save: ${medalLabel}`);
     await cdp.eval(`location.hash = '#/medals'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.medals-page')`), 3000, 'medals page');
     await sleep(220);
     const medalsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.medal-card').length, earned: document.querySelectorAll('.medal-card.earned').length, title: document.querySelector('.medals-page h1')?.textContent || '', lede: document.querySelector('.medals-page .lede')?.innerText || '' })`);
-    if (medalsInfo.cards !== 23 || medalsInfo.earned !== 0 || medalsInfo.title !== 'Medals' || !/0 of 23 earned/.test(medalsInfo.lede)) {
+    if (medalsInfo.cards !== 24 || medalsInfo.earned !== 0 || medalsInfo.title !== 'Medals' || !/0 of 24 earned/.test(medalsInfo.lede)) {
       throw new Error(`medals page wrong: ${JSON.stringify(medalsInfo)}`);
     }
     await shot('02d-medals');
-    log('   medals: 23 cards, 0 earned on a fresh save (Town node shows 0 / 23)');
+    log('   medals: 24 cards, 0 earned on a fresh save (Town node shows 0 / 24)');
     await cdp.eval(`location.hash = '#/map'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign before picker');
     await sleep(160);
@@ -784,8 +784,8 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 3000, 'town tab after win');
       await sleep(180);
       const medalTown = await cdp.eval(`document.querySelector('.map-realm .town-node-medals em')?.innerText || ''`);
-      if (!/1 \/ 23/.test(medalTown)) throw new Error(`expected 1 medal after Act 1 in Town: ${medalTown}`);
-      log('   medals: First Blood earned (Town Hall of Medals shows 1/23)');
+      if (!/1 \/ 24/.test(medalTown)) throw new Error(`expected 1 medal after Act 1 in Town: ${medalTown}`);
+      log('   medals: First Blood earned (Town Hall of Medals shows 1/24)');
       const mapFirst = await cdp.eval(`({ panel: !!document.querySelector('.map-realm .town-panel'), tour: !!document.querySelector('.town-tour'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, badges: document.querySelectorAll('.map-realm .town-badge').length, forgeBadge: !!document.querySelector('.map-realm .town-node-forge .town-badge'), bazaarBadge: !!document.querySelector('.map-realm .town-node-bazaar .town-badge'), farmBadge: !!document.querySelector('.map-realm .town-node-farmstead .town-badge'), courtBadge: !!document.querySelector('.map-realm .town-node-courtyard .town-badge'), trainingBadge: !!document.querySelector('.map-realm .town-node-training .town-badge') })`);
       if (mapFirst.panel || mapFirst.tour || mapFirst.upgrades !== 0 || mapFirst.selects !== 0 || mapFirst.badges < 5 || !mapFirst.forgeBadge || !mapFirst.bazaarBadge || !mapFirst.farmBadge || !mapFirst.courtBadge || !mapFirst.trainingBadge) throw new Error(`town should open map-first with actionable badges: ${JSON.stringify(mapFirst)}`);
       log('   town badges: upgrade / bazaar / farm / courtyard / training action badges visible');
@@ -825,10 +825,10 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.bazaar-page .market-card')`), 3000, 'bazaar page');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.bazaar-page h1')?.innerText || '', train: document.querySelectorAll('.bazaar-page [data-train]').length, farm: document.querySelectorAll('.bazaar-page [data-buy-farm]').length, produce: document.querySelectorAll('.bazaar-page [data-buy-produce]').length, shopItems: document.querySelectorAll('.bazaar-page [data-buy-item]').length, recruits: document.querySelectorAll('.bazaar-page [data-recruit]').length, rests: document.querySelectorAll('.bazaar-page [data-rest]').length, champions: document.querySelectorAll('.bazaar-page .champ-rank-row').length })`);
-      if (marketUi.title !== 'Bazaar' || marketUi.train !== 0 || marketUi.rests !== 0 || marketUi.champions !== 0 || marketUi.farm !== 0 || marketUi.produce !== 0 || marketUi.shopItems !== 9 || marketUi.recruits !== 12) {
+      if (marketUi.title !== 'Bazaar' || marketUi.train !== 0 || marketUi.rests !== 0 || marketUi.champions !== 0 || marketUi.farm !== 0 || marketUi.produce !== 0 || marketUi.shopItems !== 11 || marketUi.recruits !== 12) {
         throw new Error(`bazaar page wrong: ${JSON.stringify(marketUi)}`);
       }
-      log('   bazaar: 9 held items + 12 minion contracts (farm/training/champions split out)');
+      log('   bazaar: 11 held items + 12 minion contracts (farm/training/champions split out)');
       await cdp.eval(`location.hash = '#/farmstead'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.farmstead-page .market-card')`), 3000, 'farmstead page');
       await sleep(180);

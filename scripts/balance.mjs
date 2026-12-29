@@ -4,7 +4,7 @@
 //
 // Usage: node scripts/balance.mjs [stageId] [--log]
 
-import { STAGES, BOSSES, CHAMPIONS, STARTER_BOSSES, STAGE_BY_ID, TYPES } from '../src/data.js';
+import { STAGES, BOSSES, CHAMPIONS, STARTER_BOSSES, STAGE_BY_ID, PREFIGHTS, PREFIGHT_BY_ID, TYPES, RELICS } from '../src/data.js';
 import { createBattle } from '../src/rules.js';
 import { simulateBattle } from '../src/ai.js';
 
@@ -86,6 +86,38 @@ for (const r of camp.rows) {
 const wins = camp.rows.filter((r) => r.result === 'win').length;
 console.log('-'.repeat(96));
 console.log(`${wins}/${STAGES.length} acts won. Roster after the run: ${linkSummary(camp.roster)}`);
+const wonRows = camp.rows.filter((r) => r.result === 'win');
+const avgRounds = wonRows.length ? (wonRows.reduce((n, r) => n + r.rounds, 0) / wonRows.length).toFixed(1) : '0';
+const stomps = wonRows.filter((r) => r.rounds <= 3 && r.survivors >= 4);
+const grinds = wonRows.filter((r) => r.rounds >= 12);
+console.log(`Pacing: average ${avgRounds} rounds per won act · ${stomps.length} quick stomp${stomps.length === 1 ? '' : 's'} (<=3r, 4+ survivors)${stomps.length ? ` [${stomps.map((r) => `Act ${r.stage.index}`).join(', ')}]` : ''} · ${grinds.length} long grind${grinds.length === 1 ? '' : 's'} (>=12r)${grinds.length ? ` [${grinds.map((r) => `Act ${r.stage.index}`).join(', ')}]` : ''}`);
+
+// Pre-fight skirmish report with the roster / Link expected before each act boss.
+console.log('\nPre-fight skirmishes — every skirmish must be winnable with intended progression');
+console.log('-'.repeat(96));
+let pfWins = 0;
+const pfFails = [];
+for (const pf of PREFIGHTS) {
+  const actRow = camp.rows.find((r) => r.stage.id === pf.actId);
+  const owned = actRow ? Object.keys(actRow.linksBefore) : [...STARTER_BOSSES];
+  const roster = actRow ? { ...actRow.linksBefore } : Object.fromEntries(STARTER_BOSSES.map((id) => [id, 0]));
+  const prog = PROGRESSION[pf.actId] || [];
+  const ids = prog.filter((id) => owned.includes(id)).slice(0, 4);
+  const backups = owned.filter((id) => !ids.includes(id)).sort((a, b) => roster[b] - roster[a]);
+  while (ids.length < Math.min(4, owned.length) && backups.length) ids.push(backups.shift());
+  const squad = ids.map((bossId, i) => ({ bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id }));
+  const state = createBattle({ stageId: pf.id, squad, linkMap: { ...roster } });
+  simulateBattle(state);
+  const ok = state.result === 'win';
+  if (ok) pfWins++;
+  else pfFails.push({ pf, state });
+  if (!ok || showLog) {
+    const survivors = state.units.filter((u) => u.team === 'player' && u.alive).length;
+    console.log(`${W(pf.id, 26)} ${W(state.result, 5)} ${W(state.round + 'r', 4)} ${survivors} survivor(s)  [${ids.join(', ')}]`);
+  }
+}
+console.log('-'.repeat(96));
+console.log(`${pfWins}/${PREFIGHTS.length} skirmishes won.${pfFails.length ? ` FAILED: ${pfFails.map((f) => f.pf.id).join(', ')}` : ' All pre-fight skirmishes are winnable.'}`);
 
 // Fresh-roster probe: the same acts, but every act starts from Link 0 with no
 // prior recruits (the previous act's reward is available). Shows how much Link matters.
@@ -122,6 +154,36 @@ console.log(`\nProbe: ${probeStage.name} (champion rotations × squad orderings,
     }
     console.log(`  ${W(ids.join(','), 50)} ${outcomes.filter((o) => o.startsWith('win')).length}/${CHAMPIONS.length} wins  [${outcomes.join(' ')}]`);
   }
+}
+
+// Gear-aware probe: endgame warband with full relics, held items, upgrades and ranks.
+console.log('\nGear-aware probe — endgame loadout (full relics, items, Lv 10, upgrades 3/3/3)');
+console.log('-'.repeat(96));
+{
+  const relicIds = RELICS.map((r) => r.id);
+  const itemIds = ['guard', 'potion', 'lifedew', 'revive'];
+  const probeActs = [STAGES[0], STAGES[7], STAGES[13], STAGES[20], STAGES[STAGES.length - 1]];
+  let gearWins = 0;
+  for (const stage of probeActs) {
+    const base = PROGRESSION[stage.id];
+    const linkMap = Object.fromEntries(base.map((id) => [id, 100]));
+    const levels = Object.fromEntries(base.map((id) => [id, 10]));
+    const championRanks = Object.fromEntries(CHAMPIONS.map((c) => [c.id, 3]));
+    const squad = base.map((bossId, i) => ({
+      bossId, championId: CHAMPIONS[i % CHAMPIONS.length].id,
+      relicId: relicIds[(i + (stage.index || 0)) % relicIds.length],
+      itemId: itemIds[i % itemIds.length],
+    }));
+    const state = createBattle({
+      stageId: stage.id, squad, linkMap, levels, championRanks,
+      upgrades: { forge: 3, bastion: 3, shrine: 3 },
+    });
+    simulateBattle(state);
+    const survivors = state.units.filter((u) => u.team === 'player' && u.alive).length;
+    if (state.result === 'win') gearWins++;
+    console.log(`Act ${String(stage.index).padStart(2)}  ${W(stage.name, 26)} ${W(state.result, 5)} ${W(state.round + 'r', 4)} ${survivors} survivor(s)`);
+  }
+  console.log(`Gear-aware probe: ${gearWins}/${probeActs.length} probed acts won.`);
 }
 
 // Sanity: every element should appear somewhere on the enemy side of the campaign.

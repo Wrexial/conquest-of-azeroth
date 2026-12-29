@@ -901,6 +901,59 @@ export class BattleView {
           continue;
         }
 
+        if (t === 'ice') {
+          const g = ctx.createLinearGradient(px, py, px + TILE, py + TILE);
+          g.addColorStop(0, '#bfe9ff');
+          g.addColorStop(0.55, '#6fb2d8');
+          g.addColorStop(1, '#376b94');
+          ctx.fillStyle = g;
+          ctx.fillRect(px, py, TILE, TILE);
+          // fish-scale/diagonal hatch so ice is distinguishable without colour alone.
+          ctx.strokeStyle = 'rgba(235,250,255,.42)';
+          ctx.lineWidth = 1.3;
+          for (let d = -TILE; d < TILE; d += 13) {
+            ctx.beginPath();
+            ctx.moveTo(px + d, py + TILE);
+            ctx.lineTo(px + d + TILE, py);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(20,50,80,.35)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+          continue;
+        }
+        if (t === 'holy') {
+          const g = ctx.createLinearGradient(px, py, px + TILE, py + TILE);
+          g.addColorStop(0, '#fff0b8');
+          g.addColorStop(0.55, '#d8b85a');
+          g.addColorStop(1, '#8f6a2c');
+          ctx.fillStyle = g;
+          ctx.fillRect(px, py, TILE, TILE);
+          // consecrated cross + radiant rays
+          ctx.strokeStyle = 'rgba(255,252,230,.8)';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(px + 32, py + 15);
+          ctx.lineTo(px + 32, py + 49);
+          ctx.moveTo(px + 15, py + 32);
+          ctx.lineTo(px + 49, py + 32);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,240,170,.4)';
+          ctx.lineWidth = 1.2;
+          for (let i = 0; i < 4; i++) {
+            const a = Math.PI / 4 + i * Math.PI / 2;
+            ctx.beginPath();
+            ctx.moveTo(px + 32 + Math.cos(a) * 16, py + 32 + Math.sin(a) * 16);
+            ctx.lineTo(px + 32 + Math.cos(a) * 26, py + 32 + Math.sin(a) * 26);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(60,40,10,.32)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(px + 0.5, py + 0.5, TILE - 1, TILE - 1);
+          continue;
+        }
+
         if (t === 'high') {
           // Raised dais: brighter stone platform with a gold rim and chevron.
           const g = ctx.createLinearGradient(px, py, px + TILE, py + TILE);

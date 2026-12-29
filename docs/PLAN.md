@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.64 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.65 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,14 +212,14 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.64 — shipped)
+## 5. Scope (v0.65 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
   distinct enemy compositions, escalating power and all objectives (rout, assassinate,
   survive, capture, plus trial escape/protect). Every element appears on the enemy side,
   and every act after the first ships with an owned counter to its host (enforced by tests).
-- 43 recruitable bosses (3 starters + 28 act rewards + 12 minions), 16 relics, 9 held items, 23 medals, plus enemy-only
+- 43 recruitable bosses (3 starters + 28 act rewards + 12 minions), 20 relics, 11 held items, 24 medals, 8 side trials, plus enemy-only
   commanders (including the solo World Boss Fel Reaver), 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
   self, line, cone), 7 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
   Brand, Dawn), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
@@ -307,7 +307,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 131 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 132 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -340,6 +340,32 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.65 — Mid-battle resume, challenge modes, build depth and polish**
+- **Mid-battle snapshot & resume**: each battle is snapshotted every refresh; reopening or
+  refreshing restores the exact state, the campaign map shows a "Battle in progress" banner,
+  and defeat screens offer **Retry battle**.
+- **Mythic difficulty** (+30% enemy HP/ATK) plus the **Mythic Slayer** medal (24 medals total).
+- **Weekly Challenge** (`#/challenges/daily`): deterministic per ISO week — fixed stage,
+  four-boss warband, champions and two mutators; first clear pays +4 Renown.
+- **Draft Trial** (`#/draft`): eight random boss+champion offers, pick four, random act at
+  Link 80 with two mutators; flat Gold/XP reward and campaign clears untouched.
+- **Puzzle side trials**: *The Last Stand* (fixed trio, survive 5) and *The Duel* (fixed pair,
+  assassinate Nefarian), bringing side trials to 8.
+- **Boss skill riders & phases**: summons (Shadowflame Breath, Frost Blast), ally shields
+  (Ashbringer, Hammer of Light), terrain creation (Fel Eruption → lava), and phase-2 adds for
+  Gul'dan and Archimonde; new **ice** (Slows non-Frost) and **holy** (heals 3) terrain with
+  canvas artwork.
+- **Combat depth**: enemy **elites**, side-goal allies that join when they survive, six more
+  enemy champions; 4 new relics (20 total), 2 new held items (11 total, including Wardstone
+  and Lifedew), and Rank-5 champion skills gain +25% effect.
+- **Narrative & loadout UX**: champion quotes, pre-act versus lines, post-act epilogues,
+  squad presets, auto-repeat for cleared acts, roster element filter/sort, codex filter/sort,
+  and the Bazaar now lists 11 held items.
+- **Accessibility & tooling**: hidden live board summary for screen readers, colour-blind
+  terrain hatching for ice/holy, touch panning on the town map, service-worker precache of
+  new modules, and a balance report with pacing/stomp watch, all 56 prefights and a
+  gear-aware probe. Tests **132/132**; balance **28/28**, prefights **56/56**, smoke green.
 
 **Shipped in v0.64 — Bigger enemy hosts & reinforcement waves**
 - **More defenders in campaign fights**: 20 main acts gained an extra enemy (most late
@@ -1189,8 +1215,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.64**: leaving/refreshing a battle is guarded but a fight in
-  progress is not restored from a snapshot; enemy champions cover several late-act and
+- **Known limitations of v0.65**: enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
   but no exclusive cosmetic/reward track; line-of-sight sampling can be blocked by walls

@@ -14,6 +14,7 @@ import {
   CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, MEDALS, MEDAL_BY_ID,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
+import { WEEKLY_RENOWN } from './weekly.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
 import { BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
 import { WORLDBOSS_UNLOCK_STAGE, WORLDBOSS_REWARDS } from './worldboss.js';
@@ -21,6 +22,7 @@ import { WORLDBOSS_UNLOCK_STAGE, WORLDBOSS_REWARDS } from './worldboss.js';
 const KEY = 'conquest-of-azeroth.save.v1';
 export const SAVE_SLOTS = 3;
 export const SLOT_KEYS = [KEY, `${KEY}.s2`, `${KEY}.s3`];
+export const BATTLE_KEYS = [KEY + '.battle', `${KEY}.s2.battle`, `${KEY}.s3.battle`];
 const SLOT_META_KEY = 'conquest-of-azeroth.slot';
 export const LINK_PER_WIN = 12;
 export const NEW_BOSS_LINK = 10;
@@ -51,6 +53,7 @@ export function freshSave() {
     roster, cleared: [], helpSeen: false, townTourSeen: false, fast: false, sound: false, difficulty: DEFAULT_DIFFICULTY,
     medals: [],
     equipment: {}, renown: 0, buildings: freshBuildings(),
+    mythicCleared: [], autoRepeat: false,
     gold: 0, produce: 0, farm: 0, xp: {},
     championXp: {},
     prefights: [],
@@ -63,7 +66,7 @@ export function freshSave() {
     worldBossCleared: false,
     worldBossBestRounds: null,
     ngPlus: 0,
-    daily: freshDaily(), trials: [], version: 1,
+    daily: freshDaily(), weekly: freshWeekly(), trials: [], version: 1,
   };
 }
 
@@ -75,6 +78,9 @@ function freshBuildings() {
 
 function freshDaily() {
   return { date: null, cleared: false, rounds: null, survivors: null };
+}
+function freshWeekly() {
+  return { week: null, cleared: false, rounds: null, survivors: null };
 }
 
 function freshItems() {
@@ -131,6 +137,13 @@ export function sanitise(data) {
     cleared: !!rawDaily.cleared,
     rounds: toPosInt(rawDaily.rounds),
     survivors: toPosInt(rawDaily.survivors),
+  };
+  const rawWeekly = data.weekly && typeof data.weekly === 'object' ? data.weekly : {};
+  const weekly = {
+    week: typeof rawWeekly.week === 'string' ? rawWeekly.week : null,
+    cleared: !!rawWeekly.cleared,
+    rounds: toPosInt(rawWeekly.rounds),
+    survivors: toPosInt(rawWeekly.survivors),
   };
   const toNonNegInt = (v) => {
     const n = Number(v);
@@ -204,7 +217,7 @@ export function sanitise(data) {
     }
   }
   return {
-    roster, cleared, helpSeen: !!data.helpSeen, townTourSeen: !!data.townTourSeen, fast: !!data.fast, sound: !!data.sound,
+    roster, cleared, helpSeen: !!data.helpSeen, townTourSeen: !!data.townTourSeen, fast: !!data.fast, sound: !!data.sound, autoRepeat: !!data.autoRepeat,
     difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
     equipment,
     renown,
@@ -226,10 +239,37 @@ export function sanitise(data) {
     worldBossBestRounds,
     ngPlus,
     daily,
+    weekly,
+    mythicCleared: Array.isArray(data.mythicCleared) ? [...new Set(data.mythicCleared.filter(id => STAGES.some(s => s.id === id)))] : [],
     medals: Array.isArray(data.medals) ? [...new Set(data.medals.filter(id => MEDAL_BY_ID[id]))] : [],
     trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
     version: 1,
   };
+}
+
+// Mid-battle snapshots: let a fight resume after a refresh, per save slot.
+export function saveBattleSnapshot(data, slot = activeSlot()) {
+  const key = BATTLE_KEYS[slot] || BATTLE_KEYS[0];
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+    return true;
+  } catch { return false; }
+}
+
+export function loadBattleSnapshot(slot = activeSlot()) {
+  const key = BATTLE_KEYS[slot] || BATTLE_KEYS[0];
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.state || !parsed.state.stageId || !parsed.state.stage || !parsed.state.units) return null;
+    return parsed;
+  } catch { return null; }
+}
+
+export function clearBattleSnapshot(slot = activeSlot()) {
+  const key = BATTLE_KEYS[slot] || BATTLE_KEYS[0];
+  try { localStorage.removeItem(key); } catch { /* ignore */ }
 }
 
 export function loadSave(slot = activeSlot()) {
@@ -253,8 +293,9 @@ export function persistSave(save, slot = activeSlot()) {
 
 export function resetSave(slot = activeSlot()) {
   try {
-    const key = SLOT_KEYS[Math.max(0, Math.min(SAVE_SLOTS - 1, Number(slot) | 0))];
-    localStorage.removeItem(key);
+    const idx = Math.max(0, Math.min(SAVE_SLOTS - 1, Number(slot) | 0));
+    localStorage.removeItem(SLOT_KEYS[idx]);
+    localStorage.removeItem(BATTLE_KEYS[idx]);
   } catch { /* ignore */ }
 }
 
@@ -304,6 +345,7 @@ export function medalMetrics(save) {
     townLevels,
     facilities: Object.keys(save.realmFacilities || {}).length,
     worldBossCleared: save.worldBossCleared ? 1 : 0,
+    mythicClears: (save.mythicCleared || []).length,
   };
 }
 
@@ -472,7 +514,7 @@ export function isWorldBossUnlocked(save) {
 // included), first-clear Renown/Gold/XP, and a best-rounds record.
 export function applyWorldBossVictory(save, squad, opts = {}) {
   const firstClear = !save.worldBossCleared;
-  const heroic = opts.difficulty === 'heroic';
+  const heroic = opts.difficulty === 'heroic' || opts.difficulty === 'mythic';
   const realm = realmFacilityTotals(save);
   const linkGain = LINK_PER_WIN + buildingLevel(save, 'shrine') * BUILDING_BY_ID.shrine.per + realm.link;
   const linkGains = [];
@@ -519,7 +561,7 @@ export function applyBossRushResult(save, { defeated = 0, total = BOSSRUSH_TOTAL
     if (safe > (save.bossRushBest || 0)) save.bossRushBest = safe;
   }
   const realm = safe > 0 ? realmFacilityTotals(save) : { gold: 0, produce: 0, xp: 0, link: 0 };
-  const goldGain = safe > 0 ? safe * 12 + (difficulty === 'heroic' ? 5 : 0) + realm.gold : 0;
+  const goldGain = safe > 0 ? safe * 12 + ((difficulty === 'heroic' || difficulty === 'mythic') ? 5 : 0) + realm.gold : 0;
   const xpGain = safe > 0 ? 10 + safe * 4 + realm.xp : 0;
   const spoils = safe > 0
     ? awardSpoils(save, squad, { goldGain, xpGain })
@@ -544,7 +586,7 @@ export function applyGauntletResult(save, { cleared = 0, wave = 1, squad = [], d
   const newBest = clearedSafe > prevBest;
   if (newBest) save.gauntletBest = clearedSafe;
   const realm = clearedSafe > 0 ? realmFacilityTotals(save) : { gold: 0, produce: 0, xp: 0, link: 0 };
-  const goldGain = clearedSafe > 0 ? clearedSafe * 6 + (difficulty === 'heroic' ? 5 : 0) + realm.gold : 0;
+  const goldGain = clearedSafe > 0 ? clearedSafe * 6 + ((difficulty === 'heroic' || difficulty === 'mythic') ? 5 : 0) + realm.gold : 0;
   const xpGain = clearedSafe > 0 ? 10 + clearedSafe * 4 + realm.xp : 0;
   const produceGain = clearedSafe > 0 ? (save.farm || 0) * PRODUCE_PER_PLOT + realm.produce : 0;
   if (goldGain) save.gold = (save.gold || 0) + goldGain;
@@ -924,13 +966,13 @@ export function applyVictory(save, stageId, squad, opts = {}) {
     newBoss = stage.reward;
   }
   const renownGain = (firstClear ? RENOWN_REWARDS.firstClear : RENOWN_REWARDS.replay)
-    + (opts.difficulty === 'heroic' ? RENOWN_REWARDS.heroicBonus : 0);
+    + ((opts.difficulty === 'heroic' || opts.difficulty === 'mythic') ? RENOWN_REWARDS.heroicBonus : 0);
   save.renown = (save.renown || 0) + renownGain;
   const goldGain = (firstClear ? GOLD_REWARDS.firstClear : GOLD_REWARDS.replay)
-    + (opts.difficulty === 'heroic' ? GOLD_REWARDS.heroicBonus : 0)
+    + ((opts.difficulty === 'heroic' || opts.difficulty === 'mythic') ? GOLD_REWARDS.heroicBonus : 0)
     + (save.ngPlus || 0) * NEW_GAME_PLUS.goldBonusPerLevel
     + realm.gold;
-  const xpGain = xpForAct(stage.index) + (opts.difficulty === 'heroic' ? 5 : 0) + realm.xp;
+  const xpGain = xpForAct(stage.index) + ((opts.difficulty === 'heroic' || opts.difficulty === 'mythic') ? 5 : 0) + realm.xp;
   const spoils = awardSpoils(save, squad, { goldGain, xpGain });
   const rested = recoverBenchedEnergy(save, squad);
   const recruited = [];
@@ -944,6 +986,10 @@ export function applyVictory(save, stageId, squad, opts = {}) {
     }
   }
   if (!save.cleared.includes(stageId)) save.cleared.push(stageId);
+  if (opts.difficulty === 'mythic') {
+    if (!Array.isArray(save.mythicCleared)) save.mythicCleared = [];
+    if (!save.mythicCleared.includes(stageId)) save.mythicCleared.push(stageId);
+  }
   persistSave(save);
   return { linkGains, newBoss, stageId, renownGain, firstClear, rested, recruited, ...spoils };
 }
@@ -977,7 +1023,7 @@ export function applyPrefightVictory(save, prefightId, squad, opts = {}) {
     save.roster[pick.bossId] = after;
     linkGains.push({ bossId: pick.bossId, before, after, perfect });
   }
-  const heroic = opts.difficulty === 'heroic';
+  const heroic = opts.difficulty === 'heroic' || opts.difficulty === 'mythic';
   const renownGain = firstClear ? PREFIGHT_REWARDS.renownFirst + (heroic ? 1 : 0) : 0;
   if (renownGain) save.renown = (save.renown || 0) + renownGain;
   const goldGain = PREFIGHT_REWARDS.gold + (heroic ? PREFIGHT_REWARDS.goldHeroic : 0) + realm.gold;
@@ -1015,17 +1061,44 @@ export function applyTrialVictory(save, trialId, squad, opts = {}) {
     linkGains.push({ bossId: pick.bossId, before, after, perfect });
   }
   const renownGain = (firstClear ? TRIAL_REWARDS.firstClear : TRIAL_REWARDS.replay)
-    + (opts.difficulty === 'heroic' ? TRIAL_REWARDS.heroicBonus : 0);
+    + ((opts.difficulty === 'heroic' || opts.difficulty === 'mythic') ? TRIAL_REWARDS.heroicBonus : 0);
   save.renown = (save.renown || 0) + renownGain;
   const goldGain = (firstClear ? TRIAL_GOLD.firstClear : TRIAL_GOLD.replay)
-    + (opts.difficulty === 'heroic' ? TRIAL_GOLD.heroicBonus : 0) + realm.gold;
-  const xpGain = TRIAL_XP + (opts.difficulty === 'heroic' ? 5 : 0) + realm.xp;
+    + ((opts.difficulty === 'heroic' || opts.difficulty === 'mythic') ? TRIAL_GOLD.heroicBonus : 0) + realm.gold;
+  const xpGain = TRIAL_XP + ((opts.difficulty === 'heroic' || opts.difficulty === 'mythic') ? 5 : 0) + realm.xp;
   const spoils = awardSpoils(save, squad, { goldGain, xpGain });
   const rested = recoverBenchedEnergy(save, squad);
   if (!Array.isArray(save.trials)) save.trials = [];
   if (!save.trials.includes(trialId)) save.trials.push(trialId);
   persistSave(save);
   return { linkGains, renownGain, firstClear, trialId, rested, ...spoils };
+}
+
+// Records a Weekly Challenge attempt (first clear of the ISO week pays Renown).
+export function recordWeekly(save, weekKey, { won = false, rounds = null, survivors = null } = {}) {
+  const sameWeek = save.weekly && save.weekly.week === weekKey;
+  const previouslyCleared = !!(sameWeek && save.weekly.cleared);
+  const firstThisWeek = !!won && !previouslyCleared;
+  if (!save.weekly || typeof save.weekly !== 'object') save.weekly = freshWeekly();
+  save.weekly = {
+    week: weekKey,
+    cleared: !!won || previouslyCleared,
+    rounds: rounds === null || rounds === undefined ? null : Math.max(1, Math.floor(Number(rounds) || 0)),
+    survivors: survivors === null || survivors === undefined ? null : Math.max(0, Math.floor(Number(survivors) || 0)),
+  };
+  const renownGain = firstThisWeek ? WEEKLY_RENOWN : 0;
+  if (renownGain) save.renown = (save.renown || 0) + renownGain;
+  persistSave(save);
+  return { weekly: true, weekKey, cleared: save.weekly.cleared, firstThisWeek, renownGain, rounds: save.weekly.rounds, survivors: save.weekly.survivors };
+}
+
+// Draft trial rewards: a small flat payout; Draft battles never touch campaign clears.
+export function applyDraftResult(save, squad, opts = {}) {
+  const goldGain = 15 + (opts.difficulty === 'mythic' ? 5 : 0);
+  const xpGain = 20;
+  const spoils = awardSpoils(save, squad, { goldGain, xpGain });
+  persistSave(save);
+  return { draft: true, goldGain, produceGain: 0, renownGain: 0, ...spoils };
 }
 
 // Records a Daily Trial attempt. The first win for `dateKey` awards Renown once;

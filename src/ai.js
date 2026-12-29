@@ -93,7 +93,7 @@ export function planAiTurn(state, uid) {
   const objectiveMode = objective.type === 'assassinate';
   const boss = objectiveMode ? objectiveBoss(state) : null;
   let goals;
-  if (u.protected) {
+  if (u.protected || u.sideGoal) {
     goals = [{ x: u.turnX, y: u.turnY }];
   } else if (objective.type === 'flag' && state.flagPos && state.flagHome) {
     if (u.team === 'player') {
