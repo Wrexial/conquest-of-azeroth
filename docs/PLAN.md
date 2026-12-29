@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.55 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.56 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.55 — shipped)
+## 5. Scope (v0.56 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,19 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.56 — Minimal topbar navigation**
+- **Removed redundant navbar links**: the topbar now contains only the brand, **Town**
+  (`#/town`) and **Help** (`#/help`); Campaign, Warband, Challenges, Market, Codex,
+  Chronicle, Medals, divider and live medal counter were removed because every one is a
+  building/system reached from the Town map. `markNav()` simplified to highlight only
+  Town/Help (no dead medal-counter code), and unused `.top-div`/`.nav-count` CSS dropped.
+- **Navigation via the hub**: brand → Town, Town map → every system, every page header →
+  `← Town`; the Help page retains save slots/export/import/reset. Smoke updated to assert
+  the 2-link topbar (`town,help`), enter systems via the Town map/hash routes, verify
+  battle nav-guard against the Help link, and confirm Town's Hall of Medals node reflects
+  earned medals (`0/17` fresh, `1/17` after Act 1).
+- Tests **129/129**, smoke green. Docs updated to v0.56.
 
 **Shipped in v0.55 — Training Grounds & Champions Hall split into dedicated pages**
 - **Separate end pages**: the Town map's **Training Grounds** now opens `#/training`
@@ -1017,7 +1030,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.55**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.56**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

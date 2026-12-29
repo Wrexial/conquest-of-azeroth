@@ -99,16 +99,15 @@ learn the cycle and the realms fall in order.
 - **Chronicle & story prologues** — every act opens with a short character vignette
   (visible on the warband picker) and the war-map **Chronicle** archives all 28 chapters,
   revealing cleared outcomes as you progress.
-- **Navbar pages, no map popups** — the sticky topbar is now the single navigation:
-  **Town** (`#/town`, the landing hub), **Campaign** (`#/map`), **Warband** (`#/warband`),
-  **Challenges** (`#/challenges`, split into **Daily**, **Side trials**, **Endless** and
-  **World Boss** sub-tabs), **Market** (`#/market`), **Codex** (`#/codex`),
-  **Chronicle** (`#/chronicle`), **Medals** (`#/medals`, with live earned count) and
-  **Help** (`#/help`). Former popups are now dedicated pages with their own headers and
-  a `← Town` link; the campaign header keeps only the Continue CTA, resources and
-  difficulty, so the acts start right below a compact topbar. Active nav links are
-  highlighted and every page is deep-linkable. Help stays available as an in-battle
-  modal for the first-time prompt.
+- **Minimal topbar, Town-led navigation** — the sticky topbar keeps only the brand,
+  **Town** (`#/town`, the landing hub) and **Help** (`#/help`, field manual + save data).
+  Every other system is a building on the Town map: **War Table** (Campaign), **Challenges**,
+  **Warband**, **Training Grounds**, **Champions Hall**, **Bazaar** / **Farmstead** (Market),
+  **Forge**, **Bastion**, **Shrine**, **Realm Courtyard**, **Library** (Codex),
+  **Chronicler** (Chronicle) and **Hall of Medals** — no redundant navbar links. Every
+  page has its own header with a `← Town` link, active nav state only highlights Town/Help,
+  every page is deep-linkable, and Help stays available as an in-battle modal for the
+  first-time prompt.
 - **Scrollable combat inspection** — hovering a unit opens a rich **Inspecting**
   tooltip card (stats, terrain, matchups, skill breakdown, enemy intent) with its own
   scrollable body and sticky header. It stays open when the pointer leaves the board
@@ -157,7 +156,7 @@ learn the cycle and the realms fall in order.
   NG+ also unlocks cumulative enemy **affixes**: NG+1 **Swift** (+1 Move), NG+2 **Warded**
   (+3 DEF), NG+3 **Vampiric** (15% attack lifesteal) and NG+5 **Frenzied** (+10% ATK).
 - **Economy, farming & levelling** — victories pay **Gold** and grant **XP** to every
-  participating boss (levels 1–5 give +2 HP / +1 ATK each). Open **Market** in the top bar
+  participating boss (levels 1–5 give +2 HP / +1 ATK each). Open the **Bazaar** on the Town map
   to buy **farm plots** with Gold (each plot yields **Produce** after every campaign or
   trial victory), buy Produce directly, and hire minions/items. The **Training Grounds**
   (`#/training`) is its own page for spending Produce to train bosses and Gold to Rest
@@ -316,7 +315,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.55 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.56 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

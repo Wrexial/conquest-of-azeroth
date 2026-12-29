@@ -225,9 +225,9 @@ async function main() {
     await cdp.send('Page.navigate', { url: `${BASE}/` });
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 8000, 'town landing');
     await sleep(600);
-    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link'), version: document.querySelector('#app-version')?.textContent || '', debugVersion: window.__conquest?.version || '', townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, missionKicker: document.querySelector('.map-realm .town-node-primary .town-node-kicker')?.innerText || '', missionTitle: document.querySelector('.map-realm .town-node-primary b')?.innerText || '', missionCta: document.querySelector('.map-realm .town-node-primary em')?.innerText || '', missionHref: document.querySelector('.map-realm .town-node-primary')?.getAttribute('href') || '', panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, links: [...document.querySelectorAll('.map-realm .town-map a.town-node')].map(a => a.getAttribute('href')) })`);
+    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), nav: document.querySelectorAll('.top-nav .top-link').length, navLinks: [...document.querySelectorAll('.top-nav .top-link')].map(a => a.dataset.nav).join(','), activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link'), version: document.querySelector('#app-version')?.textContent || '', debugVersion: window.__conquest?.version || '', townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, missionKicker: document.querySelector('.map-realm .town-node-primary .town-node-kicker')?.innerText || '', missionTitle: document.querySelector('.map-realm .town-node-primary b')?.innerText || '', missionCta: document.querySelector('.map-realm .town-node-primary em')?.innerText || '', missionHref: document.querySelector('.map-realm .town-node-primary')?.getAttribute('href') || '', panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, links: [...document.querySelectorAll('.map-realm .town-map a.town-node')].map(a => a.getAttribute('href')) })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.bootLeft || booted.nav !== 9 || booted.activeNav !== 'town' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '') || booted.townNodes !== 14 || booted.townLinks !== 10 || booted.townButtons !== 4 || !/current mission/i.test(booted.missionKicker) || !/Act 1 · The Molten Core/i.test(booted.missionTitle) || !/Skirmish 1/i.test(booted.missionCta) || booted.missionHref !== '#/squad/molten-core-1' || booted.panel || booted.upgrades !== 0 || booted.selects !== 0 || !booted.links.includes('#/challenges') || !booted.links.includes('#/warband') || !booted.links.includes('#/training') || !booted.links.includes('#/champions') || !booted.links.includes('#/market') || !booted.links.includes('#/codex') || !booted.links.includes('#/chronicle') || !booted.links.includes('#/medals')) {
+    if (!booted.booted || booted.bootLeft || booted.nav !== 2 || booted.navLinks !== 'town,help' || booted.activeNav !== 'town' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '') || booted.townNodes !== 14 || booted.townLinks !== 10 || booted.townButtons !== 4 || !/current mission/i.test(booted.missionKicker) || !/Act 1 · The Molten Core/i.test(booted.missionTitle) || !/Skirmish 1/i.test(booted.missionCta) || booted.missionHref !== '#/squad/molten-core-1' || booted.panel || booted.upgrades !== 0 || booted.selects !== 0 || !booted.links.includes('#/challenges') || !booted.links.includes('#/warband') || !booted.links.includes('#/training') || !booted.links.includes('#/champions') || !booted.links.includes('#/market') || !booted.links.includes('#/codex') || !booted.links.includes('#/chronicle') || !booted.links.includes('#/medals')) {
       throw new Error(`Town landing looks wrong: ${JSON.stringify(booted)}`);
     }
     log('   version badge: ' + booted.version);
@@ -235,11 +235,11 @@ async function main() {
     await shot('01-town-landing');
 
     log('1a. Campaign map');
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
+    await cdp.eval(`document.querySelector('.map-realm .town-hint-link[href="#/map"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 5000, 'campaign map');
     await sleep(300);
     const bootedMap = await cdp.eval(`({ cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-    if (bootedMap.cards !== 28 || bootedMap.locked !== 27 || bootedMap.activeNav !== 'map') throw new Error(`Campaign map looks wrong: ${JSON.stringify(bootedMap)}`);
+    if (bootedMap.cards !== 28 || bootedMap.locked !== 27 || bootedMap.activeNav !== '') throw new Error(`Campaign map looks wrong: ${JSON.stringify(bootedMap)}`);
     await checkPortraits('map', 28); // campaign tab shows only the 28 stage cards
     const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
     if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t))) {
@@ -259,7 +259,7 @@ async function main() {
 
     // Tabs split the map into focused views: Warband, Training, Champions, Challenges, Town.
     log('1b. Warband / Training Grounds / Champions Hall');
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
+    await cdp.eval(`location.hash = '#/warband'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband tab');
     await sleep(200);
     const warbandUi = await cdp.eval(`({ cards: document.querySelectorAll('.map-warband .roster-strip .roster-card').length, stages: document.querySelectorAll('.map-warband .stage-card').length, train: document.querySelectorAll('.map-warband [data-train]').length, rest: document.querySelectorAll('.map-warband [data-rest]').length, champs: document.querySelectorAll('.map-warband .champ-rank-row').length, links: [...document.querySelectorAll('.map-warband .hub-link-card')].map(a => a.getAttribute('href')), title: document.querySelector('.map-warband h1')?.innerText || '' })`);
@@ -279,7 +279,7 @@ async function main() {
     log('   warband: 3 roster cards + 2 shortcuts; Training Grounds (3 train/rest rows) and Champions Hall (7 champions) are separate pages');
 
     log('1c. Challenges tab (sub-tabs: Daily / Side trials / Endless / World Boss)');
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/challenges"]').click()`);
+    await cdp.eval(`location.hash = '#/challenges'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .daily-banner')`), 3000, 'challenges tab');
     await sleep(200);
     const tabsInfo = await cdp.eval(`({ tabs: document.querySelectorAll('.challenge-tabs .map-tab').length, active: document.querySelector('.challenge-tabs .map-tab.active')?.innerText || '', daily: !!document.querySelector('.map-challenges .daily-banner') })`);
@@ -346,7 +346,7 @@ async function main() {
     log('   town: map-first hub (14 buildings, 10 links/4 panels), Forge panel opens with locked Upgrade, close returns to map');
 
     // Back to the campaign tab for the remaining modal checks.
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
+    await cdp.eval(`location.hash = '#/map'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign tab');
     await sleep(180);
 
@@ -367,22 +367,22 @@ async function main() {
     log('   save slots: ' + slotsUi.labels.join(' | '));
     if (await cdp.eval(`!!document.querySelector('.modal.open')`)) throw new Error('help page should not open a modal');
 
-    // Boss Codex page from the navbar.
+    // Boss Codex page (Library).
     log('2b. Boss codex');
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/codex"]').click()`);
+    await cdp.eval(`location.hash = '#/codex'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.codex-page')`), 3000, 'codex page');
     await sleep(250);
     const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-page h1')?.textContent || '', active: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-    if (codex.cards !== 64 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== 'codex') {
+    if (codex.cards !== 64 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== '') {
       throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
     }
     await checkPortraits('codex', 64);
     await shot('02b-codex');
     log('   codex: 64 entries, 3 bound on a fresh save');
 
-    // Chronicle page from the navbar.
+    // Chronicle page (Chronicler).
     log('2c. Chronicle');
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/chronicle"]').click()`);
+    await cdp.eval(`location.hash = '#/chronicle'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.chronicle-page')`), 3000, 'chronicle page');
     await sleep(250);
     const chron = await cdp.eval(`({ cards: document.querySelectorAll('.chapter-card').length, locked: document.querySelectorAll('.chapter-card.locked').length, lines: document.querySelectorAll('.chapter-card .story-line').length, title: document.querySelector('.chronicle-page h1')?.textContent || '' })`);
@@ -393,11 +393,13 @@ async function main() {
     await shot('02c-chronicle');
     log('   chronicle: 28 chapters, chapter 1 open with story lines');
 
-    // Medals page from the navbar.
+    // Medals page via Town map Hall of Medals node.
     log('2d. Medals');
-    const medalLabel = await cdp.eval(`document.querySelector('.top-nav a[href="#/medals"]')?.innerText || ''`);
-    if (!/Medals\s*0\/17/.test(medalLabel)) throw new Error(`medals nav link wrong on fresh save: ${medalLabel}`);
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/medals"]').click()`);
+    await cdp.eval(`location.hash = '#/town'`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-node-medals')`), 3000, 'town for medals');
+    const medalLabel = await cdp.eval(`document.querySelector('.map-realm .town-node-medals em')?.innerText || ''`);
+    if (!/0 \/ 17/.test(medalLabel)) throw new Error(`Town Hall of Medals count wrong on fresh save: ${medalLabel}`);
+    await cdp.eval(`location.hash = '#/medals'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.medals-page')`), 3000, 'medals page');
     await sleep(220);
     const medalsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.medal-card').length, earned: document.querySelectorAll('.medal-card.earned').length, title: document.querySelector('.medals-page h1')?.textContent || '', lede: document.querySelector('.medals-page .lede')?.innerText || '' })`);
@@ -405,8 +407,8 @@ async function main() {
       throw new Error(`medals page wrong: ${JSON.stringify(medalsInfo)}`);
     }
     await shot('02d-medals');
-    log('   medals: 17 cards, 0 earned on a fresh save');
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
+    log('   medals: 17 cards, 0 earned on a fresh save (Town node shows 0 / 17)');
+    await cdp.eval(`location.hash = '#/map'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign before picker');
     await sleep(160);
 
@@ -507,7 +509,7 @@ async function main() {
 
           // Navbar guard: cancelling the retreat confirm keeps the fight alive.
           const hashBeforeGuard = await cdp.eval(`location.hash`);
-          await cdp.eval(`(() => { window.__origConfirm = window.confirm; window.confirm = () => false; document.querySelector('.top-nav a[href="#/market"]').click(); })()`);
+          await cdp.eval(`(() => { window.__origConfirm = window.confirm; window.confirm = () => false; document.querySelector('.top-nav a[href="#/help"]').click(); })()`);
           await sleep(120);
           const guardState = await cdp.eval(`({ hash: location.hash, battle: !!document.querySelector('.battle-screen') })`);
           await cdp.eval(`window.confirm = window.__origConfirm`);
@@ -711,9 +713,6 @@ async function main() {
         throw new Error(`field recruit missing after Act 1: ${JSON.stringify(saved.roster)}`);
       }
       log('   field recruit: Flamewaker joined at Link 10%');
-      const medalAfter = await cdp.eval(`document.querySelector('.top-nav a[href="#/medals"]')?.innerText || ''`);
-      if (!/Medals 1\/17/.test(medalAfter)) throw new Error(`expected 1 medal after Act 1: ${medalAfter}`);
-      log('   medals: First Blood earned (1/17 on map)');
       const rosterAfterAct1 = Object.keys(saved.roster).length;
       if (saved.renown !== 6 || saved.buildings?.forge !== 0) {
         throw new Error(`Renown should be 6 after two skirmishes + Act 1 clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
@@ -722,6 +721,9 @@ async function main() {
       await cdp.eval(`document.querySelector('.top-nav a[href="#/town"]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 3000, 'town tab after win');
       await sleep(180);
+      const medalTown = await cdp.eval(`document.querySelector('.map-realm .town-node-medals em')?.innerText || ''`);
+      if (!/1 \/ 17/.test(medalTown)) throw new Error(`expected 1 medal after Act 1 in Town: ${medalTown}`);
+      log('   medals: First Blood earned (Town Hall of Medals shows 1/17)');
       const mapFirst = await cdp.eval(`({ panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length })`);
       if (mapFirst.panel || mapFirst.upgrades !== 0 || mapFirst.selects !== 0) throw new Error(`town should open map-first: ${JSON.stringify(mapFirst)}`);
       await cdp.eval(`document.querySelector('.map-realm [data-town-focus="forge"]').click()`);
@@ -744,7 +746,7 @@ async function main() {
       const facSaved = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').realmFacilities`);
       if (!facSaved || facSaved['molten-core'] !== 'bank') throw new Error(`facility commission failed: ${JSON.stringify(facSaved)}`);
       log('   kingdom facility: Realm Courtyard shows cleared acts only — Molten Core commissioned Bank (+3 Gold per win)');
-      await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
+      await cdp.eval(`location.hash = '#/map'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign tab after realm');
       await sleep(180);
 
@@ -753,7 +755,7 @@ async function main() {
       if (econ0.gold !== 45 || econ0.produce !== 0 || econ0.farm !== 0 || econ0.xp?.patchwerk !== 35 || econ0.energy?.patchwerk !== 2) {
         throw new Error(`victory spoils wrong: ${JSON.stringify({ gold: econ0.gold, produce: econ0.produce, farm: econ0.farm, xp: econ0.xp, energy: econ0.energy })}`);
       }
-      await cdp.eval(`document.querySelector('.top-nav a[href="#/market"]').click()`);
+      await cdp.eval(`location.hash = '#/market'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-page .market-card')`), 3000, 'market page');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.market-page h1')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length, champions: document.querySelectorAll('.champ-rank-row').length })`);
@@ -803,7 +805,7 @@ async function main() {
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);
-      await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
+      await cdp.eval(`location.hash = '#/map'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign tab before act 2');
       await sleep(160);
       const unlocked = await cdp.eval(`document.querySelectorAll('.stage-card:not(.locked)').length`);
@@ -858,7 +860,7 @@ async function main() {
       await cdp.eval(`location.hash = '#/squad/trial-escape'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Frozen Escape'`), 5000, 'escape trial picker');
       const trialObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '', back: document.querySelector('.squad-screen .back')?.getAttribute('href') || '', nav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-      if (!/gate/i.test(trialObj.obj) || !/Side Trial/i.test(trialObj.kicker) || trialObj.back !== '#/challenges/trials' || trialObj.nav !== 'challenges') throw new Error(`escape trial picker wrong: ${JSON.stringify(trialObj)}`);
+      if (!/gate/i.test(trialObj.obj) || !/Side Trial/i.test(trialObj.kicker) || trialObj.back !== '#/challenges/trials' || trialObj.nav !== '') throw new Error(`escape trial picker wrong: ${JSON.stringify(trialObj)}`);
       log('   side trial picker: The Frozen Escape unlocked, escape objective shown');
       await cdp.eval(`location.hash = '#/squad/trial-runes'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Shattered Runes'`), 5000, 'runes trial picker');
@@ -883,14 +885,14 @@ async function main() {
       await cdp.eval(`location.hash = '#/squad/gauntlet'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Endless Gauntlet'`), 5000, 'gauntlet picker');
       const gauntletPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enabled: !document.querySelector('#begin-btn')?.disabled, picked: document.querySelectorAll('.roster-card.pick.selected').length, back: document.querySelector('.squad-screen .back')?.getAttribute('href') || '', nav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-      if (!/Endless Gauntlet/i.test(gauntletPicker.kicker) || !gauntletPicker.enabled || gauntletPicker.picked !== 4 || gauntletPicker.back !== '#/challenges/endless' || gauntletPicker.nav !== 'challenges') {
+      if (!/Endless Gauntlet/i.test(gauntletPicker.kicker) || !gauntletPicker.enabled || gauntletPicker.picked !== 4 || gauntletPicker.back !== '#/challenges/endless' || gauntletPicker.nav !== '') {
         throw new Error(`gauntlet picker wrong: ${JSON.stringify(gauntletPicker)}`);
       }
       log('   endless gauntlet: picker unlocked with auto-picked warband');
       await cdp.eval(`location.hash = '#/squad/fel-reaver'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Fel Reaver'`), 5000, 'world boss picker');
       const wbPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enemies: document.querySelectorAll('.enemy-list li').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enabled: !document.querySelector('#begin-btn')?.disabled, obj: document.querySelector('.objective-line')?.innerText || '', back: document.querySelector('.squad-screen .back')?.getAttribute('href') || '', nav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-      if (!/World Boss/i.test(wbPicker.kicker) || wbPicker.enemies !== 1 || wbPicker.picked !== 4 || !wbPicker.enabled || !/Fel Reaver/i.test(wbPicker.obj) || wbPicker.back !== '#/challenges/worldboss' || wbPicker.nav !== 'challenges') {
+      if (!/World Boss/i.test(wbPicker.kicker) || wbPicker.enemies !== 1 || wbPicker.picked !== 4 || !wbPicker.enabled || !/Fel Reaver/i.test(wbPicker.obj) || wbPicker.back !== '#/challenges/worldboss' || wbPicker.nav !== '') {
         throw new Error(`world boss picker wrong: ${JSON.stringify(wbPicker)}`);
       }
       log('   world boss: Fel Reaver picker unlocked, solo enemy, 4-boss warband ready');
@@ -1007,7 +1009,7 @@ async function main() {
     await sleep(250);
     const resetUi = await cdp.eval(`({ town: !!document.querySelector('.map-realm .town-map'), nodes: document.querySelectorAll('.map-realm .town-node').length, mission: document.querySelector('.map-realm .town-node-primary b')?.innerText || '', activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
     if (!resetUi.town || resetUi.nodes !== 14 || !/Act 1 · The Molten Core/i.test(resetUi.mission) || resetUi.activeNav !== 'town') throw new Error(`town after reset looks wrong: ${JSON.stringify(resetUi)}`);
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
+    await cdp.eval(`location.hash = '#/warband'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband tab after reset');
     const resetRoster = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
     if (resetRoster !== 3) throw new Error(`warband after reset shows ${resetRoster}, expected 3`);

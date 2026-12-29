@@ -585,24 +585,14 @@ function navigate(hash) {
   else window.location.hash = hash;
 }
 
-function markNav(route, arg = null) {
-  const alias = { squad: 'map', battle: 'map', realm: 'town' };
-  let active = alias[route] || route || 'town';
-  if (route === 'squad' || route === 'battle') {
-    const challengeStage = arg && (TRIAL_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID);
-    if (challengeStage || (app.battle && app.battle.isDaily)) active = 'challenges';
-  }
+function markNav(route) {
+  const active = route === 'help' ? 'help' : (route === 'town' || route === 'realm') ? 'town' : '';
   document.querySelectorAll('.top-nav .top-link').forEach((a) => {
     const is = a.dataset.nav === active;
     a.classList.toggle('active', is);
     if (is) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  const count = document.querySelector('[data-medal-count]');
-  if (count) {
-    const medals = Save.medalStatus(app.save);
-    count.textContent = `${medals.filter((m) => m.earned).length}/${medals.length}`;
-  }
 }
 
 function router() {
@@ -612,7 +602,7 @@ function router() {
   }
   closeModal();
   const { route, arg } = parseHash();
-  markNav(route, arg);
+  markNav(route);
 
   if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID)) {
     let unlocked;
