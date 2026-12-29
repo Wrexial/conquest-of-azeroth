@@ -509,11 +509,17 @@ async function main() {
         if (battleNo === 1) {
           await checkPortraits('battle sidebar', 5);
           await shot('05-battle-start');
+          // Desktop combat layout: 1440x1150 should already use the balanced 2-column sidebar.
+          const fit1440 = await cdp.eval(`(() => { const side = document.querySelector('.battle-side'); const act = document.querySelector('.action-bar').getBoundingClientRect(); const sr = side.getBoundingClientRect(); return { innerH: window.innerHeight, scrollH: document.documentElement.scrollHeight, sideCols: getComputedStyle(side).gridTemplateColumns.split(' ').filter(Boolean).length, sideBottom: Math.round(sr.bottom), actionBottom: Math.round(act.bottom), sideFits: side.scrollHeight <= side.clientHeight + 2 }; })()`);
+          if (fit1440.sideCols !== 2 || !fit1440.sideFits || fit1440.scrollH > fit1440.innerH + 2 || Math.abs(fit1440.sideBottom - fit1440.actionBottom) > 6) {
+            throw new Error(`1440 desktop combat layout unbalanced: ${JSON.stringify(fit1440)}`);
+          }
+          log(`   1440x1150 combat: 2-column sidebar aligned to action bar (${fit1440.sideBottom}/${fit1440.actionBottom}px), fits viewport`);
           // Widescreen combat layout: 1920x1080 should fit without page scroll or a tall sidebar.
           await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
           await sleep(220);
           const wide = await cdp.eval(`(() => { const side = document.querySelector('.battle-side'); const act = document.querySelector('.action-bar').getBoundingClientRect(); const board = document.querySelector('.board-col').getBoundingClientRect(); const foot = document.querySelector('.foot'); return { scrollH: document.documentElement.scrollHeight, innerH: window.innerHeight, actionBottom: Math.round(act.bottom), boardBottom: Math.round(board.bottom), sideCols: getComputedStyle(side).gridTemplateColumns.split(' ').filter(Boolean).length, sideFits: side.scrollHeight <= side.clientHeight + 2, footHidden: !foot || getComputedStyle(foot).display === 'none', bodyClass: document.body.classList.contains('in-battle') }; })()`);
-          if (!wide.bodyClass || !wide.footHidden || wide.sideCols !== 2 || !wide.sideFits || wide.scrollH > wide.innerH + 2 || wide.actionBottom > wide.innerH) {
+          if (!wide.bodyClass || !wide.footHidden || wide.sideCols !== 2 || !wide.sideFits || wide.scrollH > wide.innerH + 2 || wide.actionBottom > wide.innerH || Math.abs(wide.sideBottom - wide.actionBottom) > 6) {
             throw new Error(`1920x1080 combat layout does not fit: ${JSON.stringify(wide)}`);
           }
           log(`   1920x1080 combat: fits viewport (${wide.scrollH}/${wide.innerH}px), 2-column sidebar, action bar bottom ${wide.actionBottom}px`);
@@ -607,8 +613,8 @@ async function main() {
             throw new Error(`inspected enemy missing rich info: ${JSON.stringify(richEnemy)}`);
           }
           log('   enemy panel: tile, matchups vs active, and skill breakdown shown');
-          const panelUi = await cdp.eval(`(() => { const body = document.querySelector('#inspect-card .inspect-body'); const cs = body ? getComputedStyle(body) : null; return { has: document.querySelector('#inspect-card')?.classList.contains('has-unit'), head: !!document.querySelector('#inspect-card .inspect-head'), close: !!document.querySelector('#inspect-card [data-clear-inspect]'), overflow: cs?.overflowY || '', maxH: cs?.maxHeight || '' }; })()`);
-          if (!panelUi.has || !panelUi.head || !panelUi.close || panelUi.overflow !== 'auto' || panelUi.maxH === 'none') {
+          const panelUi = await cdp.eval(`(() => { const body = document.querySelector('#inspect-card .inspect-body'); const cs = body ? getComputedStyle(body) : null; return { has: document.querySelector('#inspect-card')?.classList.contains('has-unit'), head: !!document.querySelector('#inspect-card .inspect-head'), close: !!document.querySelector('#inspect-card [data-clear-inspect]'), overflow: cs?.overflowY || '', maxH: cs?.maxHeight || '', flexGrow: cs?.flexGrow || '' }; })()`);
+          if (!panelUi.has || !panelUi.head || !panelUi.close || panelUi.overflow !== 'auto' || (panelUi.maxH === 'none' && panelUi.flexGrow !== '1')) {
             throw new Error(`inspect panel should be a scrollable persistent tooltip: ${JSON.stringify(panelUi)}`);
           }
           const sidePt = await cdp.eval(`(() => { const r = document.querySelector('.battle-side').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + 16) }; })()`);
@@ -632,6 +638,7 @@ async function main() {
               throw new Error(`terrain inspector wrong for ${terrainSpot[2]}: ${JSON.stringify(terrainUi)}`);
             }
             log(`   terrain inspector: hovered ${terrainSpot[2]} -> ${terrainUi.title} (${terrainUi.sub}) with move cost + LOS`);
+            await shot('05c-terrain-inspector');
             await cdp.eval(`document.querySelector('#inspect-card [data-clear-inspect]').click()`);
             await sleep(100);
           }

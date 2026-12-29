@@ -3143,11 +3143,11 @@ canvas:focus-visible {
 .elite-tag { color: #ffd0a0; }
 .sidegoal-tag { color: #b9efc5; }
 
-/* --- v0.66: widescreen combat layout (fit 1920x1080 without vertical waste) -------- */
-@media (min-width: 1500px) {
+/* --- v0.68: balanced desktop combat layout ---------------------------------------- */
+@media (min-width: 1200px) {
   body.in-battle .foot { display: none; }
   body.in-battle .app-main {
-    max-width: 1740px;
+    max-width: 1660px;
     padding: 10px 20px 12px;
   }
   body.in-battle .battle-top {
@@ -3158,9 +3158,9 @@ canvas:focus-visible {
   body.in-battle .round-badge { padding: 5px 10px; }
   body.in-battle .speed-btn { padding: 5px 10px; }
   body.in-battle .battle-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(430px, 620px);
-    gap: 12px 16px;
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) clamp(580px, 34vw, 640px);
+    gap: 12px 18px;
+    align-items: stretch;
   }
   body.in-battle .board-col {
     width: 100%;
@@ -3199,17 +3199,53 @@ canvas:focus-visible {
     top: 62px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+    align-items: stretch;
+    align-self: stretch;
+    height: 100%;
     gap: 10px;
     max-height: calc(100vh - 78px);
     overflow-y: auto;
     padding-right: 3px;
   }
+  body.in-battle .side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    min-height: 0;
+  }
   body.in-battle .battle-side .card { padding: 10px 12px; }
   body.in-battle .battle-side .card h3,
   body.in-battle .battle-side .card-h { margin-bottom: 6px; }
-  body.in-battle .battle-side .log-card { grid-column: 1 / -1; }
-  body.in-battle .battle-side .log-card .log-list { max-height: 150px; }
+  body.in-battle .side-col-main .inspect-card {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 132px;
+  }
+  body.in-battle .side-col-main .inspect-card .inspect-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+  }
+  body.in-battle .side-col-main .inspect-card .inspect-body.inspect-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    flex: 1 1 auto;
+  }
+  body.in-battle .side-col-aux .log-card {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 150px;
+  }
+  body.in-battle .side-col-aux .log-card .log-list {
+    flex: 1 1 auto;
+    max-height: none;
+    min-height: 80px;
+  }
   body.in-battle .hpbar { margin: 8px 0 6px; }
   body.in-battle .skill-block { margin-top: 7px; padding-top: 7px; }
 }
@@ -3273,3 +3309,51 @@ canvas:focus-visible {
 .terrain-features b { display: block; color: #f4ead6; }
 .terrain-features p { margin: 1px 0 0; color: var(--muted); }
 .terrain-inspect .inspect-hint { margin-top: 0; }
+
+/* --- v0.68: terrain card polish ---------------------------------------------------- */
+.terrain-head { align-items: flex-start; }
+.terrain-swatch { width: 38px; height: 38px; border-radius: 9px; font-size: 19px; }
+.terrain-title .ct-sub { font-size: 11px; }
+.terrain-inspect { gap: 7px; }
+.terrain-inspect .tile-info { padding: 7px 9px; }
+.terrain-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.terrain-facts > div {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.24);
+  font-size: 11px;
+}
+.terrain-facts b { color: var(--text); font-weight: 600; }
+.terrain-features li { padding: 6px 8px; }
+.terrain-inspect .inspect-hint {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+@media (min-width: 1200px) {
+  body.in-battle .terrain-inspect { min-height: 100%; }
+  body.in-battle .terrain-inspect .inspect-hint { margin-top: auto; }
+}
+
+/* --- v0.68: empty battle log placeholder ------------------------------------------- */
+.log-empty {
+  margin: auto;
+  padding: 10px 8px;
+  color: var(--faint);
+  font-size: 11.5px;
+  font-style: italic;
+  text-align: center;
+  line-height: 1.45;
+}

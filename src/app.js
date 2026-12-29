@@ -2478,10 +2478,14 @@ function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
         </div>
       </div>
       <aside class="battle-side">
-        <div id="active-card" class="card active-card"></div>
-        <div id="inspect-card" class="card inspect-card"></div>
-        <div id="queue-card" class="card queue-card"></div>
-        <div id="log-card" class="card log-card"><h3>Battle log</h3><ul id="log-list"></ul></div>
+        <div class="side-col side-col-main">
+          <div id="active-card" class="card active-card"></div>
+          <div id="inspect-card" class="card inspect-card"></div>
+        </div>
+        <div class="side-col side-col-aux">
+          <div id="queue-card" class="card queue-card"></div>
+          <div id="log-card" class="card log-card"><h3>Battle log</h3><ul id="log-list"></ul></div>
+        </div>
       </aside>
     </div>
   </section>`;
@@ -2863,7 +2867,10 @@ function queueHtml(st) {
 
 function logHtml(st) {
   const lines = st.log.slice(-9).reverse();
-  return `<h3>Battle log</h3><ul class="log-list">${lines.map((l) => `<li><span class="log-round">R${l.round}</span>${esc(l.text)}</li>`).join('')}</ul>`;
+  const rows = lines.length
+    ? lines.map((l) => `<li><span class="log-round">R${l.round}</span>${esc(l.text)}</li>`).join('')
+    : '<li class="log-empty">Battle events will appear here as units act.</li>';
+  return `<h3>Battle log</h3><ul class="log-list">${rows}</ul>`;
 }
 
 // --- previews ---------------------------------------------------------------

@@ -72,6 +72,13 @@ learn the cycle and the realms fall in order.
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
 
+  **v0.68** rebalances the combat screen: the desktop layout now activates from
+  1180px wide (so 1440×900/1080 laptops get the two-column sidebar too), the sidebar
+  is grouped into intentional **Active + Inspecting** and **Turn order + Battle log**
+  columns with the log filling the remaining height, the board/sidebar cluster is
+  tighter and centred, and the terrain inspector card is compacted with inline
+  move/LOS pills.
+
   **v0.67** adds a **terrain inspector**: hover or click any battlefield tile to read
   its terrain label and full effect, move cost for the active unit (including Terrain
   Boots), line-of-sight rules, cracked-wall HP, next battlefield event, and special
@@ -382,7 +389,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.67 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.68 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic
