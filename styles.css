@@ -1972,6 +1972,79 @@ code {
   .draft-actions .muted { width: 100%; margin-right: 0; }
 }
 
+
+/* --- v0.66: progressive side-system unlocks --------------------------------------- */
+.town-node-locked {
+  opacity: 0.78;
+  border-style: dashed;
+  filter: saturate(0.55);
+}
+.town-node-locked:hover { border-color: rgba(240, 200, 96, 0.4); }
+.town-lock-tag {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(10, 14, 22, 0.85);
+  border: 1px solid rgba(240, 200, 96, 0.35);
+  color: #f0d68a;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}
+.system-lock {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(240, 200, 96, 0.4);
+  background: rgba(20, 16, 10, 0.55);
+}
+.system-lock-icon { font-size: 20px; line-height: 1; }
+.system-lock > div { flex: 1; min-width: 0; }
+.system-lock b { color: var(--gold-2); }
+.system-lock p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.4; }
+.system-lock .btn { text-decoration: none; white-space: nowrap; }
+.locked-system-card {
+  max-width: 620px;
+  margin: 20px auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 28px 22px;
+}
+.locked-system-icon { font-size: 40px; line-height: 1; }
+.locked-system-card h2 { margin: 2px 0; }
+.locked-system-card p { margin: 0; max-width: 480px; line-height: 1.5; }
+.locked-system-card .result-actions { justify-content: center; margin-top: 10px; }
+.daily-banner.locked-banner { opacity: 0.78; border-style: dashed; }
+.daily-banner.locked-banner .daily-squad { opacity: 0.55; }
+.unlock-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid rgba(98, 217, 107, 0.4);
+  background: rgba(20, 46, 28, 0.42);
+  font-size: 12.5px;
+}
+.unlock-row b { color: #a8f0a8; margin-right: 2px; }
+.unlock-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(98, 217, 107, 0.14);
+  border: 1px solid rgba(98, 217, 107, 0.34);
+  color: #c8f7c8;
+  font-size: 11.5px;
+}
+.unlock-by-act li { line-height: 1.5; }
+
 /* --- utilities -------------------------------------------------------------------- */
 .sr-only {
   position: absolute;
@@ -3069,3 +3142,74 @@ canvas:focus-visible {
 
 .elite-tag { color: #ffd0a0; }
 .sidegoal-tag { color: #b9efc5; }
+
+/* --- v0.66: widescreen combat layout (fit 1920x1080 without vertical waste) -------- */
+@media (min-width: 1500px) {
+  body.in-battle .foot { display: none; }
+  body.in-battle .app-main {
+    max-width: 1740px;
+    padding: 10px 20px 12px;
+  }
+  body.in-battle .battle-top {
+    margin-bottom: 8px;
+    gap: 8px;
+  }
+  body.in-battle .battle-title h1 { font-size: 26px; }
+  body.in-battle .round-badge { padding: 5px 10px; }
+  body.in-battle .speed-btn { padding: 5px 10px; }
+  body.in-battle .battle-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(430px, 620px);
+    gap: 12px 16px;
+    align-items: start;
+  }
+  body.in-battle .board-col {
+    width: 100%;
+    max-width: calc((100vh - 255px) * var(--board-ratio, 1.1111) + 14px);
+    margin-inline: auto;
+  }
+  body.in-battle .board-wrap { padding: 6px; }
+  body.in-battle .action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 8px;
+    padding: 8px 11px;
+  }
+  body.in-battle .preview-line {
+    flex: 1 1 210px;
+    min-height: 0;
+    margin-bottom: 0;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  body.in-battle .actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  body.in-battle .btn.action {
+    min-width: 100px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+  body.in-battle .btn.action .btn-sub { font-size: 10.5px; }
+  body.in-battle .battle-side {
+    position: sticky;
+    top: 62px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 10px;
+    max-height: calc(100vh - 78px);
+    overflow-y: auto;
+    padding-right: 3px;
+  }
+  body.in-battle .battle-side .card { padding: 10px 12px; }
+  body.in-battle .battle-side .card h3,
+  body.in-battle .battle-side .card-h { margin-bottom: 6px; }
+  body.in-battle .battle-side .log-card { grid-column: 1 / -1; }
+  body.in-battle .battle-side .log-card .log-list { max-height: 150px; }
+  body.in-battle .hpbar { margin: 8px 0 6px; }
+  body.in-battle .skill-block { margin-top: 7px; padding-top: 7px; }
+}

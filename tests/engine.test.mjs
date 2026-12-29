@@ -16,7 +16,7 @@ import {
   CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, THEMES, MEDALS, MEDAL_BY_ID,
   NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, affixesForNgPlus, HP_MULT,
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
-  REALM_FACILITIES, REALM_FACILITY_BY_ID,
+  REALM_FACILITIES, REALM_FACILITY_BY_ID, SYSTEM_UNLOCKS,
 } from '../src/data.js';
 import * as R from '../src/rules.js';
 import { planAiTurn, runAiTurn, simulateBattle, hitValue, predictAiIntent } from '../src/ai.js';
@@ -37,7 +37,7 @@ import {
   medalMetrics, syncMedals, medalStatus,
   allPrefightsCleared, applyPrefightVictory,
   championXpOf, championRankInfo, championRankOf, grantChampionXP,
-  recordWeekly, applyDraftResult,
+  recordWeekly, applyDraftResult, systemUnlocked, systemUnlockInfo, unlocksForAct, nextSystemUnlock,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { weeklyChallenge, thisWeekKey, WEEKLY_RENOWN } from '../src/weekly.js';
@@ -4600,7 +4600,8 @@ test('v0.65: mythic, weekly, draft, new relics/items, puzzle squads and rank-5 c
   const draft = makeDraftChallenge();
   assert.equal(draft.offers.length, 8);
   assert.equal(new Set(draft.offers.map((o) => o.bossId)).size, 8);
-  assert.equal(new Set(draft.offers.map((o) => o.championId)).size, 8);
+  assert.ok(draft.offers.every((o) => CHAMPION_BY_ID[o.championId]), 'every draft offer needs a valid champion');
+  assert.equal(new Set(draft.offers.map((o) => o.championId)).size, CHAMPIONS.length);
   assert.equal(draft.mutators.length, 2);
   const goldBefore = s.gold;
   const dr = applyDraftResult(s, [{ bossId: 'patchwerk' }]);
@@ -4662,5 +4663,114 @@ test('v0.65: mythic, weekly, draft, new relics/items, puzzle squads and rank-5 c
     const st = R.createBattle({ stageId: id, squad: t.fixedSquad.map((bossId, i) => ({ bossId, championId: t.fixedChampions?.[i] || null })), linkMap: Object.fromEntries(t.fixedSquad.map((b) => [b, 50])) });
     simulateBattle(st);
     assert.equal(st.result, 'win', `${id} should be winnable at Link 50`);
+  }
+});
+
+test('progressive unlocks: side systems and challenge modes open as their gate act is cleared', () => {
+  const s = freshSave();
+  const keys = [...Object.keys(SYSTEM_UNLOCKS), 'gauntlet', 'bossrush', 'worldboss'];
+  for (const key of keys) assert.equal(systemUnlocked(s, key), false, `${key} should start locked`);
+  const bazaar = systemUnlockInfo(s, 'bazaar');
+  assert.equal(bazaar.unlocked, false);
+  assert.equal(bazaar.actIndex, 1);
+  assert.equal(bazaar.actName, 'The Molten Core');
+  assert.equal(nextSystemUnlock(s).actIndex, 1);
+  assert.deepEqual(unlocksForAct('molten-core').map((u) => u.key).sort(), ['bazaar', 'facilities', 'farmstead', 'forge']);
+  assert.ok(unlocksForAct('icecrown').some((u) => u.key === 'trial-escape'));
+  // Act 1 opens economy/town basics but not Training / Champions yet.
+  s.cleared.push('molten-core');
+  for (const key of ['bazaar', 'farmstead', 'forge', 'facilities']) assert.equal(systemUnlocked(s, key), true, key);
+  for (const key of ['training', 'champions', 'daily', 'bastion', 'shrine', 'weekly', 'draft', 'gauntlet']) assert.equal(systemUnlocked(s, key), false, key);
+  assert.equal(nextSystemUnlock(s).actIndex, 2);
+  // Act 2 opens Training Grounds + Champions Hall.
+  s.cleared.push('icecrown');
+  assert.equal(systemUnlocked(s, 'training'), true);
+  assert.equal(systemUnlocked(s, 'champions'), true);
+  assert.equal(systemUnlocked(s, 'daily'), false);
+  // Act 3 opens Daily Trial + the existing Endless Gauntlet.
+  s.cleared.push('black-temple');
+  assert.equal(systemUnlocked(s, 'daily'), true);
+  assert.equal(systemUnlocked(s, 'gauntlet'), true);
+  // Acts 4-6 open Bastion, Shrine and Weekly.
+  s.cleared.push('ahnqiraj');
+  assert.equal(systemUnlocked(s, 'bastion'), true);
+  assert.equal(systemUnlocked(s, 'shrine'), false);
+  s.cleared.push('four-winds');
+  assert.equal(systemUnlocked(s, 'shrine'), true);
+  assert.equal(systemUnlocked(s, 'weekly'), false);
+  s.cleared.push('ulduar');
+  assert.equal(systemUnlocked(s, 'weekly'), true);
+  assert.equal(systemUnlocked(s, 'draft'), false);
+  // Act 8 opens Draft Trial + Boss Rush; Act 10 opens World Boss.
+  s.cleared.push('dragon-soul');
+  assert.equal(systemUnlocked(s, 'draft'), true);
+  assert.equal(systemUnlocked(s, 'bossrush'), true);
+  assert.equal(systemUnlocked(s, 'worldboss'), false);
+  s.cleared.push('emerald-nightmare');
+  assert.equal(systemUnlocked(s, 'worldboss'), true);
+  assert.equal(nextSystemUnlock(s), null);
+  // Unlock metadata stays inside valid stages and known keys.
+  for (const [key, rule] of Object.entries(SYSTEM_UNLOCKS)) {
+    assert.ok(STAGE_BY_ID[rule.actId], `${key} gate act must exist`);
+    assert.ok(rule.label && rule.desc, `${key} needs a label/description`);
+  }
+});
+
+test('victory resolves immediately when the last enemy falls, without waiting for end turn', () => {
+  const s = R.createBattle({
+    stageId: 'molten-core-1',
+    squad: [{ bossId: 'patchwerk', championId: 'brenna' }],
+    linkMap: { patchwerk: 100 },
+  });
+  const p0 = R.getUnit(s, 'p0');
+  const enemies = s.units.filter((u) => u.team === 'enemy');
+  const target = enemies[0];
+  for (const e of enemies) if (e.uid !== target.uid) e.alive = false;
+  p0.x = 1; p0.y = 0;
+  target.x = 2; target.y = 0;
+  target.hp = 1;
+  s.activeUid = p0.uid;
+  p0.acted = false;
+  s.result = null;
+  assert.equal(target.team, 'enemy');
+  R.performAttack(s, p0.uid, target.uid);
+  assert.equal(target.alive, false);
+  assert.equal(s.result, 'win', 'battle should resolve the instant the last enemy dies');
+  assert.ok(s.activeUid !== null); // state still inspectable; UI handles result overlay
+
+  // A Boss Skill that kills the final enemy also resolves immediately.
+  const s2 = R.createBattle({
+    stageId: 'molten-core-1',
+    squad: [{ bossId: 'sindragosa', championId: 'oren' }],
+    linkMap: { sindragosa: 100 },
+  });
+  const cast = R.getUnit(s2, 'p0');
+  const foes = s2.units.filter((u) => u.team === 'enemy');
+  const only = foes[0];
+  for (const e of foes) if (e.uid !== only.uid) e.alive = false;
+  cast.x = 3; cast.y = 0;
+  only.x = 4; only.y = 0;
+  only.hp = 1;
+  s2.activeUid = cast.uid;
+  cast.acted = false;
+  cast.skillCd = 0;
+  const shape = BOSSES[cast.bossId].skill.shape;
+  const aim = shape === 'self' ? { x: cast.x, y: cast.y } : shape === 'line' ? { x: only.x, y: only.y + 0 } : { x: only.x, y: only.y };
+  // Ensure a valid target tile near the target for any shape.
+  const targets = R.skillTargets(s2, cast.uid);
+  assert.ok(targets.length > 0, 'cast should have at least one target');
+  const tile = targets.find((t) => t.x === aim.x && t.y === aim.y) || targets[0];
+  R.useBossSkill(s2, cast.uid, tile);
+  assert.ok(!only.alive || s2.result === 'win');
+  if (!only.alive) assert.equal(s2.result, 'win');
+  else {
+    // If geometry missed the lone target, kill directly through the last enemy path.
+    only.hp = 1;
+    cast.skillCd = 0;
+    cast.acted = false;
+    const t2 = R.skillTargets(s2, cast.uid)[0];
+    R.useBossSkill(s2, cast.uid, t2);
+    assert.equal(only.alive, false);
+    assert.equal(s2.result, 'win');
   }
 });

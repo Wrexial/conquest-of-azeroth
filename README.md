@@ -72,6 +72,14 @@ learn the cycle and the realms fall in order.
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
 
+  **v0.66** adds **progressive side-system unlocks** (locked town buildings, challenges
+  and modes show the act that opens them; Act 1 opens Bazaar/Farmstead/Forge/Courtyard,
+  Act 2 Training Grounds & Champions Hall, Act 3 Daily Trial & Gauntlet, Acts 4–6
+  Bastion/Shrine/Weekly, Act 8 Draft & Boss Rush, Act 10 World Boss, plus trials and
+  campaign-victory unlock banners), **immediate victory** the moment the last enemy or
+  target falls (no more moving/ending turn after a rout), and a **widescreen 1920×1080
+  combat layout** that fits the board, action bar and two-column sidebar into the viewport.
+
   A **v0.63 balance pass** eased Act 1 to 80% enemy power, lowered Ulduar's shrine
   domination target to 4, lifted mid/late Act 11–28 scales to 1.22–1.65 (with light
   nudges through Acts 3–7/9–10), and fixed the balance probe's champion-rotation report
@@ -356,7 +364,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    132 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    134 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -367,7 +375,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.65 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.66 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

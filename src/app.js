@@ -3,7 +3,7 @@
 // engine, the AI and the canvas presentation layer.
 
 import {
-  STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER, typeMult,
+  STAGES, STAGE_BY_ID, BOSSES, CHAMPIONS, CHAMPION_BY_ID, TYPES, TYPE_ORDER, typeMult, SYSTEM_UNLOCKS,
   SQUAD_CAP, objectiveText, objectiveShort, effectivenessLabel, STATUS_LABELS, STATUS_INFO,
   DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS, STARTER_BOSSES,
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
@@ -119,6 +119,7 @@ function championRowsHtml(save) {
 }
 
 function showTraining(preserveScroll = false) {
+  if (!Save.systemUnlocked(app.save, 'training')) return lockedSystemPage({ key: 'training', pageClass: 'training-page', kicker: 'Town building', title: 'Training Grounds', lede: 'The Training Grounds open after Icecrown Citadel: spend Produce to train bosses and Gold to restore Energy.' });
   const screen = $('#screen');
   if (!screen) return null;
   const prevY = window.scrollY;
@@ -158,6 +159,7 @@ function showTraining(preserveScroll = false) {
 }
 
 function showChampions() {
+  if (!Save.systemUnlocked(app.save, 'champions')) return lockedSystemPage({ key: 'champions', pageClass: 'champions-page', kicker: 'Town building', title: 'Champions Hall', lede: 'The Champions Hall opens after Icecrown Citadel: review champion ranks, XP bars, quotes and Perfect Link pairings.' });
   const screen = $('#screen');
   if (!screen) return null;
   const save = app.save;
@@ -180,7 +182,51 @@ function showChampions() {
   return null;
 }
 
+function systemLockNotice(save, key) {
+  const info = Save.systemUnlockInfo(save, key);
+  if (info.unlocked) return '';
+  return `<div class="system-lock" role="status">
+    <span class="system-lock-icon" aria-hidden="true">🔒</span>
+    <div>
+      <b>${esc(info.label)} locked</b>
+      <p>Clear <b>Act ${info.actIndex} · ${esc(info.actName)}</b> to unlock ${esc(info.label)}.</p>
+      <p class="muted small">${esc(info.desc)} · ${save.cleared.length} of ${STAGES.length} acts cleared.</p>
+    </div>
+    <a class="btn small primary" href="#/map">Campaign →</a>
+  </div>`;
+}
+
+function lockedSystemPage({ key, pageClass, kicker, title, lede }) {
+  const screen = $('#screen');
+  if (!screen) return null;
+  const info = Save.systemUnlockInfo(app.save, key);
+  screen.innerHTML = `
+  <section class="screen page-screen ${pageClass}">
+    <div class="page-head">
+      <div>
+        <p class="kicker">${esc(kicker)}</p>
+        <h1>${esc(title)}</h1>
+      </div>
+      <a class="btn ghost small" href="#/town">← Town</a>
+    </div>
+    <div class="page-card locked-system-card">
+      <div class="locked-system-icon" aria-hidden="true">🔒</div>
+      <p class="kicker">Locked · unlocks through the campaign</p>
+      <h2>Clear Act ${info.actIndex} · ${esc(info.actName)}</h2>
+      <p>${esc(lede)}</p>
+      <p class="muted small">${esc(info.desc)} · ${app.save.cleared.length} of ${STAGES.length} acts cleared.</p>
+      <div class="result-actions">
+        <a class="btn primary" href="#/map">Open the campaign →</a>
+        <a class="btn" href="#/town">Back to Town</a>
+      </div>
+    </div>
+  </section>`;
+  window.scrollTo(0, 0);
+  return null;
+}
+
 function showBazaar(preserveScroll = false) {
+  if (!Save.systemUnlocked(app.save, 'bazaar')) return lockedSystemPage({ key: 'bazaar', pageClass: 'bazaar-page', kicker: 'Town building', title: 'Bazaar', lede: 'The Bazaar opens once you break the Molten Core: buy held items, hire minion contracts and put your Gold to work.' });
   const screen = $('#screen');
   if (!screen) return null;
   const prevY = window.scrollY;
@@ -245,6 +291,7 @@ function showBazaar(preserveScroll = false) {
 }
 
 function showFarmstead(preserveScroll = false) {
+  if (!Save.systemUnlocked(app.save, 'farmstead')) return lockedSystemPage({ key: 'farmstead', pageClass: 'farmstead-page', kicker: 'Town building', title: 'Farmstead', lede: 'The Farmstead opens after the Molten Core: build plots, harvest Produce after every victory and buy Produce to feed your training.' });
   const screen = $('#screen');
   if (!screen) return null;
   const prevY = window.scrollY;
@@ -298,6 +345,10 @@ function helpBodyHtml() {
     return `<tr><td>${typeChip(t)}</td><td>beats ${typeChip(tt.beats)} <span class="eff-up">+35%</span></td><td>weak to ${typeChip(tt.losesTo)} <span class="eff-down">−25%</span></td></tr>`;
   }).join('');
   const activeSlot = Save.activeSlot();
+  const unlockByAct = STAGES.map((st) => {
+    const list = Save.unlocksForAct(st.id);
+    return list.length ? `<li><b>Act ${st.index} · ${esc(st.name)}</b> — ${list.map((u) => esc(u.label)).join(', ')}</li>` : '';
+  }).filter(Boolean).join('');
   const slotButtons = Array.from({ length: Save.SAVE_SLOTS }, (_, i) => {
     const info = Save.slotInfo(i);
     const detail = info.started ? `${info.cleared}/${STAGES.length} acts · ${info.renown} Renown` : 'empty';
@@ -305,13 +356,13 @@ function helpBodyHtml() {
   }).join('');
   return `
     <ol class="help-steps">
-      <li><b>Start in Town.</b> The town map is your home base: the big central <b>War Table</b> continues your current mission, and every other building opens a system — upgrades, shop, farm, warband, challenges, codex, chronicle and medals. A fresh save gets a 3-step coach tour (dismissible with Skip or Esc), and <b>New here? How to play</b> sits under the Town title. Keyboard shortcuts on Town: <b>M</b> mission, <b>F</b> Forge, <b>B</b> Bastion, <b>S</b> Shrine, <b>C</b> Courtyard, <b>E</b> Bazaar, <b>R</b> Farmstead, <b>Esc</b> closes a panel.</li>
+      <li><b>Start in Town.</b> The town map is your home base: the big central <b>War Table</b> continues your current mission, and other buildings open systems as you clear acts. Core systems (Warband, Library, Hall of Medals, Chronicler, Challenges and Help) are available immediately; locked buildings show 🔒 and the act that opens them — clear the act to unlock them permanently in that save. A fresh save gets a 3-step coach tour (dismissible with Skip or Esc), and <b>New here? How to play</b> sits under the Town title. Keyboard shortcuts on Town: <b>M</b> mission, <b>F</b> Forge, <b>B</b> Bastion, <b>S</b> Shrine, <b>C</b> Courtyard, <b>E</b> Bazaar, <b>R</b> Farmstead, <b>Esc</b> closes a panel.</li>
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+35% damage) and is weak to one (−25%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
-      <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle (skirmishes also mix rout, assassinate, survive-with-waves, rune capture and shrine domination). Main acts use all <b>nine objectives</b>: <b>rout</b> every enemy (Acts 1–2), <b>assassinate</b> the boss (Deathwing rises once more as the <b>Worldbreaker</b> with summoned brood), <b>survive</b> a set number of rounds, <b>charge binding runes</b> (each rune a player unit holds at round end adds 1 charge), <b>capture the flag</b> (Acts 3 &amp; 11 — seize the banner and carry it home), <b>king of the hill</b> (Acts 9, 14 &amp; 26 — hold the dais at round end; first side to 6 points), <b>dominate shrines</b> (Acts 6, 17 &amp; 22 — hold the majority of three shrines at round end; first side to 5 points), <b>escape</b> (Acts 13 &amp; 16 — get every surviving boss onto a gate tile) and <b>protect</b> (Acts 15, 19 &amp; 27 — keep the marked AI ally alive for 6 rounds). Side <b>Trials</b> give six of these scenarios dedicated remixes; routing the enemy host still wins most objectives early. Battlefields vary from tight 8×7 rooms to sprawling 12×10 halls (shown on each act card and picker). If your whole warband falls, the act is lost.</li>
+      <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle (skirmishes also mix rout, assassinate, survive-with-waves, rune capture and shrine domination). Main acts use all <b>nine objectives</b>: <b>rout</b> every enemy (Acts 1–2), <b>assassinate</b> the boss (Deathwing rises once more as the <b>Worldbreaker</b> with summoned brood), <b>survive</b> a set number of rounds, <b>charge binding runes</b> (each rune a player unit holds at round end adds 1 charge), <b>capture the flag</b> (Acts 3 &amp; 11 — seize the banner and carry it home), <b>king of the hill</b> (Acts 9, 14 &amp; 26 — hold the dais at round end; first side to 6 points), <b>dominate shrines</b> (Acts 6, 17 &amp; 22 — hold the majority of three shrines at round end; first side to 5 points), <b>escape</b> (Acts 13 &amp; 16 — get every surviving boss onto a gate tile) and <b>protect</b> (Acts 15, 19 &amp; 27 — keep the marked AI ally alive for 6 rounds). Side <b>Trials</b> give eight of these scenarios dedicated remixes; routing the enemy host still wins most objectives early. Battlefields vary from tight 8×7 rooms to sprawling 12×10 halls (shown on each act card and picker). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
-      <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — 16 relics now span all three Books, adding stats, cooldowns, terrain damage, status immunity (Burning/Silence) and starting Shields.</li>
+      <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — 20 relics now span all three Books, adding stats, cooldowns, terrain damage, status immunity, on-hit Slow/Burn, end-of-turn regen, execute damage and starting Shields.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open the <b>Training Grounds</b> from Town to spend Produce on boss XP or Gold to Rest for Energy; open the <b>Farmstead</b> from Town to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory) or buy Produce directly; open the <b>Bazaar</b> from Town to buy held items and minion contracts (equip one held item per boss on the warband picker; consumed when a battle starts).</li>
       <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP) in the <b>Champions Hall</b>; every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination, Frost Wyrm, Val'kyr, Felguard) at the Bazaar for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on your town map's upgrades (Town in the top bar): the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> in the town's Realm Courtyard: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
@@ -322,6 +373,9 @@ function helpBodyHtml() {
       <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest at the Training Grounds costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource. NG+ also unlocks enemy affixes: <b>NG+1 Swift</b> (+1 Move), <b>NG+2 Warded</b> (+3 DEF), <b>NG+3 Vampiric</b> (15% attack lifesteal) and <b>NG+5 Frenzied</b> (+10% ATK).</li>
     </ol>
+    <h3>Progression unlocks</h3>
+    <p class="muted small">Side systems, challenge modes and side trials open automatically the first time their act is cleared. The campaign victory screen lists everything newly unlocked.</p>
+    <ul class="help-list unlock-by-act">${unlockByAct}</ul>
     <h3>The element cycle</h3>
     <table class="type-table"><thead><tr><th>Element</th><th>Strong against</th><th>Weak against</th></tr></thead><tbody>${rows}</tbody></table>
     <h3>Terrain</h3>
@@ -889,18 +943,21 @@ function stageCard(stage) {
 function dailyBannerHtml(save) {
   const daily = dailyChallenge(todayKey());
   const dailyStage = STAGE_BY_ID[daily.stageId];
-  const weekly = weeklyChallenge(thisWeekKey());
   const dailyCleared = !!(save.daily && save.daily.date === daily.dateKey && save.daily.cleared);
-  return `<section class="daily-banner">
+  const info = Save.systemUnlockInfo(save, 'daily');
+  const locked = !info.unlocked;
+  return `<section class="daily-banner${locked ? ' locked-banner' : ''}">
       <div class="daily-info">
-        <p class="kicker">Daily Trial · ${esc(daily.dateKey)}</p>
+        <p class="kicker">Daily Trial · ${esc(daily.dateKey)}${locked ? ' · Locked' : ''}</p>
         <h3>${esc(dailyStage.name)} <span class="muted small">· ${esc(objectiveShort(dailyStage.objective))} · Link ${daily.link}</span></h3>
         <div class="daily-squad">${daily.squad.map((p) => `<span class="daily-unit">${medallion(p.bossId, 'sm')}<span>${esc(BOSSES[p.bossId].name)}<em>${esc(CHAMPION_BY_ID[p.championId].name)} · ${esc(CHAMPION_BY_ID[p.championId].skill.name)}</em></span></span>`).join('')}</div>
       </div>
       <div class="daily-action">
-        ${dailyCleared ? `<span class="badge done">Cleared today${save.daily.rounds ? ` · ${save.daily.rounds} rounds` : ''}</span>` : '<span class="badge open">Fresh challenge</span>'}
+        ${locked
+          ? `<span class="badge locked">Locked</span><button class="btn" type="button" data-daily disabled>Clear Act ${info.actIndex} to unlock</button><p class="muted small">Unlocks after <b>Act ${info.actIndex} · ${esc(info.actName)}</b>.</p>`
+          : `${dailyCleared ? `<span class="badge done">Cleared today${save.daily.rounds ? ` · ${save.daily.rounds} rounds` : ''}</span>` : '<span class="badge open">Fresh challenge</span>'}
         <button class="btn ${dailyCleared ? '' : 'primary'}" type="button" data-daily>${dailyCleared ? 'Replay daily' : 'Start daily trial →'}</button>
-        <p class="muted small">${dailyCleared ? 'Renown already claimed today.' : 'First clear today awards +2 Renown.'}</p>
+        <p class="muted small">${dailyCleared ? 'Renown already claimed today.' : 'First clear today awards +2 Renown.'}</p>`}
       </div>
     </section>`;
 }
@@ -918,7 +975,7 @@ function trialsGridHtml(save) {
         <div class="trial-facts"><span><b>Objective</b> ${esc(objectiveShort(t.objective))}</span><span><b>Reward</b> +${TRIAL_REWARDS.firstClear} Renown</span></div>
         ${unlocked
           ? `<a class="btn small ${cleared ? '' : 'primary'}" href="#/squad/${t.id}">${cleared ? 'Run again' : 'Take the trial →'}</a>`
-          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[t.unlockedBy].name)} to unlock</span>`}
+          : `<span class="locked-note">Clear Act ${STAGE_BY_ID[t.unlockedBy].index} · ${esc(STAGE_BY_ID[t.unlockedBy].name)} to unlock</span>`}
       </article>`;
   }).join('')}</div>`;
 }
@@ -935,7 +992,7 @@ function gauntletBannerHtml(save) {
       <div class="daily-action">
         ${unlocked
           ? `<a class="btn primary" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet →</a>`
-          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[GAUNTLET_UNLOCK_STAGE].name)} to unlock</span>`}
+          : `<span class="locked-note">Clear Act ${STAGE_BY_ID[GAUNTLET_UNLOCK_STAGE].index} · ${esc(STAGE_BY_ID[GAUNTLET_UNLOCK_STAGE].name)} to unlock</span>`}
       </div>
     </section>`;
 }
@@ -953,7 +1010,7 @@ function bossrushBannerHtml(save) {
       <div class="daily-action">
         ${unlocked
           ? `<a class="btn primary" href="#/squad/${BOSSRUSH_ID}">Enter Boss Rush →</a>`
-          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[BOSSRUSH_UNLOCK_STAGE].name)} to unlock</span>`}
+          : `<span class="locked-note">Clear Act ${STAGE_BY_ID[BOSSRUSH_UNLOCK_STAGE].index} · ${esc(STAGE_BY_ID[BOSSRUSH_UNLOCK_STAGE].name)} to unlock</span>`}
       </div>
     </section>`;
 }
@@ -972,7 +1029,7 @@ function worldBossBannerHtml(save) {
       <div class="daily-action">
         ${unlocked
           ? `<a class="btn primary" href="#/squad/${WORLDBOSS_ID}">${cleared ? 'Fight it again' : 'Challenge the world boss'} →</a>`
-          : `<span class="locked-note">Clear ${esc(STAGE_BY_ID[WORLDBOSS_UNLOCK_STAGE].name)} to unlock</span>`}
+          : `<span class="locked-note">Clear Act ${STAGE_BY_ID[WORLDBOSS_UNLOCK_STAGE].index} · ${esc(STAGE_BY_ID[WORLDBOSS_UNLOCK_STAGE].name)} to unlock</span>`}
       </div>
     </section>`;
 }
@@ -998,12 +1055,22 @@ function realmFacilitiesHtml(save) {
 
 function townPanelHtml(save, key = null) {
   if (!key) {
+    const nextUnlock = Save.nextSystemUnlock(save);
     return `<div class="town-panel-hint muted small">
-      <span><b>Town map first.</b> Click any building to manage it — the central War Table starts your current mission.</span>
+      <span><b>Town map first.</b> Click any building to manage it — the central War Table starts your current mission.${nextUnlock ? ` Next unlock: <b>${esc(nextUnlock.label)}</b> after Act ${nextUnlock.actIndex} · ${esc(nextUnlock.actName)}.` : ' Every town system and challenge mode is unlocked.'}</span>
       <a class="town-hint-link" href="#/map">Browse all ${STAGES.length} acts on the campaign map →</a>
     </div>`;
   }
   if (key === 'facilities') {
+    if (!Save.systemUnlocked(save, 'facilities')) {
+      return `<section class="town-panel" data-town-panel="facilities">
+        <div class="town-panel-head">
+          <div><p class="kicker">Realm Courtyard</p><h2>Kingdom facilities</h2></div>
+          <button class="town-panel-close" type="button" data-town-close aria-label="Close building panel">✕</button>
+        </div>
+        ${systemLockNotice(save, 'facilities')}
+      </section>`;
+    }
     return `<section class="town-panel" data-town-panel="facilities">
       <div class="town-panel-head">
         <div><p class="kicker">Realm Courtyard</p><h2>Kingdom facilities</h2></div>
@@ -1015,6 +1082,18 @@ function townPanelHtml(save, key = null) {
   }
   const def = BUILDINGS.find((b) => b.id === key);
   if (!def) return '';
+  if (!Save.systemUnlocked(save, key)) {
+    return `<section class="town-panel" data-town-panel="${def.id}">
+      <div class="town-panel-head">
+        <div><p class="kicker">Town upgrade</p><h2>${esc(def.name)}</h2></div>
+        <button class="town-panel-close" type="button" data-town-close aria-label="Close building panel">✕</button>
+      </div>
+      <div class="town-panel-body">
+        <p class="muted small">${esc(def.desc)}</p>
+        ${systemLockNotice(save, def.id)}
+      </div>
+    </section>`;
+  }
   const lvl = Save.buildingLevel(save, key);
   const cost = Save.buildingCost(save, key);
   const affordable = cost !== null && (save.renown || 0) >= cost;
@@ -1048,14 +1127,15 @@ function townReadyState(save) {
   const farmCost = Save.farmCost(save);
   const trainReady = (save.produce || 0) >= TRAIN_COST;
   const restReady = gold >= REST_COST && Save.rosterIds(save).some((id) => Save.energyOf(save, id) < ENERGY_MAX);
+  const open = (key) => Save.systemUnlocked(save, key);
   return {
-    forge: canBuild('forge'),
-    bastion: canBuild('bastion'),
-    shrine: canBuild('shrine'),
-    facilities: STAGES.some((st) => save.cleared.includes(st.id) && !(save.realmFacilities && save.realmFacilities[st.id])),
-    bazaar: ITEMS.some((it) => gold >= it.cost) || Save.minionRecruitInfo(save).some((r) => r.unlocked && !r.owned && r.affordable),
-    farmstead: (farmCost !== null && gold >= farmCost) || gold >= PRODUCE_BUY_COST,
-    training: trainReady || restReady,
+    forge: open('forge') && canBuild('forge'),
+    bastion: open('bastion') && canBuild('bastion'),
+    shrine: open('shrine') && canBuild('shrine'),
+    facilities: open('facilities') && STAGES.some((st) => save.cleared.includes(st.id) && !(save.realmFacilities && save.realmFacilities[st.id])),
+    bazaar: open('bazaar') && (ITEMS.some((it) => gold >= it.cost) || Save.minionRecruitInfo(save).some((r) => r.unlocked && !r.owned && r.affordable)),
+    farmstead: open('farmstead') && ((farmCost !== null && gold >= farmCost) || gold >= PRODUCE_BUY_COST),
+    training: open('training') && (trainReady || restReady),
   };
 }
 
@@ -1089,20 +1169,25 @@ function townMapHtml(save, selectedKey = null, mission = {}, tourTarget = null) 
     const def = BUILDINGS.find((b) => b.id === id);
     if (!def) return '';
     const lvl = lvlOf(id);
+    const info = Save.systemUnlockInfo(save, id);
+    const locked = !info.unlocked;
     const cost = Save.buildingCost(save, id);
-    const meta = cost === null
-      ? `Maxed · +${lvl * def.per} ${def.stat}`
-      : lvl > 0 ? `+${lvl * def.per} ${def.stat} · next ${cost} Renown` : `Upgrade · ${cost} Renown`;
+    const meta = locked
+      ? `Unlocks after Act ${info.actIndex} · ${info.actName}`
+      : cost === null
+        ? `Maxed · +${lvl * def.per} ${def.stat}`
+        : lvl > 0 ? `+${lvl * def.per} ${def.stat} · next ${cost} Renown` : `Upgrade · ${cost} Renown`;
     const cls = [
       'town-node', `town-node-${posClass}`, `town-tone-${tone}`,
+      locked ? 'town-node-locked' : '',
       selectedKey === id ? 'selected' : '',
       lvl > 0 ? `town-node-upgraded lvl-${lvl}` : '',
       tourTarget === id ? 'tour-target' : '',
     ].filter(Boolean).join(' ');
     return `<button type="button" class="${cls}" data-town-focus="${id}"${shortcut ? ` aria-keyshortcuts="${shortcut}" title="${esc(def.name)} shortcut: ${shortcut}"` : ''}>
-      <span class="town-node-icon" aria-hidden="true">${icon}</span>
-      <span class="town-node-body"><b>${esc(def.name)}</b><em>Lv ${lvl} / ${def.maxLevel}</em><small>${esc(meta)}</small></span>
-      ${badge(id, 'Upgrade available')}
+      <span class="town-node-icon" aria-hidden="true">${locked ? '🔒' : icon}</span>
+      <span class="town-node-body"><b>${esc(def.name)}</b><em>${locked ? `Locked · Act ${info.actIndex}` : `Lv ${lvl} / ${def.maxLevel}`}</em><small>${esc(meta)}</small></span>
+      ${locked ? `<span class="town-lock-tag">Act ${info.actIndex}</span>` : badge(id, 'Upgrade available')}
     </button>`;
   };
   const rosterCount = Save.rosterIds(save).length;
@@ -1157,30 +1242,51 @@ function townMapHtml(save, selectedKey = null, mission = {}, tourTarget = null) 
       <span class="town-node-icon" aria-hidden="true">📖</span>
       <span class="town-node-body"><b>Library</b><em>${Object.keys(BOSSES).length} codex entries</em><small>Stats · skills · relics · lore</small></span>
     </a>`,
-    `<a class="town-node town-node-bazaar town-tone-gold${tourTarget === 'bazaar' ? ' tour-target' : ''}" href="#/bazaar" aria-label="Open the Bazaar shop" aria-keyshortcuts="E">
-      <span class="town-node-icon" aria-hidden="true">🛒</span>
-      <span class="town-node-body"><b>Bazaar</b><em>${ITEMS.length} items · ${MINION_RECRUITS.length} contracts</em><small>${boundMinions} minions bound · shop</small></span>
-      ${badge('bazaar', 'Shop purchases available')}
-    </a>`,
-    `<a class="town-node town-node-training town-tone-storm" href="#/training" aria-label="Open Training Grounds">
-      <span class="town-node-icon" aria-hidden="true">🎯</span>
-      <span class="town-node-body"><b>Training Grounds</b><em>${rosterCount} bosses</em><small>Train with Produce · Rest for Energy</small></span>
-      ${badge('training', 'Training or rest available')}
-    </a>`,
-    `<a class="town-node town-node-champions town-tone-gold" href="#/champions" aria-label="Open Champions Hall">
-      <span class="town-node-icon" aria-hidden="true">★</span>
-      <span class="town-node-body"><b>Champions Hall</b><em>${CHAMPIONS.length} champions</em><small>Ranks 1–5 · perfect links</small></span>
-    </a>`,
-    `<a class="town-node town-node-farmstead town-tone-green" href="#/farmstead" aria-label="Open the Farmstead" aria-keyshortcuts="R">
-      <span class="town-node-icon" aria-hidden="true">🌾</span>
-      <span class="town-node-body"><b>Farmstead</b><em>${plots} / ${FARM_PLOTS_MAX} plots</em><small>+${plots * PRODUCE_PER_PLOT} Produce per win</small></span>
-      ${badge('farmstead', 'Farm expansion or Produce available')}
-    </a>`,
-    `<button type="button" class="town-node town-node-courtyard town-tone-fel${selectedKey === 'facilities' ? ' selected' : ''}" data-town-focus="facilities" aria-keyshortcuts="C">
-      <span class="town-node-icon" aria-hidden="true">🏰</span>
-      <span class="town-node-body"><b>Realm Courtyard</b><em>${save.cleared.length} / ${STAGES.length} acts</em><small>${facilityCount} facilit${facilityCount === 1 ? 'y' : 'ies'} commissioned</small></span>
-      ${badge('facilities', 'Facility commission available')}
-    </button>`,
+    (() => {
+      const info = Save.systemUnlockInfo(save, 'bazaar');
+      const locked = !info.unlocked;
+      return `<a class="town-node town-node-bazaar town-tone-gold${locked ? ' town-node-locked' : ''}${tourTarget === 'bazaar' ? ' tour-target' : ''}" href="#/bazaar" aria-label="Open the Bazaar shop" aria-keyshortcuts="E">
+      <span class="town-node-icon" aria-hidden="true">${locked ? '🔒' : '🛒'}</span>
+      <span class="town-node-body"><b>Bazaar</b><em>${locked ? `Locked · Act ${info.actIndex}` : `${ITEMS.length} items · ${MINION_RECRUITS.length} contracts`}</em><small>${locked ? `Unlocks after Act ${info.actIndex} · ${esc(info.actName)}` : `${boundMinions} minions bound · shop`}</small></span>
+      ${locked ? `<span class="town-lock-tag">Act ${info.actIndex}</span>` : badge('bazaar', 'Shop purchases available')}
+    </a>`;
+    })(),
+    (() => {
+      const info = Save.systemUnlockInfo(save, 'training');
+      const locked = !info.unlocked;
+      return `<a class="town-node town-node-training town-tone-storm${locked ? ' town-node-locked' : ''}" href="#/training" aria-label="Open Training Grounds">
+      <span class="town-node-icon" aria-hidden="true">${locked ? '🔒' : '🎯'}</span>
+      <span class="town-node-body"><b>Training Grounds</b><em>${locked ? `Locked · Act ${info.actIndex}` : `${rosterCount} bosses`}</em><small>${locked ? `Unlocks after Act ${info.actIndex} · ${esc(info.actName)}` : 'Train with Produce · Rest for Energy'}</small></span>
+      ${locked ? `<span class="town-lock-tag">Act ${info.actIndex}</span>` : badge('training', 'Training or rest available')}
+    </a>`;
+    })(),
+    (() => {
+      const info = Save.systemUnlockInfo(save, 'champions');
+      const locked = !info.unlocked;
+      return `<a class="town-node town-node-champions town-tone-gold${locked ? ' town-node-locked' : ''}" href="#/champions" aria-label="Open Champions Hall">
+      <span class="town-node-icon" aria-hidden="true">${locked ? '🔒' : '★'}</span>
+      <span class="town-node-body"><b>Champions Hall</b><em>${locked ? `Locked · Act ${info.actIndex}` : `${CHAMPIONS.length} champions`}</em><small>${locked ? `Unlocks after Act ${info.actIndex} · ${esc(info.actName)}` : 'Ranks 1–5 · perfect links'}</small></span>
+      ${locked ? `<span class="town-lock-tag">Act ${info.actIndex}</span>` : ''}
+    </a>`;
+    })(),
+    (() => {
+      const info = Save.systemUnlockInfo(save, 'farmstead');
+      const locked = !info.unlocked;
+      return `<a class="town-node town-node-farmstead town-tone-green${locked ? ' town-node-locked' : ''}" href="#/farmstead" aria-label="Open the Farmstead" aria-keyshortcuts="R">
+      <span class="town-node-icon" aria-hidden="true">${locked ? '🔒' : '🌾'}</span>
+      <span class="town-node-body"><b>Farmstead</b><em>${locked ? `Locked · Act ${info.actIndex}` : `${plots} / ${FARM_PLOTS_MAX} plots`}</em><small>${locked ? `Unlocks after Act ${info.actIndex} · ${esc(info.actName)}` : `+${plots * PRODUCE_PER_PLOT} Produce per win`}</small></span>
+      ${locked ? `<span class="town-lock-tag">Act ${info.actIndex}</span>` : badge('farmstead', 'Farm expansion or Produce available')}
+    </a>`;
+    })(),
+    (() => {
+      const info = Save.systemUnlockInfo(save, 'facilities');
+      const locked = !info.unlocked;
+      return `<button type="button" class="town-node town-node-courtyard town-tone-fel${locked ? ' town-node-locked' : ''}${selectedKey === 'facilities' ? ' selected' : ''}" data-town-focus="facilities" aria-keyshortcuts="C">
+      <span class="town-node-icon" aria-hidden="true">${locked ? '🔒' : '🏰'}</span>
+      <span class="town-node-body"><b>Realm Courtyard</b><em>${locked ? `Locked · Act ${info.actIndex}` : `${save.cleared.length} / ${STAGES.length} acts`}</em><small>${locked ? `Unlocks after Act ${info.actIndex} · ${esc(info.actName)}` : `${facilityCount} facilit${facilityCount === 1 ? 'y' : 'ies'} commissioned`}</small></span>
+      ${locked ? `<span class="town-lock-tag">Act ${info.actIndex}</span>` : badge('facilities', 'Facility commission available')}
+    </button>`;
+    })(),
     `<a class="town-node town-node-medals town-tone-holy" href="#/medals" aria-label="Open the Hall of Medals">
       <span class="town-node-icon" aria-hidden="true">🏅</span>
       <span class="town-node-body"><b>Hall of Medals</b><em>${earnedMedals} / ${medals.length} earned</em><small>Permanent achievements</small></span>
@@ -1193,7 +1299,7 @@ function townMapHtml(save, selectedKey = null, mission = {}, tourTarget = null) 
   return `<div class="town-map-wrap">
     <div class="town-map-head">
       <span class="kicker">Town map</span>
-      <span class="muted small">Your War Table holds the current mission — every other building opens a system.</span>
+      <span class="muted small">Your War Table holds the current mission — buildings with 🔒 unlock as you clear acts.</span>
       <div class="town-view-toggle seg" role="group" aria-label="Town layout">
         <button type="button" class="seg-btn ${app.townView !== 'list' ? 'active' : ''}" data-town-view="map" aria-pressed="${app.townView !== 'list'}">Map</button>
         <button type="button" class="seg-btn ${app.townView === 'list' ? 'active' : ''}" data-town-view="list" aria-pressed="${app.townView === 'list'}">List</button>
@@ -1317,31 +1423,39 @@ function weeklyBannerHtml(save) {
   const weekly = weeklyChallenge(thisWeekKey());
   const stage = STAGE_BY_ID[weekly.stageId];
   const cleared = !!(save.weekly && save.weekly.week === weekly.weekKey && save.weekly.cleared);
+  const info = Save.systemUnlockInfo(save, 'weekly');
+  const locked = !info.unlocked;
   const mutNames = weekly.mutators.map((id) => (NG_PLUS_AFFIX_BY_ID[id] ? NG_PLUS_AFFIX_BY_ID[id].name : id));
-  return `<section class="daily-banner weekly-banner">
+  return `<section class="daily-banner weekly-banner${locked ? ' locked-banner' : ''}">
       <div class="daily-info">
-        <p class="kicker">Weekly Challenge · ${esc(weekly.weekKey)}</p>
+        <p class="kicker">Weekly Challenge · ${esc(weekly.weekKey)}${locked ? ' · Locked' : ''}</p>
         <h3>${esc(stage.name)} <span class="muted small">· ${esc(objectiveShort(stage.objective))} · Link ${weekly.link} · Mutators: ${mutNames.map(esc).join(' + ')}</span></h3>
         <div class="daily-squad">${weekly.squad.map((p) => `<span class="daily-unit">${medallion(p.bossId, 'sm')}<span>${esc(BOSSES[p.bossId].name)}<em>${esc(CHAMPION_BY_ID[p.championId].name)} · ${esc(CHAMPION_BY_ID[p.championId].skill.name)}</em></span></span>`).join('')}</div>
         <p class="muted small">${weekly.mutators.map((id) => { const a = NG_PLUS_AFFIX_BY_ID[id]; return a ? esc(a.desc) : ''; }).join(' · ')}</p>
       </div>
       <div class="daily-action">
-        ${cleared ? '<span class="badge done">Cleared this week</span>' : '<span class="badge open">Fresh weekly</span>'}
+        ${locked
+          ? `<span class="badge locked">Locked</span><button class="btn" type="button" data-weekly disabled>Clear Act ${info.actIndex} to unlock</button><p class="muted small">Unlocks after <b>Act ${info.actIndex} · ${esc(info.actName)}</b>.</p>`
+          : `${cleared ? '<span class="badge done">Cleared this week</span>' : '<span class="badge open">Fresh weekly</span>'}
         <button class="btn ${cleared ? '' : 'primary'}" type="button" data-weekly>${cleared ? 'Replay weekly' : 'Start weekly challenge →'}</button>
-        <p class="muted small">${cleared ? 'Weekly Renown already claimed.' : `First clear this week awards +4 Renown.`}</p>
+        <p class="muted small">${cleared ? 'Weekly Renown already claimed.' : `First clear this week awards +4 Renown.`}</p>`}
       </div>
     </section>`;
 }
 
-function draftCardHtml() {
-  return `<section class="daily-banner draft-banner">
+function draftCardHtml(save) {
+  const info = Save.systemUnlockInfo(save, 'draft');
+  const locked = !info.unlocked;
+  return `<section class="daily-banner draft-banner${locked ? ' locked-banner' : ''}">
       <div class="daily-info">
-        <p class="kicker">Draft Trial</p>
+        <p class="kicker">Draft Trial${locked ? ' · Locked' : ''}</p>
         <h3>Pick four from eight offers <span class="muted small">· random act · Link 80 · two random mutators</span></h3>
         <p class="muted small">A fresh draft every visit: eight boss + champion offers, pick any four, then face a random act with rotating enemy affixes. Draft battles pay a small Gold/XP reward and never change campaign clears.</p>
       </div>
       <div class="daily-action">
-        <a class="btn" href="#/draft">Open draft →</a>
+        ${locked
+          ? `<span class="badge locked">Locked</span><button class="btn" type="button" data-draft disabled>Clear Act ${info.actIndex} to unlock</button><p class="muted small">Unlocks after <b>Act ${info.actIndex} · ${esc(info.actName)}</b>.</p>`
+          : '<a class="btn" href="#/draft">Open draft →</a>'}
       </div>
     </section>`;
 }
@@ -1376,8 +1490,8 @@ function upcomingMission(save) {
 
 const TOWN_TOUR_STEPS = [
   { key: 'mission', title: 'Your current mission', text: 'The War Table always shows your next battle. Click it to continue the campaign in one step.' },
-  { key: 'forge', title: 'Upgrade your town', text: 'Spend Renown at the Forge, Bastion and Shrine for permanent bonuses to every boss you field.' },
-  { key: 'bazaar', title: 'Visit the Bazaar', text: 'Hire recruitable minions and buy held items with Gold. New stock unlocks as you clear acts.' },
+  { key: 'forge', title: 'Upgrade your town', text: 'Clearing the Molten Core opens the Forge, Bazaar, Farmstead and Realm Courtyard. Spend Renown at the Forge, Bastion and Shrine for permanent bonuses to every boss you field.' },
+  { key: 'bazaar', title: 'Visit the Bazaar', text: 'After the Molten Core, hire recruitable minions and buy held items with Gold. More town systems unlock as you clear acts — locked buildings show their required act.' },
 ];
 
 function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
@@ -1560,7 +1674,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
       ${tabLink('worldboss', 'World Boss', save.worldBossCleared ? '<span class="tab-check" title="Cleared">✓</span>' : '')}
     </nav>`;
     const panels = {
-      daily: `${dailyBannerHtml(save)}${weeklyBannerHtml(save)}${draftCardHtml()}`,
+      daily: `${dailyBannerHtml(save)}${weeklyBannerHtml(save)}${draftCardHtml(save)}`,
       trials: `<p class="muted small challenge-tab-lede">${trialsClearedCount} of ${TRIALS.length} cleared · special objectives unlocked by campaign acts.</p>${trialsGridHtml(save)}`,
       endless: `${gauntletBannerHtml(save)}${bossrushBannerHtml(save)}`,
       worldboss: `${worldBossBannerHtml(save)}`,
@@ -1735,11 +1849,11 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
       btn.addEventListener('click', () => { if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) showMap('realm', true); });
     });
     const dailyBtn = screen.querySelector('[data-daily]');
-    if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
+    if (dailyBtn && !dailyBtn.disabled) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
     const weeklyBtn = screen.querySelector('[data-weekly]');
-    if (weeklyBtn) weeklyBtn.addEventListener('click', () => startWeeklyBattle(weeklyChallenge(thisWeekKey())));
+    if (weeklyBtn && !weeklyBtn.disabled) weeklyBtn.addEventListener('click', () => startWeeklyBattle(weeklyChallenge(thisWeekKey())));
     const draftBtn = screen.querySelector('[data-draft]');
-    if (draftBtn) draftBtn.addEventListener('click', () => navigate('#/draft'));
+    if (draftBtn && !draftBtn.disabled) draftBtn.addEventListener('click', () => navigate('#/draft'));
     screen.querySelectorAll('[data-realm-facility]').forEach((sel) => {
       sel.addEventListener('change', () => { if (Save.setRealmFacility(app.save, sel.dataset.realmFacility, sel.value)) showMap('realm', true); });
     });
@@ -2132,6 +2246,7 @@ function renderPresetBar() {
 }
 
 function startDailyBattle(challenge) {
+  if (!Save.systemUnlocked(app.save, 'daily')) { navigate('#/map'); return; }
   const linkMap = {};
   for (const pick of challenge.squad) linkMap[pick.bossId] = challenge.link;
   const squad = challenge.squad.map((p) => ({
@@ -2152,6 +2267,7 @@ function startDailyBattle(challenge) {
 }
 
 function startWeeklyBattle(challenge) {
+  if (!Save.systemUnlocked(app.save, 'weekly')) { navigate('#/map'); return; }
   const linkMap = {};
   for (const pick of challenge.squad) linkMap[pick.bossId] = challenge.link;
   const squad = challenge.squad.map((p) => ({
@@ -2174,6 +2290,7 @@ function startWeeklyBattle(challenge) {
 }
 
 function showDraft() {
+  if (!Save.systemUnlocked(app.save, 'draft')) return lockedSystemPage({ key: 'draft', pageClass: 'draft-page', kicker: 'Challenge mode', title: 'Draft Trial', lede: 'The Draft Trial opens after The Dragon Soul: pick four bosses from eight random offers and face a random act with two mutators.' });
   if (!app.draft) {
     app.draft = makeDraftChallenge();
     app.draftPicks = [];
@@ -2243,13 +2360,20 @@ function showDraft() {
 }
 
 function startDraftBattle() {
+  if (!Save.systemUnlocked(app.save, 'draft')) { navigate('#/map'); return; }
   const draft = app.draft;
   if (!draft || app.draftPicks.length !== SQUAD_CAP) return;
   const picks = app.draftPicks.map((bossId) => draft.offers.find((o) => o.bossId === bossId)).filter(Boolean);
   if (picks.length !== SQUAD_CAP) return;
   const linkMap = {};
   for (const p of picks) linkMap[p.bossId] = 80;
-  const squad = picks.map((p) => ({ ...p, relicId: Save.equippedRelic(app.save, p.bossId) }));
+  const usedChamps = new Set();
+  const squad = picks.map((p) => {
+    let championId = p.championId && CHAMPION_BY_ID[p.championId] && !usedChamps.has(p.championId) ? p.championId : null;
+    if (!championId) championId = (CHAMPIONS.find((c) => !usedChamps.has(c.id)) || CHAMPIONS[0]).id;
+    usedChamps.add(championId);
+    return { ...p, championId, relicId: Save.equippedRelic(app.save, p.bossId) };
+  });
   app.battle = R.createBattle({
     stageId: draft.stageId, squad, linkMap,
     difficulty: 'normal', upgrades: app.save.buildings,
@@ -2331,7 +2455,7 @@ function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
       <button id="speed-btn" class="btn ghost small speed-btn" type="button" title="Toggle faster enemy turns">Speed 1×</button>
       <button id="sound-btn" class="btn ghost small speed-btn" type="button" title="Toggle sound effects" aria-pressed="false">Sound OFF</button>
     </div>
-    <div class="battle-layout">
+    <div class="battle-layout" style="--board-ratio:${stage.terrain[0].length}/${stage.terrain.length}">
       <div class="board-col">
         <div class="board-wrap">
           <canvas id="board" width="${boardW}" height="${boardH}" aria-label="Battlefield — ${stage.terrain[0].length} by ${stage.terrain.length} tiles"></canvas>
@@ -2999,6 +3123,7 @@ function runEnemyTurn(uid) {
       R.executeStep(st, step, uid);
       playSfx('move');
       refresh();
+      if (st.result) { finishLater(450); return; }
       later(next, 280);
       return;
     }
@@ -3324,6 +3449,11 @@ function renderResultInner(result, summary, st) {
             <p class="small muted">${esc(newBoss.blurb)}</p>
           </div>
         </div>` : ''}
+        ${(() => {
+          const unlockedNow = Save.unlocksForAct(stage.id);
+          if (!unlockedNow.length) return '';
+          return `<div class="unlock-row" role="status"><b>Systems unlocked</b> ${unlockedNow.map((u) => `<span class="unlock-pill">${esc(u.label)}</span>`).join('')}</div>`;
+        })()}
         ${stage.epilogue ? `<p class="epilogue-line"><b>Epilogue</b> ${esc(stage.epilogue)}</p>` : ''}
         ${summary && summary.recruited && summary.recruited.length ? `<div class="field-recruits">${summary.recruited.map((id) => `<span class="field-recruit">${medallion(id, 'sm')}<span><b>${esc(BOSSES[id].name)}</b> joined from the field at Link ${MINION_RECRUIT_LINK}%</span></span>`).join('')}</div>` : ''}
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
@@ -3599,6 +3729,7 @@ function handleTileClick(tile) {
     R.moveUnit(st, u.uid, tile.x, tile.y);
     playSfx('move');
     refresh();
+    if (st.result) { finishLater(550); return; }
     autoEndIfDone();
     return;
   }
@@ -3747,6 +3878,7 @@ function showBattle() {
     cursor: null,
   };
   app.ui = ui;
+  document.body.classList.add('in-battle');
   $('#screen').innerHTML = battleHtml(st.stage, difficultyDef(st.difficulty || app.save.difficulty).name, !!st.isDaily, st.ngPlus || 0);
 
   const el = {
@@ -3833,6 +3965,7 @@ function showBattle() {
     if (el.banner) window.clearTimeout(el.banner._hideTimer);
     if (app.view === view) { view.destroy(); app.view = null; }
     Save.clearBattleSnapshot();
+    document.body.classList.remove('in-battle');
     app.battle = null;
     app.ui = null;
     app.battleEls = null;

@@ -312,16 +312,16 @@ async function main() {
     await checkPortraits('warband', 3);
     await shot('01b-warband');
     await cdp.eval(`document.querySelector('.map-warband .hub-link-card[href="#/training"]').click()`);
-    await waitFor(() => cdp.eval(`!!document.querySelector('.training-page .train-row')`), 3000, 'training grounds page');
+    await waitFor(() => cdp.eval(`!!document.querySelector('.training-page .locked-system-card')`), 3000, 'locked training grounds page');
     await sleep(160);
-    const trainingUi = await cdp.eval(`({ title: document.querySelector('.training-page h1')?.innerText || '', train: document.querySelectorAll('.training-page [data-train]').length, rest: document.querySelectorAll('.training-page [data-rest]').length, champs: document.querySelectorAll('.training-page .champ-rank-row').length, back: document.querySelector('.training-page .page-head a')?.getAttribute('href') || '' })`);
-    if (trainingUi.title !== 'Training Grounds' || trainingUi.train !== 3 || trainingUi.rest !== 3 || trainingUi.champs !== 0 || trainingUi.back !== '#/town') throw new Error(`training page wrong: ${JSON.stringify(trainingUi)}`);
+    const trainingUi = await cdp.eval(`({ title: document.querySelector('.training-page h1')?.innerText || '', train: document.querySelectorAll('.training-page [data-train]').length, rest: document.querySelectorAll('.training-page [data-rest]').length, champs: document.querySelectorAll('.training-page .champ-rank-row').length, lock: document.querySelector('.training-page .locked-system-card h2')?.innerText || '', back: document.querySelector('.training-page .page-head a')?.getAttribute('href') || '' })`);
+    if (trainingUi.title !== 'Training Grounds' || trainingUi.train !== 0 || trainingUi.rest !== 0 || trainingUi.champs !== 0 || !/Icecrown Citadel/.test(trainingUi.lock) || trainingUi.back !== '#/town') throw new Error(`locked training page wrong: ${JSON.stringify(trainingUi)}`);
     await cdp.eval(`location.hash = '#/champions'`);
-    await waitFor(() => cdp.eval(`!!document.querySelector('.champions-page .champ-rank-row')`), 3000, 'champions hall page');
+    await waitFor(() => cdp.eval(`!!document.querySelector('.champions-page .locked-system-card')`), 3000, 'locked champions hall page');
     await sleep(160);
-    const champsUi = await cdp.eval(`({ title: document.querySelector('.champions-page h1')?.innerText || '', train: document.querySelectorAll('.champions-page [data-train]').length, champs: document.querySelectorAll('.champions-page .champ-rank-row').length, back: document.querySelector('.champions-page .page-head a')?.getAttribute('href') || '' })`);
-    if (champsUi.title !== 'Champions Hall' || champsUi.train !== 0 || champsUi.champs !== 7 || champsUi.back !== '#/town') throw new Error(`champions page wrong: ${JSON.stringify(champsUi)}`);
-    log('   warband: 3 roster cards + 2 shortcuts; Training Grounds (3 train/rest rows) and Champions Hall (7 champions) are separate pages');
+    const champsUi = await cdp.eval(`({ title: document.querySelector('.champions-page h1')?.innerText || '', train: document.querySelectorAll('.champions-page [data-train]').length, champs: document.querySelectorAll('.champions-page .champ-rank-row').length, lock: document.querySelector('.champions-page .locked-system-card h2')?.innerText || '', back: document.querySelector('.champions-page .page-head a')?.getAttribute('href') || '' })`);
+    if (champsUi.title !== 'Champions Hall' || champsUi.train !== 0 || champsUi.champs !== 0 || !/Icecrown Citadel/.test(champsUi.lock) || champsUi.back !== '#/town') throw new Error(`locked champions page wrong: ${JSON.stringify(champsUi)}`);
+    log('   warband: 3 roster cards + 2 shortcuts; Training Grounds and Champions Hall show locked pages until Act 2 (Icecrown Citadel)');
 
     log('1c. Challenges tab (sub-tabs: Daily / Side trials / Endless / World Boss)');
     await cdp.eval(`location.hash = '#/challenges'`);
@@ -387,14 +387,14 @@ async function main() {
     await sleep(100);
     await cdp.eval(`document.querySelector('.map-realm [data-town-focus="forge"]').click()`);
     await sleep(160);
-    const townFocus = await cdp.eval(`({ panel: document.querySelector('.map-realm .town-panel')?.dataset.townPanel || '', buttons: document.querySelectorAll('.map-realm [data-upgrade]').length, disabled: [...document.querySelectorAll('.map-realm [data-upgrade]')].filter(b => b.disabled).length, selected: document.querySelector('.map-realm .town-node.selected')?.dataset.townFocus || '' })`);
-    if (townFocus.panel !== 'forge' || townFocus.buttons !== 1 || townFocus.disabled !== 1 || townFocus.selected !== 'forge') throw new Error(`town Forge panel failed: ${JSON.stringify(townFocus)}`);
+    const townFocus = await cdp.eval(`({ panel: document.querySelector('.map-realm .town-panel')?.dataset.townPanel || '', buttons: document.querySelectorAll('.map-realm [data-upgrade]').length, lock: document.querySelector('.map-realm .town-panel .system-lock')?.innerText || '', lockedNodes: document.querySelectorAll('.map-realm .town-node-locked').length, selected: document.querySelector('.map-realm .town-node.selected')?.dataset.townFocus || '' })`);
+    if (townFocus.panel !== 'forge' || townFocus.buttons !== 0 || !/Molten Core/.test(townFocus.lock) || townFocus.lockedNodes < 7 || townFocus.selected !== 'forge') throw new Error(`town Forge panel failed: ${JSON.stringify(townFocus)}`);
     await shot('01d-realm');
     await cdp.eval(`document.querySelector('.map-realm [data-town-close]').click()`);
     await sleep(100);
     const townClosed = await cdp.eval(`({ hint: !!document.querySelector('.map-realm .town-panel-hint'), panel: !!document.querySelector('.map-realm .town-panel') })`);
     if (!townClosed.hint || townClosed.panel) throw new Error(`town panel close failed: ${JSON.stringify(townClosed)}`);
-    log('   town: map-first hub (14 buildings, 10 links/4 panels), Forge panel opens with locked Upgrade, close returns to map');
+    log('   town: map-first hub (14 buildings), locked systems show their required act, Forge panel shows lock notice, close returns to map');
 
     // Back to the campaign tab for the remaining modal checks.
     await cdp.eval(`location.hash = '#/map'`);
@@ -509,6 +509,17 @@ async function main() {
         if (battleNo === 1) {
           await checkPortraits('battle sidebar', 5);
           await shot('05-battle-start');
+          // Widescreen combat layout: 1920x1080 should fit without page scroll or a tall sidebar.
+          await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
+          await sleep(220);
+          const wide = await cdp.eval(`(() => { const side = document.querySelector('.battle-side'); const act = document.querySelector('.action-bar').getBoundingClientRect(); const board = document.querySelector('.board-col').getBoundingClientRect(); const foot = document.querySelector('.foot'); return { scrollH: document.documentElement.scrollHeight, innerH: window.innerHeight, actionBottom: Math.round(act.bottom), boardBottom: Math.round(board.bottom), sideCols: getComputedStyle(side).gridTemplateColumns.split(' ').filter(Boolean).length, sideFits: side.scrollHeight <= side.clientHeight + 2, footHidden: !foot || getComputedStyle(foot).display === 'none', bodyClass: document.body.classList.contains('in-battle') }; })()`);
+          if (!wide.bodyClass || !wide.footHidden || wide.sideCols !== 2 || !wide.sideFits || wide.scrollH > wide.innerH + 2 || wide.actionBottom > wide.innerH) {
+            throw new Error(`1920x1080 combat layout does not fit: ${JSON.stringify(wide)}`);
+          }
+          log(`   1920x1080 combat: fits viewport (${wide.scrollH}/${wide.innerH}px), 2-column sidebar, action bar bottom ${wide.actionBottom}px`);
+          await shot('05b-battle-1920');
+          await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1150, deviceScaleFactor: 1, mobile: false });
+          await sleep(180);
           // Speed toggle: flips to 2.5x and is remembered in the save.
           const speedBefore = await cdp.eval(`document.querySelector('#speed-btn')?.textContent`);
           await cdp.eval(`document.querySelector('#speed-btn').click()`);
@@ -786,9 +797,9 @@ async function main() {
       const medalTown = await cdp.eval(`document.querySelector('.map-realm .town-node-medals em')?.innerText || ''`);
       if (!/1 \/ 24/.test(medalTown)) throw new Error(`expected 1 medal after Act 1 in Town: ${medalTown}`);
       log('   medals: First Blood earned (Town Hall of Medals shows 1/24)');
-      const mapFirst = await cdp.eval(`({ panel: !!document.querySelector('.map-realm .town-panel'), tour: !!document.querySelector('.town-tour'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, badges: document.querySelectorAll('.map-realm .town-badge').length, forgeBadge: !!document.querySelector('.map-realm .town-node-forge .town-badge'), bazaarBadge: !!document.querySelector('.map-realm .town-node-bazaar .town-badge'), farmBadge: !!document.querySelector('.map-realm .town-node-farmstead .town-badge'), courtBadge: !!document.querySelector('.map-realm .town-node-courtyard .town-badge'), trainingBadge: !!document.querySelector('.map-realm .town-node-training .town-badge') })`);
-      if (mapFirst.panel || mapFirst.tour || mapFirst.upgrades !== 0 || mapFirst.selects !== 0 || mapFirst.badges < 5 || !mapFirst.forgeBadge || !mapFirst.bazaarBadge || !mapFirst.farmBadge || !mapFirst.courtBadge || !mapFirst.trainingBadge) throw new Error(`town should open map-first with actionable badges: ${JSON.stringify(mapFirst)}`);
-      log('   town badges: upgrade / bazaar / farm / courtyard / training action badges visible');
+      const mapFirst = await cdp.eval(`({ panel: !!document.querySelector('.map-realm .town-panel'), tour: !!document.querySelector('.town-tour'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, badges: document.querySelectorAll('.map-realm .town-badge').length, lockedNodes: document.querySelectorAll('.map-realm .town-node-locked').length, forgeBadge: !!document.querySelector('.map-realm .town-node-forge .town-badge'), bazaarBadge: !!document.querySelector('.map-realm .town-node-bazaar .town-badge'), farmBadge: !!document.querySelector('.map-realm .town-node-farmstead .town-badge'), courtBadge: !!document.querySelector('.map-realm .town-node-courtyard .town-badge'), trainingBadge: !!document.querySelector('.map-realm .town-node-training .town-badge') })`);
+      if (mapFirst.panel || mapFirst.tour || mapFirst.upgrades !== 0 || mapFirst.selects !== 0 || mapFirst.badges < 4 || mapFirst.lockedNodes < 3 || !mapFirst.forgeBadge || !mapFirst.bazaarBadge || !mapFirst.farmBadge || !mapFirst.courtBadge || mapFirst.trainingBadge) throw new Error(`town should open map-first with actionable badges and still-locked later systems: ${JSON.stringify(mapFirst)}`);
+      log('   town badges: Act 1 opened Forge / Bazaar / Farmstead / Courtyard; Training Grounds & Champions Hall stay locked');
       await cdp.eval(`document.querySelector('.map-realm [data-town-focus="forge"]').click()`);
       await sleep(160);
       const realmUi = await cdp.eval(`({ panel: document.querySelector('.map-realm .town-panel')?.dataset.townPanel || '', upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length })`);
@@ -842,40 +853,26 @@ async function main() {
       await cdp.eval(`location.hash = '#/town'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-node-training')`), 3000, 'town before training');
       await cdp.eval(`document.querySelector('.map-realm .town-node-training').click()`);
-      await waitFor(() => cdp.eval(`!!document.querySelector('.training-page [data-train="patchwerk"]')`), 3000, 'training grounds after farm');
-      await sleep(180);
-      const manageUi = await cdp.eval(`({ train: document.querySelectorAll('.training-page [data-train]').length, rest: document.querySelectorAll('.training-page [data-rest]').length, champions: document.querySelectorAll('.training-page .champ-rank-row').length })`);
-      if (manageUi.train !== rosterAfterAct1 || manageUi.rest !== rosterAfterAct1 || manageUi.champions !== 0) {
-        throw new Error(`training page management wrong: ${JSON.stringify(manageUi)}`);
-      }
-      await cdp.eval(`document.querySelector('.training-page [data-train="patchwerk"]').click()`);
-      await sleep(220);
-      const econ1 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
-      if (econ1.gold !== 30 || econ1.produce !== 0 || econ1.xp?.patchwerk !== 50) {
-        throw new Error(`market/training transactions wrong: ${JSON.stringify({ gold: econ1.gold, produce: econ1.produce, xp: econ1.xp })}`);
-      }
-      // Rest Patchwerk at the Training Grounds: 10 Gold -> +2 Energy (2 -> 4).
-      await cdp.eval(`document.querySelector('.training-page [data-rest="patchwerk"]').click()`);
-      await sleep(220);
-      const econ2 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
-      if (econ2.gold !== 20 || econ2.energy?.patchwerk !== 4) {
-        throw new Error(`rest transaction wrong: ${JSON.stringify({ gold: econ2.gold, energy: econ2.energy })}`);
-      }
+      await waitFor(() => cdp.eval(`!!document.querySelector('.training-page .locked-system-card')`), 3000, 'training grounds still locked after Act 1');
       await sleep(160);
-      log('   training grounds: Produce -> Lv 3 Patchwerk, rested Energy 2 -> 4');
+      const manageUi = await cdp.eval(`({ train: document.querySelectorAll('.training-page [data-train]').length, rest: document.querySelectorAll('.training-page [data-rest]').length, lock: document.querySelector('.training-page .locked-system-card h2')?.innerText || '' })`);
+      if (manageUi.train !== 0 || manageUi.rest !== 0 || !/Icecrown Citadel/.test(manageUi.lock)) {
+        throw new Error(`training should remain locked after Act 1: ${JSON.stringify(manageUi)}`);
+      }
+      log('   progression lock: Training Grounds still locked until Act 2 after clearing Act 1');
       await cdp.eval(`location.hash = '#/champions'`);
-      await waitFor(() => cdp.eval(`!!document.querySelector('.champions-page .champ-rank-row')`), 3000, 'champions hall after Act 1');
+      await waitFor(() => cdp.eval(`!!document.querySelector('.champions-page .locked-system-card')`), 3000, 'champions hall locked after Act 1');
       await sleep(160);
-      const champRanks = await cdp.eval(`[...document.querySelectorAll('.champions-page .champ-rank-row .lvl-tag')].map(e => e.innerText)`);
-      if (champRanks.length !== 7 || champRanks.filter(r => r === 'Rank 2').length < 3) {
-        throw new Error(`champions should have reached Rank 2 after Act 1: ${JSON.stringify(champRanks)}`);
+      const champRanks = await cdp.eval(`({ rows: document.querySelectorAll('.champions-page .champ-rank-row').length, lock: document.querySelector('.champions-page .locked-system-card h2')?.innerText || '' })`);
+      if (champRanks.rows !== 0 || !/Icecrown Citadel/.test(champRanks.lock)) {
+        throw new Error(`champions hall should remain locked until Act 2: ${JSON.stringify(champRanks)}`);
       }
-      log('   champions hall: ' + champRanks.join(', '));
+      log('   progression lock: Champions Hall still locked until Act 2');
       await cdp.eval(`location.hash = '#/warband'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband roster after training');
       await sleep(160);
       const lvlTag = await cdp.eval(`document.querySelector('.roster-strip .roster-card .lvl-tag')?.innerText || ''`);
-      if (lvlTag !== 'Lv 3') throw new Error(`trained boss should show Lv 3 in the warband: ${lvlTag}`);
+      if (lvlTag !== 'Lv 2') throw new Error(`boss should show Lv 2 in the warband before training unlocks: ${lvlTag}`);
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);
@@ -919,17 +916,39 @@ async function main() {
       log('8. Late-game acts (seeded full roster)');
       const seeded = {
         roster: { patchwerk: 100, sindragosa: 48, alakir: 48, ragnaros: 46, lichking: 58, illidan: 58, cthun: 34, thunderaan: 34, yogg: 34, kiljaeden: 22, deathwing: 10 },
-        cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell', 'emerald-nightmare'],
+        cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell', 'dragon-soul', 'emerald-nightmare'],
         prefights: ['molten-core-1', 'molten-core-2', 'icecrown-1', 'icecrown-2', 'black-temple-1', 'black-temple-2', 'ahnqiraj-1', 'ahnqiraj-2', 'four-winds-1', 'four-winds-2', 'ulduar-1', 'ulduar-2', 'sunwell-1', 'sunwell-2'],
         helpSeen: true, townTourSeen: true, fast: true,
         items: { potion: 1, guard: 0, booster: 0 },
         itemEquip: {},
+        gold: 60, produce: 2, farm: 1,
         version: 1,
       };
       await cdp.eval(`localStorage.setItem('conquest-of-azeroth.save.v1', ${JSON.stringify(JSON.stringify(seeded))})`);
       // Reload so the app boots from the seeded save, then route in-app.
       await cdp.send('Page.reload');
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen, .squad-screen')`), 8000, 'reload with seeded save');
+      // Progressive unlocks: the seeded acts open Training Grounds, Champions Hall, Draft and Weekly.
+      await cdp.eval(`location.hash = '#/training'`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.training-page [data-train="patchwerk"]')`), 4000, 'training grounds unlocked in seeded save');
+      await sleep(150);
+      const lateTrain = await cdp.eval(`({ rows: document.querySelectorAll('.training-page [data-train]').length, locked: !!document.querySelector('.training-page .locked-system-card') })`);
+      if (lateTrain.rows < 10 || lateTrain.locked) throw new Error(`seeded save should unlock Training Grounds: ${JSON.stringify(lateTrain)}`);
+      await cdp.eval(`document.querySelector('.training-page [data-train="patchwerk"]').click()`);
+      await sleep(180);
+      const trainedLate = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
+      if (trainedLate.produce !== 1 || !(trainedLate.xp?.patchwerk >= 15)) throw new Error(`seeded training transaction failed: ${JSON.stringify({ produce: trainedLate.produce, xp: trainedLate.xp })}`);
+      await cdp.eval(`location.hash = '#/champions'`);
+      await waitFor(() => cdp.eval(`document.querySelectorAll('.champions-page .champ-rank-row').length === 7`), 4000, 'champions hall unlocked in seeded save');
+      await cdp.eval(`location.hash = '#/draft'`);
+      await waitFor(() => cdp.eval(`document.querySelectorAll('.draft-page .draft-offer').length === 8`), 4000, 'draft trial unlocked in seeded save');
+      const draftUi = await cdp.eval(`({ offers: document.querySelectorAll('.draft-page .draft-offer').length, locked: !!document.querySelector('.draft-page .locked-system-card'), startDisabled: document.querySelector('.draft-page [data-draft-start]')?.disabled })`);
+      if (draftUi.offers !== 8 || draftUi.locked || draftUi.startDisabled !== true) throw new Error(`draft trial unlocked state wrong: ${JSON.stringify(draftUi)}`);
+      await cdp.eval(`location.hash = '#/challenges/daily'`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges [data-weekly]')`), 4000, 'daily tab in seeded save');
+      const lateChallenges = await cdp.eval(`({ daily: !document.querySelector('[data-daily]')?.disabled, weekly: !document.querySelector('[data-weekly]')?.disabled, draft: !!document.querySelector('.draft-banner a[href="#/draft"]'), lockedBanners: document.querySelectorAll('.locked-banner').length })`);
+      if (!lateChallenges.daily || !lateChallenges.weekly || !lateChallenges.draft || lateChallenges.lockedBanners !== 0) throw new Error(`seeded challenge unlocks wrong: ${JSON.stringify(lateChallenges)}`);
+      log('   progression unlocks: seeded acts open Training Grounds, Champions Hall, Draft Trial and Weekly Challenge');
       // Side trials unlocked by the seeded clears should open in the shared warband picker.
       await cdp.eval(`location.hash = '#/squad/trial-escape'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Frozen Escape'`), 5000, 'escape trial picker');

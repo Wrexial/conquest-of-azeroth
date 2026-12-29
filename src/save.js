@@ -11,7 +11,7 @@ import {
   ENERGY_MAX, ENERGY_BATTLE_COST, ENERGY_BENCH_RECOVERY, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, REALM_FACILITY_BY_ID,
   PREFIGHTS, PREFIGHT_BY_ID, PREFIGHT_REWARDS, prefightsForAct,
-  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, MEDALS, MEDAL_BY_ID,
+  CHAMPION_MAX_RANK, CHAMPION_RANK_XP, CHAMPION_RANK_BONUS, MEDALS, MEDAL_BY_ID, SYSTEM_UNLOCKS,
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 import { WEEKLY_RENOWN } from './weekly.js';
@@ -508,6 +508,64 @@ export function isBossRushUnlocked(save) {
 
 export function isWorldBossUnlocked(save) {
   return save.cleared.includes(WORLDBOSS_UNLOCK_STAGE);
+}
+
+// Progressive side-system unlocks: a system is unlocked once its gate act is cleared.
+export function systemUnlocked(save, key) {
+  if (key === 'gauntlet') return isGauntletUnlocked(save);
+  if (key === 'bossrush') return isBossRushUnlocked(save);
+  if (key === 'worldboss') return isWorldBossUnlocked(save);
+  const rule = SYSTEM_UNLOCKS[key];
+  if (!rule) return true;
+  return Array.isArray(save.cleared) && save.cleared.includes(rule.actId);
+}
+
+export function systemUnlockInfo(save, key) {
+  const rule = SYSTEM_UNLOCKS[key];
+  const actId = key === 'gauntlet' ? GAUNTLET_UNLOCK_STAGE
+    : key === 'bossrush' ? BOSSRUSH_UNLOCK_STAGE
+      : key === 'worldboss' ? WORLDBOSS_UNLOCK_STAGE
+        : rule ? rule.actId : null;
+  const act = actId ? STAGES.find((st) => st.id === actId) : null;
+  const fallbackLabel = key === 'gauntlet' ? 'Endless Gauntlet'
+    : key === 'bossrush' ? 'Boss Rush'
+      : key === 'worldboss' ? 'World Boss' : key;
+  return {
+    key,
+    label: rule ? rule.label : fallbackLabel,
+    desc: rule ? rule.desc : '',
+    actId,
+    actIndex: act ? act.index : 0,
+    actName: act ? act.name : actId || '',
+    unlocked: systemUnlocked(save, key),
+  };
+}
+
+// Everything that unlocks the first time a given act is cleared (side systems,
+// challenge modes and side trials), in display order.
+export function unlocksForAct(actId) {
+  const out = [];
+  for (const [key, rule] of Object.entries(SYSTEM_UNLOCKS)) {
+    if (rule.actId === actId) out.push({ key, label: rule.label, desc: rule.desc, kind: 'system' });
+  }
+  if (actId === GAUNTLET_UNLOCK_STAGE) out.push({ key: 'gauntlet', label: 'Endless Gauntlet', desc: 'Endless escalating waves in the Maelstrom Arena.', kind: 'challenge' });
+  if (actId === BOSSRUSH_UNLOCK_STAGE) out.push({ key: 'bossrush', label: 'Boss Rush', desc: 'Every act master back-to-back with no healing.', kind: 'challenge' });
+  if (actId === WORLDBOSS_UNLOCK_STAGE) out.push({ key: 'worldboss', label: 'World Boss', desc: 'Solo duel against the Fel Reaver.', kind: 'challenge' });
+  for (const t of TRIALS) {
+    if (t.unlockedBy === actId) out.push({ key: t.id, label: `Side Trial: ${t.name}`, desc: t.intro, kind: 'trial' });
+  }
+  return out;
+}
+
+// Next locked side system/challenge the player will reach, if any.
+export function nextSystemUnlock(save) {
+  const candidates = [];
+  for (const key of [...Object.keys(SYSTEM_UNLOCKS), 'gauntlet', 'bossrush', 'worldboss']) {
+    const info = systemUnlockInfo(save, key);
+    if (!info.unlocked && info.actId) candidates.push(info);
+  }
+  candidates.sort((a, b) => a.actIndex - b.actIndex);
+  return candidates[0] || null;
 }
 
 // World Boss victory: Link for the squad (Perfect Link and shrine/realm bonuses

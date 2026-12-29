@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.65';
+export const GAME_VERSION = '0.66';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -587,6 +587,23 @@ export const MINION_RECRUIT_BY_ID = Object.fromEntries(MINION_RECRUITS.map(m => 
 
 // Campaign difficulty. Heroic simply raises enemy HP and ATK via the same
 // `scale` knob each act already uses; it is stored in the save.
+// Side systems open progressively as campaign acts are cleared. Core systems
+// (Town, War Table, Warband, Codex, Chronicler, Medals, Help) are available
+// from the start; these unlock automatically the first time their act is cleared.
+export const SYSTEM_UNLOCKS = {
+  bazaar: { actId: 'molten-core', label: 'Bazaar', desc: 'Held items, minion contracts and Gold shopping.' },
+  farmstead: { actId: 'molten-core', label: 'Farmstead', desc: 'Farm plots and Produce for training.' },
+  forge: { actId: 'molten-core', label: 'Forge upgrade', desc: 'Spend Renown on permanent +ATK upgrades.' },
+  facilities: { actId: 'molten-core', label: 'Realm Courtyard', desc: 'Commission one kingdom facility per cleared act.' },
+  training: { actId: 'icecrown', label: 'Training Grounds', desc: 'Spend Produce on boss XP and Gold on Energy rest.' },
+  champions: { actId: 'icecrown', label: 'Champions Hall', desc: 'Champion ranks, XP bars, affinities and Perfect Links.' },
+  daily: { actId: 'black-temple', label: 'Daily Trial', desc: 'A rotating deterministic daily challenge.' },
+  bastion: { actId: 'ahnqiraj', label: 'Bastion upgrade', desc: 'Spend Renown on permanent +max HP upgrades.' },
+  shrine: { actId: 'four-winds', label: 'Shrine upgrade', desc: 'Spend Renown on permanent +Link per victory.' },
+  weekly: { actId: 'ulduar', label: 'Weekly Challenge', desc: 'A fixed four-boss weekly run with rotating mutators.' },
+  draft: { actId: 'dragon-soul', label: 'Draft Trial', desc: 'Pick four bosses from eight random offers.' },
+};
+
 export const DIFFICULTIES = {
   normal: { id: 'normal', name: 'Normal', mult: 1, desc: 'The campaign as balanced.' },
   heroic: { id: 'heroic', name: 'Heroic', mult: 1.15, desc: 'Enemies have +15% HP and ATK.' },

@@ -18,8 +18,8 @@ export function draftPool() {
 
 export function makeDraftChallenge() {
   const bosses = shuffled(draftPool()).slice(0, 8);
-  const champs = shuffled(CHAMPIONS.map((c) => c.id)).slice(0, 8);
-  const offers = bosses.map((bossId, i) => ({ bossId, championId: champs[i] }));
+  const champs = shuffled(CHAMPIONS.map((c) => c.id));
+  const offers = bosses.map((bossId, i) => ({ bossId, championId: champs[i % champs.length] }));
   const stageId = STAGES[Math.floor(Math.random() * STAGES.length)].id;
   const mutators = shuffled(NG_PLUS_AFFIXES.map((a) => a.id)).slice(0, 2);
   return { stageId, offers, mutators };

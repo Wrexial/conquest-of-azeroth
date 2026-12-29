@@ -696,6 +696,7 @@ export function moveUnit(state, uid, x, y) {
     state.flagCarrier = u.uid;
     log(state, `${u.name} seizes the enemy banner!`);
   }
+  checkResult(state);
   return true;
 }
 
@@ -1190,6 +1191,7 @@ export function performAttack(state, uid, targetUid) {
     }
   }
   u.acted = true;
+  checkResult(state);
   return events;
 }
 
@@ -1337,6 +1339,7 @@ export function useBossSkill(state, uid, tile) {
   log(state, `${u.name} uses ${skill.name} — ${targets.length} target${targets.length > 1 ? 's' : ''} hit.`);
   u.acted = true;
   u.skillCd = u.skillCdMax || skill.cd;
+  checkResult(state);
   return events;
 }
 
@@ -1437,6 +1440,7 @@ export function useChampionSkill(state, uid) {
   log(state, `${champ.name} invokes ${eff.name}.`);
   u.acted = true;
   u.championUsed = true;
+  checkResult(state);
   return events;
 }
 
