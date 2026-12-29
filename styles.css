@@ -3143,7 +3143,7 @@ canvas:focus-visible {
 .elite-tag { color: #ffd0a0; }
 .sidegoal-tag { color: #b9efc5; }
 
-/* --- v0.68: balanced desktop combat layout ---------------------------------------- */
+/* --- v0.68: balanced desktop combat layout (v0.69 swapped log/inspector) -------- ---------------------------------------- */
 @media (min-width: 1200px) {
   body.in-battle .foot { display: none; }
   body.in-battle .app-main {
@@ -3217,31 +3217,31 @@ canvas:focus-visible {
   body.in-battle .battle-side .card { padding: 10px 12px; }
   body.in-battle .battle-side .card h3,
   body.in-battle .battle-side .card-h { margin-bottom: 6px; }
-  body.in-battle .side-col-main .inspect-card {
+  body.in-battle .side-col-aux .inspect-card {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     min-height: 132px;
   }
-  body.in-battle .side-col-main .inspect-card .inspect-body {
+  body.in-battle .side-col-aux .inspect-card .inspect-body {
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
   }
-  body.in-battle .side-col-main .inspect-card .inspect-body.inspect-empty {
+  body.in-battle .side-col-aux .inspect-card .inspect-body.inspect-empty {
     display: flex;
     align-items: center;
     justify-content: center;
     text-align: center;
     flex: 1 1 auto;
   }
-  body.in-battle .side-col-aux .log-card {
+  body.in-battle .side-col-main .log-card {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     min-height: 150px;
   }
-  body.in-battle .side-col-aux .log-card .log-list {
+  body.in-battle .side-col-main .log-card .log-list {
     flex: 1 1 auto;
     max-height: none;
     min-height: 80px;

@@ -510,11 +510,11 @@ async function main() {
           await checkPortraits('battle sidebar', 5);
           await shot('05-battle-start');
           // Desktop combat layout: 1440x1150 should already use the balanced 2-column sidebar.
-          const fit1440 = await cdp.eval(`(() => { const side = document.querySelector('.battle-side'); const act = document.querySelector('.action-bar').getBoundingClientRect(); const sr = side.getBoundingClientRect(); return { innerH: window.innerHeight, scrollH: document.documentElement.scrollHeight, sideCols: getComputedStyle(side).gridTemplateColumns.split(' ').filter(Boolean).length, sideBottom: Math.round(sr.bottom), actionBottom: Math.round(act.bottom), sideFits: side.scrollHeight <= side.clientHeight + 2 }; })()`);
-          if (fit1440.sideCols !== 2 || !fit1440.sideFits || fit1440.scrollH > fit1440.innerH + 2 || Math.abs(fit1440.sideBottom - fit1440.actionBottom) > 6) {
+          const fit1440 = await cdp.eval(`(() => { const side = document.querySelector('.battle-side'); const act = document.querySelector('.action-bar').getBoundingClientRect(); const sr = side.getBoundingClientRect(); const rect = (id) => document.getElementById(id).getBoundingClientRect(); const a = rect('active-card'), l = rect('log-card'), q = rect('queue-card'), i = rect('inspect-card'); return { innerH: window.innerHeight, scrollH: document.documentElement.scrollHeight, sideCols: getComputedStyle(side).gridTemplateColumns.split(' ').filter(Boolean).length, sideBottom: Math.round(sr.bottom), actionBottom: Math.round(act.bottom), sideFits: side.scrollHeight <= side.clientHeight + 2, logUnderActive: Math.abs(l.left - a.left) < 2 && l.top > a.top, inspectUnderQueue: Math.abs(i.left - q.left) < 2 && i.top > q.top }; })()`);
+          if (fit1440.sideCols !== 2 || !fit1440.sideFits || fit1440.scrollH > fit1440.innerH + 2 || Math.abs(fit1440.sideBottom - fit1440.actionBottom) > 6 || !fit1440.logUnderActive || !fit1440.inspectUnderQueue) {
             throw new Error(`1440 desktop combat layout unbalanced: ${JSON.stringify(fit1440)}`);
           }
-          log(`   1440x1150 combat: 2-column sidebar aligned to action bar (${fit1440.sideBottom}/${fit1440.actionBottom}px), fits viewport`);
+          log(`   1440x1150 combat: log under active card, inspecting under turn order; 2-column sidebar aligned (${fit1440.sideBottom}/${fit1440.actionBottom}px)`);
           // Widescreen combat layout: 1920x1080 should fit without page scroll or a tall sidebar.
           await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
           await sleep(220);

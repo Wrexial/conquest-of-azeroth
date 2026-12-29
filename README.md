@@ -72,6 +72,10 @@ learn the cycle and the realms fall in order.
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
 
+  **v0.69** swaps the sidebar cards: the **Battle log** now sits directly under the
+  active-unit card (left column) and the **Inspecting** panel moves under Turn order
+  (right column), keeping both desktop columns balanced and aligned with the action bar.
+
   **v0.68** rebalances the combat screen: the desktop layout now activates from
   1180px wide (so 1440×900/1080 laptops get the two-column sidebar too), the sidebar
   is grouped into intentional **Active + Inspecting** and **Turn order + Battle log**
@@ -389,7 +393,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.68 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.69 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic
