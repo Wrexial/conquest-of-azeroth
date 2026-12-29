@@ -307,20 +307,24 @@ async function main() {
     log('   world boss: solo Fel Reaver duel banner shown, locked until Emerald Nightmare');
     await shot('01c-challenges-worldboss');
 
-    log('1d. Realm tab');
+    log('1d. Town tab (map-first hub)');
     await cdp.eval(`document.querySelector('.top-nav a[href="#/realm"]').click()`);
-    await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .building-card')`), 3000, 'realm tab');
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 3000, 'town tab');
     await sleep(200);
-    const bld = await cdp.eval(`({ cards: document.querySelectorAll('.map-realm .building-card').length, buttons: document.querySelectorAll('.map-realm [data-upgrade]').length, disabled: [...document.querySelectorAll('.map-realm [data-upgrade]')].filter(b => b.disabled).length, renown: document.querySelector('.map-realm .renown-tag')?.innerText || '', facilities: document.querySelectorAll('.map-realm .realm-card').length, townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, townTitle: document.querySelector('.map-realm h1')?.innerText || '' })`);
-    if (bld.cards !== 3 || bld.buttons !== 3 || bld.disabled !== 3 || !/Renown 0/.test(bld.renown) || bld.facilities !== 28 || bld.townNodes !== 8 || bld.townLinks !== 4 || bld.townButtons !== 4 || bld.townTitle !== 'Town') {
-      throw new Error(`realm tab wrong on fresh map: ${JSON.stringify(bld)}`);
+    const bld = await cdp.eval(`({ hint: !!document.querySelector('.map-realm .town-panel-hint'), panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, renown: document.querySelector('.map-realm .renown-tag')?.innerText || '', townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, townTitle: document.querySelector('.map-realm h1')?.innerText || '' })`);
+    if (!bld.hint || bld.panel || bld.upgrades !== 0 || bld.selects !== 0 || !/Renown 0/.test(bld.renown) || bld.townNodes !== 8 || bld.townLinks !== 4 || bld.townButtons !== 4 || bld.townTitle !== 'Town') {
+      throw new Error(`town tab wrong on fresh map: ${JSON.stringify(bld)}`);
     }
     await cdp.eval(`document.querySelector('.map-realm [data-town-focus="forge"]').click()`);
-    await sleep(120);
-    const townFocus = await cdp.eval(`({ flash: !!document.querySelector('.map-realm [data-town-target="forge"]')?.classList.contains('town-flash'), selected: document.querySelector('.map-realm .town-node.selected')?.dataset.townFocus || '' })`);
-    if (!townFocus.flash || townFocus.selected !== 'forge') throw new Error(`town map focus failed: ${JSON.stringify(townFocus)}`);
-    log('   town: 8 map buildings (4 focus, 4 pages), 3 upgrades locked, 28 kingdom facilities locked');
+    await sleep(160);
+    const townFocus = await cdp.eval(`({ panel: document.querySelector('.map-realm .town-panel')?.dataset.townPanel || '', buttons: document.querySelectorAll('.map-realm [data-upgrade]').length, disabled: [...document.querySelectorAll('.map-realm [data-upgrade]')].filter(b => b.disabled).length, selected: document.querySelector('.map-realm .town-node.selected')?.dataset.townFocus || '' })`);
+    if (townFocus.panel !== 'forge' || townFocus.buttons !== 1 || townFocus.disabled !== 1 || townFocus.selected !== 'forge') throw new Error(`town Forge panel failed: ${JSON.stringify(townFocus)}`);
     await shot('01d-realm');
+    await cdp.eval(`document.querySelector('.map-realm [data-town-close]').click()`);
+    await sleep(100);
+    const townClosed = await cdp.eval(`({ hint: !!document.querySelector('.map-realm .town-panel-hint'), panel: !!document.querySelector('.map-realm .town-panel') })`);
+    if (!townClosed.hint || townClosed.panel) throw new Error(`town panel close failed: ${JSON.stringify(townClosed)}`);
+    log('   town: map-first hub (8 buildings), Forge panel opens with locked Upgrade, close returns to map');
 
     // Back to the campaign tab for the remaining modal checks.
     await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
@@ -695,24 +699,32 @@ async function main() {
       if (saved.renown !== 6 || saved.buildings?.forge !== 0) {
         throw new Error(`Renown should be 6 after two skirmishes + Act 1 clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
       }
-      // Spend Renown on the Forge and commission a Kingdom facility (Realm tab).
+      // Spend Renown on the Forge and commission a Kingdom facility via the town map.
       await cdp.eval(`document.querySelector('.top-nav a[href="#/realm"]').click()`);
-      await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .building-card')`), 3000, 'realm tab after win');
+      await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 3000, 'town tab after win');
       await sleep(180);
-      const realmUi = await cdp.eval(`({ upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length })`);
-      if (realmUi.upgrades !== 3 || realmUi.selects !== 1) throw new Error(`realm tab after Act 1 wrong: ${JSON.stringify(realmUi)}`);
+      const mapFirst = await cdp.eval(`({ panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length })`);
+      if (mapFirst.panel || mapFirst.upgrades !== 0 || mapFirst.selects !== 0) throw new Error(`town should open map-first: ${JSON.stringify(mapFirst)}`);
+      await cdp.eval(`document.querySelector('.map-realm [data-town-focus="forge"]').click()`);
+      await sleep(160);
+      const realmUi = await cdp.eval(`({ panel: document.querySelector('.map-realm .town-panel')?.dataset.townPanel || '', upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length })`);
+      if (realmUi.panel !== 'forge' || realmUi.upgrades !== 1 || realmUi.selects !== 0) throw new Error(`Forge panel after Act 1 wrong: ${JSON.stringify(realmUi)}`);
       await cdp.eval(`document.querySelector('.map-realm [data-upgrade="forge"]').click()`);
       await sleep(220);
       const upgraded = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
       if (upgraded.renown !== 3 || upgraded.buildings?.forge !== 1) {
         throw new Error(`Forge upgrade failed: ${JSON.stringify({ renown: upgraded.renown, buildings: upgraded.buildings })}`);
       }
-      log('   realm upgrade: Forge Lv 1 bought for 3 Renown (Renown 6 -> 3)');
+      log('   town upgrade: Forge Lv 1 bought for 3 Renown (Renown 6 -> 3)');
+      await cdp.eval(`document.querySelector('.map-realm [data-town-focus="facilities"]').click()`);
+      await sleep(180);
+      const courtUi = await cdp.eval(`({ panel: document.querySelector('.map-realm .town-panel')?.dataset.townPanel || '', selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, cards: document.querySelectorAll('.map-realm .realm-card').length })`);
+      if (courtUi.panel !== 'facilities' || courtUi.selects !== 1 || courtUi.cards !== 1) throw new Error(`Realm Courtyard panel wrong: ${JSON.stringify(courtUi)}`);
       await cdp.eval(`(() => { const sel = document.querySelector('.map-realm [data-realm-facility="molten-core"]'); sel.value = 'bank'; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
       await sleep(220);
       const facSaved = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}').realmFacilities`);
       if (!facSaved || facSaved['molten-core'] !== 'bank') throw new Error(`facility commission failed: ${JSON.stringify(facSaved)}`);
-      log('   kingdom facility: Molten Core commissioned Bank (+3 Gold per win)');
+      log('   kingdom facility: Realm Courtyard shows cleared acts only — Molten Core commissioned Bank (+3 Gold per win)');
       await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign tab after realm');
       await sleep(180);

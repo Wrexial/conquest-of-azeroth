@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.52 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.53 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.52 — shipped)
+## 5. Scope (v0.53 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,21 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.53 — Map-first Town screen**
+- **Town is now map-first**: the illustrated town map and compact Renown/Gold/Produce
+  header fill the page. The old always-visible upgrade cards and 28-facility selector
+  grid are gone from the main view — clicking **Forge**, **Bastion**, **Shrine** or
+  **Realm Courtyard** opens a single management panel beneath the map (with a close
+  button), while **Bazaar**, **Farmstead**, **Training Grounds** and **Champions Hall**
+  remain direct map links. Upgrading keeps the panel open and refreshes its values.
+- **Realm Courtyard decluttered**: the facilities panel shows only acts you have actually
+  cleared, each with one facility select, plus a short count of upcoming commissions
+  instead of 28 locked cards. Entering Town always lands on the map (panel closed) with
+  the previous selection cleared.
+- Tests **129/129**, smoke green (map-first Town assertions: zero upgrade buttons/selects
+  until a building is chosen, Forge panel opens/closes, Courtyard shows only Molten Core
+  after Act 1, upgrade and commission persist). Docs updated to v0.53.
 
 **Shipped in v0.52 — Illustrated town map & 4 more recruitable minions**
 - **Town map hub**: the Town tab (`#/realm`, nav label **Town**) opens with an original
@@ -966,7 +981,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.52**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.53**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

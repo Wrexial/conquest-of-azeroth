@@ -162,13 +162,16 @@ learn the cycle and the realms fall in order.
   trial victory), buy Produce directly, and hire minions/items. Manage **Training Grounds**
   (spend Produce to train, Gold to Rest for Energy) and **Champions** on the **Warband**
   page alongside your roster.
-- **Town map & realm upgrades** — the **Town** tab (`#/realm`) is an illustrated map of
-  your realm: click **Forge**, **Bastion**, **Shrine** or the **Realm Courtyard** to jump
-  straight to their management panels, or click **Bazaar**, **Farmstead**, **Training
-  Grounds** and **Champions Hall** to open their pages — every building shows its live
-  level, cost or stock at a glance. Victories earn **Renown** (first clears, replays,
-  +bonus on Heroic); spend it on a **Forge** (+1 ATK/level to every boss), **Bastion**
-  (+4 max HP/level) and **Shrine** (+2 Link per win/level), each up to level 3.
+- **Town map & realm upgrades** — the **Town** tab (`#/realm`) is map-first: an
+  illustrated map of your realm fills the screen, and every building shows its live
+  level, cost or stock at a glance. Click **Forge**, **Bastion**, **Shrine** or the
+  **Realm Courtyard** to open its management panel beneath the map (upgrade cards and
+  facility selectors stay hidden until you pick a building; the Courtyard lists only
+  acts you have actually cleared), or click **Bazaar**, **Farmstead**, **Training
+  Grounds** and **Champions Hall** to open their pages. Victories earn **Renown** (first
+  clears, replays, +bonus on Heroic); spend it on a **Forge** (+1 ATK/level to every
+  boss), **Bastion** (+4 max HP/level) and **Shrine** (+2 Link per win/level), each up
+  to level 3.
 - **Ascension** — a boss at **Link 100** awakens: +10% HP/ATK, +15% Boss Skill power,
   −1 Boss Skill cooldown, a gold medallion and a halo on the battlefield (stacks with relics).
 - **Kingdom facilities** — each cleared act commissions one facility on the war map:
@@ -308,7 +311,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.52 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.53 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

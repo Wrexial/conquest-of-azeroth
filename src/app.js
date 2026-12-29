@@ -50,6 +50,7 @@ const app = {
   battleEls: null,
   teardown: null,
   challengesTab: 'daily',
+  townBuilding: null,
 };
 
 // ---------------------------------------------------------------------------
@@ -589,6 +590,7 @@ function router() {
     return;
   }
   const mapRoutes = { map: 'campaign', warband: 'warband', realm: 'realm' };
+  if (route === 'realm') app.townBuilding = null;
   app.teardown = showMap(mapRoutes[route] || 'campaign');
 }
 
@@ -775,41 +777,65 @@ function worldBossBannerHtml(save) {
     </section>`;
 }
 
-function buildingGridHtml(save) {
-  return `<div class="building-grid">${BUILDINGS.map((b) => {
-    const lvl = save.buildings ? (save.buildings[b.id] || 0) : 0;
-    const cost = Save.buildingCost(save, b.id);
-    const affordable = cost !== null && (save.renown || 0) >= cost;
-    const pips = Array.from({ length: b.maxLevel }, (_, i) => `<span class="pip ${i < lvl ? 'on' : ''}"></span>`).join('');
-    const now = lvl > 0 ? `+${lvl * b.per} ${b.stat}` : 'No bonus yet';
-    return `<article class="building-card ${lvl > 0 ? 'built' : ''}" id="town-card-${b.id}" data-town-target="${b.id}">
-        <div class="b-head"><h3>${esc(b.name)}</h3><div class="b-pips" aria-label="Level ${lvl} of ${b.maxLevel}">${pips}</div></div>
-        <p class="muted small">${esc(b.desc)}</p>
-        <div class="b-foot">
-          <span class="b-now">${now}</span>
-          ${cost === null
-            ? '<span class="badge done">Max level</span>'
-            : `<button class="btn small" type="button" data-upgrade="${b.id}"${affordable ? '' : ' disabled'} title="Costs ${cost} Renown">Upgrade · ${cost} Renown</button>`}
-        </div>
-      </article>`;
-  }).join('')}</div>`;
-}
-
 function realmFacilitiesHtml(save) {
+  const clearedStages = STAGES.filter((st) => save.cleared.includes(st.id));
   const realmTotals = Save.realmFacilityTotals(save);
+  if (!clearedStages.length) {
+    return '<p class="muted small">No acts cleared yet — clear an act to commission your first kingdom facility.</p>';
+  }
+  const lockedCount = STAGES.length - clearedStages.length;
   return `<p class="muted small realm-summary">Active bonuses: +${realmTotals.gold} Gold · +${realmTotals.produce} Produce · +${realmTotals.xp} XP · +${realmTotals.link} Link per relevant victory.</p>
-    <div class="realm-grid">${STAGES.map((st) => {
-      const cleared = save.cleared.includes(st.id);
+    <div class="realm-grid">${clearedStages.map((st) => {
       const current = (save.realmFacilities && save.realmFacilities[st.id]) || '';
       const options = [`<option value="">— no facility —</option>`, ...REALM_FACILITIES.map((f) => `<option value="${f.id}"${current === f.id ? ' selected' : ''}>${esc(f.name)} — ${esc(f.desc)}</option>`)].join('');
-      return `<article class="realm-card ${cleared ? '' : 'locked'}">
-        <div class="realm-head"><b>${esc(st.name)}</b>${cleared ? '<span class="badge done">Cleared</span>' : '<span class="badge locked">Locked</span>'}</div>
-        ${cleared ? `<select data-realm-facility="${st.id}" aria-label="Kingdom facility for ${esc(st.name)}">${options}</select>` : '<p class="muted small">Clear this act to commission a facility.</p>'}
+      return `<article class="realm-card">
+        <div class="realm-head"><b>${esc(st.name)}</b><span class="badge done">Cleared</span></div>
+        <select data-realm-facility="${st.id}" aria-label="Kingdom facility for ${esc(st.name)}">${options}</select>
       </article>`;
-    }).join('')}</div>`;
+    }).join('')}</div>
+    ${lockedCount ? `<p class="muted small">${lockedCount} more act${lockedCount === 1 ? '' : 's'} will unlock additional commissions.</p>` : ''}`;
 }
 
-function townMapHtml(save) {
+function townPanelHtml(save, key = null) {
+  if (!key) {
+    return '<div class="town-panel-hint muted small"><b>Town map first.</b> Click a building on the map to manage it — or open the Bazaar, Farmstead, Training Grounds or Champions Hall directly.</div>';
+  }
+  if (key === 'facilities') {
+    return `<section class="town-panel" data-town-panel="facilities">
+      <div class="town-panel-head">
+        <div><p class="kicker">Realm Courtyard</p><h2>Kingdom facilities</h2></div>
+        <button class="town-panel-close" type="button" data-town-close aria-label="Close building panel">✕</button>
+      </div>
+      <p class="muted small">Each cleared act commissions one facility — choose a bonus for every realm you have conquered.</p>
+      ${realmFacilitiesHtml(save)}
+    </section>`;
+  }
+  const def = BUILDINGS.find((b) => b.id === key);
+  if (!def) return '';
+  const lvl = Save.buildingLevel(save, key);
+  const cost = Save.buildingCost(save, key);
+  const affordable = cost !== null && (save.renown || 0) >= cost;
+  const pips = Array.from({ length: def.maxLevel }, (_, i) => `<span class="pip ${i < lvl ? 'on' : ''}"></span>`).join('');
+  const now = lvl > 0 ? `+${lvl * def.per} ${def.stat}` : 'No bonus yet';
+  return `<section class="town-panel" data-town-panel="${def.id}">
+    <div class="town-panel-head">
+      <div><p class="kicker">Town upgrade</p><h2>${esc(def.name)}</h2></div>
+      <button class="town-panel-close" type="button" data-town-close aria-label="Close building panel">✕</button>
+    </div>
+    <div class="town-panel-body">
+      <div class="b-head"><span class="b-now">Level ${lvl} of ${def.maxLevel}</span><div class="b-pips" aria-label="Level ${lvl} of ${def.maxLevel}">${pips}</div></div>
+      <p class="muted small">${esc(def.desc)}</p>
+      <div class="b-foot">
+        <span class="b-now">${now}</span>
+        ${cost === null
+          ? '<span class="badge done">Max level</span>'
+          : `<button class="btn small" type="button" data-upgrade="${def.id}"${affordable ? '' : ' disabled'} title="Costs ${cost} Renown">Upgrade · ${cost} Renown</button>`}
+      </div>
+    </div>
+  </section>`;
+}
+
+function townMapHtml(save, selectedKey = null) {
   const lvlOf = (id) => Save.buildingLevel(save, id);
   const buildingNode = (id, posClass, icon, tone) => {
     const def = BUILDINGS.find((b) => b.id === id);
@@ -819,7 +845,7 @@ function townMapHtml(save) {
     const meta = cost === null
       ? `Maxed · +${lvl * def.per} ${def.stat}`
       : lvl > 0 ? `+${lvl * def.per} ${def.stat} · next ${cost} Renown` : `Upgrade · ${cost} Renown`;
-    return `<button type="button" class="town-node town-node-${posClass} town-tone-${tone}" data-town-focus="${id}" aria-controls="town-card-${id}">
+    return `<button type="button" class="town-node town-node-${posClass} town-tone-${tone}${selectedKey === id ? ' selected' : ''}" data-town-focus="${id}">
       <span class="town-node-icon" aria-hidden="true">${icon}</span>
       <span class="town-node-body"><b>${esc(def.name)}</b><em>Lv ${lvl} / ${def.maxLevel}</em><small>${esc(meta)}</small></span>
     </button>`;
@@ -839,7 +865,7 @@ function townMapHtml(save) {
       <span class="town-node-icon" aria-hidden="true">⚔</span>
       <span class="town-node-body"><b>Training Grounds</b><em>${Save.rosterIds(save).length} bosses</em><small>Train with Produce · Rest for Energy</small></span>
     </a>`,
-    `<button type="button" class="town-node town-node-courtyard town-tone-fel" data-town-focus="facilities" aria-controls="town-card-facilities">
+    `<button type="button" class="town-node town-node-courtyard town-tone-fel${selectedKey === 'facilities' ? ' selected' : ''}" data-town-focus="facilities">
       <span class="town-node-icon" aria-hidden="true">🏰</span>
       <span class="town-node-body"><b>Realm Courtyard</b><em>${save.cleared.length} / ${STAGES.length} acts</em><small>${facilityCount} facilit${facilityCount === 1 ? 'y' : 'ies'} commissioned</small></span>
     </button>`,
@@ -1045,20 +1071,8 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     };
     body = `${tabsHtml}<div class="challenge-tab-panel" role="tabpanel">${panels[challengeTab]}</div>`;
   } else if (section === 'realm') {
-    body = `
-    <div class="town-resources">
-      <span class="muted small">Available</span>
-      <span class="renown-tag">Renown ${save.renown || 0}</span>
-      <span class="gold-tag">Gold ${save.gold || 0}</span>
-      <span class="produce-tag">Produce ${save.produce || 0}</span>
-    </div>
-    ${townMapHtml(save)}
-    <h3 class="modal-subhead">Town upgrades <span class="muted small">— permanent bonuses from Renown</span></h3>
-    ${buildingGridHtml(save)}
-    <div id="town-card-facilities" data-town-target="facilities" class="town-facilities-block">
-      <h3 class="modal-subhead">Kingdom facilities <span class="muted small">— each cleared act commissions one facility</span></h3>
-      ${realmFacilitiesHtml(save)}
-    </div>`;
+    body = `${townMapHtml(save, app.townBuilding)}
+    <div id="town-panel-host">${townPanelHtml(save, app.townBuilding)}</div>`;
   }
   const sectionHead = {
     warband: {
@@ -1094,14 +1108,26 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
       </div>
       <p class="progress-line">${clearedCount} / ${STAGES.length} acts cleared${ngPlus > 0 ? ` · <span class="ng-tag">NG+${ngPlus}</span>` : ''} · ${rosterIds.length} bosses bound · <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span> · <span class="slot-note">Slot ${Save.activeSlot() + 1}</span>${complete && ngPlus === 0 ? ' · the realms are yours' : ''}</p>
     </div>`
-    : `<div class="page-head">
-      <div>
-        <p class="kicker">${esc(sectionHead.kicker)}</p>
-        <h1>${esc(sectionHead.title)}</h1>
-        <p class="lede">${esc(sectionHead.lede)}</p>
-      </div>
-      <a class="btn ghost small" href="#/map">← Campaign</a>
-    </div>`;
+    : section === 'realm'
+      ? `<div class="town-page-head">
+        <div class="town-page-title">
+          <p class="kicker">Your realm</p>
+          <h1>Town</h1>
+        </div>
+        <div class="town-resources">
+          <span class="renown-tag">Renown ${save.renown || 0}</span>
+          <span class="gold-tag">Gold ${save.gold || 0}</span>
+          <span class="produce-tag">Produce ${save.produce || 0}</span>
+        </div>
+      </div>`
+      : `<div class="page-head">
+        <div>
+          <p class="kicker">${esc(sectionHead.kicker)}</p>
+          <h1>${esc(sectionHead.title)}</h1>
+          <p class="lede">${esc(sectionHead.lede)}</p>
+        </div>
+        <a class="btn ghost small" href="#/map">← Campaign</a>
+      </div>`;
 
   $('#screen').innerHTML = `
   <section class="screen map-screen ${section === 'campaign' ? '' : 'page-screen '}map-${section}">
@@ -1122,14 +1148,19 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     });
     screen.querySelectorAll('[data-town-focus]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const target = screen.querySelector(`[data-town-target="${btn.dataset.townFocus}"]`);
-        if (!target) return;
-        screen.querySelectorAll('.town-node').forEach((n) => n.classList.toggle('selected', n === btn));
-        target.classList.remove('town-flash');
-        void target.offsetWidth;
-        target.classList.add('town-flash');
-        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
+        app.townBuilding = btn.dataset.townFocus;
+        showMap('realm', true);
+        const panel = $('#town-panel-host .town-panel');
+        if (panel) {
+          const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+        }
+      });
+    });
+    screen.querySelectorAll('[data-town-close]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        app.townBuilding = null;
+        showMap('realm', true);
       });
     });
     screen.querySelectorAll('[data-upgrade]').forEach((btn) => {

@@ -1884,6 +1884,74 @@ code {
 /* --- town map hub ---------------------------------------------------------------- */
 .page-head-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .town-resources { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 12px; }
+.town-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin: 2px 0 12px;
+}
+.town-page-title h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: clamp(28px, 3.4vw, 38px);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--gold-2);
+}
+.town-page-title .kicker { margin: 0 0 2px; }
+.town-panel-hint {
+  padding: 14px 16px;
+  margin: 0 0 24px;
+  border: 1px dashed rgba(217, 178, 90, 0.28);
+  border-radius: 14px;
+  background: rgba(16, 13, 9, 0.55);
+}
+.town-panel {
+  margin: 0 0 24px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(217, 178, 90, 0.32);
+  background: linear-gradient(180deg, #1b1611, #13100c);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  animation: townPanelIn 0.18s ease-out;
+}
+.town-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.town-panel-head h2 {
+  margin: 2px 0 0;
+  font-family: var(--serif);
+  font-size: 24px;
+  letter-spacing: 0.02em;
+  color: var(--gold-2);
+}
+.town-panel-head .kicker { margin: 0; }
+.town-panel-close {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--line-2);
+  background: rgba(0, 0, 0, 0.25);
+  color: #e8dcc4;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+.town-panel-close:hover { border-color: var(--gold); color: var(--gold-2); }
+.town-panel-body { display: flex; flex-direction: column; gap: 8px; }
+.town-panel-body p { margin: 0; line-height: 1.45; }
+.town-panel .realm-grid { margin-bottom: 8px; }
+@keyframes townPanelIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
 .town-map-wrap {
   position: relative;
   margin: 0 0 24px;
@@ -2001,7 +2069,7 @@ code {
 }
 @media (prefers-reduced-motion: reduce) {
   .town-node { transition: none; }
-  .town-flash { animation: none; }
+  .town-flash, .town-panel { animation: none; }
 }
 
 /* --- story & chronicle ---------------------------------------------------------- */
