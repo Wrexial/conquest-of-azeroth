@@ -3025,7 +3025,7 @@ test('champion evolution: perfect boss at Link 100 upgrades the champion skill; 
 });
 
 test('minion recruitment: cleared acts unlock minions for Gold; each can be hired once at Link 10', () => {
-  assert.equal(MINION_RECRUITS.length, 8);
+  assert.equal(MINION_RECRUITS.length, 12);
   for (const m of MINION_RECRUITS) {
     assert.ok(BOSSES[m.id], `${m.id}: valid minion`);
     assert.ok(STAGE_BY_ID[m.unlockedBy], `${m.id}: unlock stage`);
@@ -3041,7 +3041,7 @@ test('minion recruitment: cleared acts unlock minions for Gold; each can be hire
   assert.equal(canRecruitMinion(save, 'ghoul'), false, 'needs icecrown');
 
   const info = minionRecruitInfo(save);
-  assert.equal(info.length, 8);
+  assert.equal(info.length, 12);
   assert.equal(info.find(r => r.id === 'flamewaker').unlocked, true);
   assert.equal(info.find(r => r.id === 'ghoul').unlocked, false);
 
@@ -3067,6 +3067,11 @@ test('minion recruitment: cleared acts unlock minions for Gold; each can be hire
   assert.equal(save.gold, 0);
   assert.equal(save.roster.abomination, MINION_RECRUIT_LINK);
   assert.equal(canRecruitMinion(save, 'frostwyrm'), false, 'needs frozen-necropolis');
+  save.cleared.push('the-nexus');
+  save.gold = MINION_RECRUIT_BY_ID.manawyrm.cost;
+  assert.equal(canRecruitMinion(save, 'manawyrm'), true);
+  assert.equal(recruitMinion(save, 'manawyrm'), true);
+  assert.equal(save.roster.manawyrm, MINION_RECRUIT_LINK);
 
   const clean = sanitise({ roster: { flamewaker: 10, patchwerk: 5 }, gold: 50 });
   assert.equal(clean.roster.flamewaker, 10);

@@ -17,7 +17,7 @@ learn the cycle and the realms fall in order.
   once and act once per turn (attack, Boss Skill on cooldown, or a champion's one-use skill).
 - **A readable seven-element cycle** — Fire → Frost → Storm → Iron → Holy → Fel → Shadow
   → Fire. Hit the element you beat for **+35%**; the one that beats you deals **−25%**.
-- **39 bosses you can field** (3 starters, all 28 act masters and 8 recruitable minions),
+- **43 bosses you can field** (3 starters, all 28 act masters and 12 recruitable minions),
   plus 21 enemy-only commanders including the solo **Fel Reaver** world boss — each with
   its own stats and signature skill: plus-shape blasts, piercing beams and lines, **cone**
   sweeps, self-centred auras, **knockback**, **pull**, and **drain** (Illidan's Shear
@@ -25,7 +25,7 @@ learn the cycle and the realms fall in order.
 - **Deep status play** — Slowed, **Burning** (damage over time; Fire bosses are immune),
   **Silenced** (no skills), **Vulnerable** (+25% damage taken), Shields, Rally and Windstep,
   all shown with remaining turns on the unit cards.
-- **Hand-drawn portraits for every unit** — 60 original SVG illustrations (bosses,
+- **Hand-drawn portraits for every unit** — 64 original SVG illustrations (bosses,
   pre-fight commanders and minions), drawn as element-tinted circular tokens on the war
   map, in the warband picker, on the battle board and in the turn order.
 - **Visual themes & effects** — each act has its own battlefield palette and ambient
@@ -102,7 +102,7 @@ learn the cycle and the realms fall in order.
 - **Navbar pages, no map popups** — the sticky topbar is now the single navigation:
   **Campaign** (`#/map`), **Warband** (`#/warband`), **Challenges** (`#/challenges`, split into
   **Daily**, **Side trials**, **Endless** and **World Boss** sub-tabs),
-  **Realm** (`#/realm`), **Market** (`#/market`), **Codex** (`#/codex`),
+  **Town** (`#/realm`), **Market** (`#/market`), **Codex** (`#/codex`),
   **Chronicle** (`#/chronicle`), **Medals** (`#/medals`, with live earned count) and
   **Help** (`#/help`). Former popups are now dedicated pages with their own headers and
   a `← Campaign` link; the campaign header keeps only the Continue CTA, resources and
@@ -122,7 +122,7 @@ learn the cycle and the realms fall in order.
 - **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
   completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
   Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
-- **Boss Codex** — open it from the top navbar to browse all 60 units (39 recruitable + 21
+- **Boss Codex** — open it from the top navbar to browse all 64 units (43 recruitable + 21
   enemy-only commanders including the Fel Reaver world boss): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
@@ -139,11 +139,13 @@ learn the cycle and the realms fall in order.
   champion has a **perfect boss** they evolve with at Link 100 (stronger Rally/Bulwark/
   Windstep/Mend). Bosses **evolve at Link 50** (+8% HP/ATK) before **Ascension at Link 100**.
 - **Recruit minions** — cleared acts make their lesser minions (Flamewaker, Ghoul, Cultist,
-  Stormcaller, Abomination, Frost Wyrm, Val’kyr, Felguard) hireable for Gold in Market,
-  joining at Link 10%; they gain Link, XP, levels, relics and training like any other boss.
-  Minions marked **RECRUIT** can also be won for free by defeating them during a victorious
-  campaign battle (Act 1 Flamewaker, Act 2 Ghoul, Act 3 Cultist, Act 5 Stormcaller, Act 22
-  Abomination, Act 25 Frost Wyrm, Act 27 Val’kyr, Act 28 Felguard).
+  Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination,
+  Frost Wyrm, Val’kyr, Felguard) hireable for Gold in Market, joining at Link 10%; they gain
+  Link, XP, levels, relics and training like any other boss. Minions marked **RECRUIT** can
+  also be won for free by defeating them during a victorious campaign battle (Act 1
+  Flamewaker, Act 2 Ghoul, Act 3 Cultist, Act 5 Stormcaller, Act 11 Blackwing Whelp, Act 12
+  Scarlet Crusader, Act 13 Nerubian Ambusher, Act 16 Mana Wyrm, Act 22 Abomination, Act 25
+  Frost Wyrm, Act 27 Val’kyr, Act 28 Felguard).
 - **Held items** — buy six items with Gold in **Market**, equip one per boss on
   the warband picker, and they are consumed at battle start: **Potion** (auto-heal 25),
   **Guard Charm** (15 Shield), **Omni Booster** (+3 ATK/DEF), **Full Restore** (heal 40
@@ -160,8 +162,12 @@ learn the cycle and the realms fall in order.
   trial victory), buy Produce directly, and hire minions/items. Manage **Training Grounds**
   (spend Produce to train, Gold to Rest for Energy) and **Champions** on the **Warband**
   page alongside your roster.
-- **Realm upgrades** — victories earn **Renown** (first clears, replays, +bonus on Heroic);
-  spend it on the war map for a **Forge** (+1 ATK/level to every boss), **Bastion**
+- **Town map & realm upgrades** — the **Town** tab (`#/realm`) is an illustrated map of
+  your realm: click **Forge**, **Bastion**, **Shrine** or the **Realm Courtyard** to jump
+  straight to their management panels, or click **Bazaar**, **Farmstead**, **Training
+  Grounds** and **Champions Hall** to open their pages — every building shows its live
+  level, cost or stock at a glance. Victories earn **Renown** (first clears, replays,
+  +bonus on Heroic); spend it on a **Forge** (+1 ATK/level to every boss), **Bastion**
   (+4 max HP/level) and **Shrine** (+2 Link per win/level), each up to level 3.
 - **Ascension** — a boss at **Link 100** awakens: +10% HP/ATK, +15% Boss Skill power,
   −1 Boss Skill cooldown, a gold medallion and a halo on the battlefield (stacks with relics).
@@ -197,7 +203,7 @@ learn the cycle and the realms fall in order.
    rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on
    it blocks it. If your warband falls, the act is lost (nothing is lost but time; your
    squad selection is kept).
-4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown in **Market**, the **Warband** page (Training Grounds) and **Realm**.
+4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown in **Market**, the **Warband** page (Training Grounds) and the **Town** map.
 
 **Selected / inspected unit panels:** active and hovered/clicked units show a full
 breakdown — HP + shield, statuses with plain-language explanations, effective stats,
@@ -234,7 +240,7 @@ rules refresher lives behind the **How to play** button.
 |---|---|---|
 | ![Warband](docs/screenshots/warband.png) | ![Ulduar](docs/screenshots/ulduar.png) | ![Victory](docs/screenshots/victory.png) |
 
-The whole unit roster (60 original SVG portraits):
+The whole unit roster (64 original SVG portraits):
 
 ![Portraits](docs/screenshots/portraits.png)
 
@@ -281,7 +287,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        60 original SVG portraits (bosses, pre-fight commanders, minions)
+assets/portraits/        64 original SVG portraits (bosses, pre-fight commanders, minions)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -302,7 +308,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.51 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.52 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

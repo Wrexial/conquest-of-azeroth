@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.51';
+export const GAME_VERSION = '0.52';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -530,6 +530,34 @@ export const BOSSES = {
     skill: { name: 'Legion Strike', cd: 3, shape: 'single', range: 1, power: 1.6,
       desc: 'Cleaves one adjacent enemy for 160% ATK.' },
   },
+  blackwhelp: {
+    id: 'blackwhelp', name: 'Blackwing Whelp', epithet: 'Hatchling of Blackrock', type: 'fire',
+    hp: 28, atk: 12, def: 5, spd: 10, move: 3, range: 2,
+    blurb: 'A cinder-scaled whelp that already knows how to breathe fire.',
+    skill: { name: 'Cinder Breath', cd: 3, shape: 'cone', length: 2, power: 1.3, burn: { dmg: 5, turns: 2 },
+      desc: 'Breathes a 2-tile cone for 130% ATK and sets enemies Burning (5 × 2 turns). Fire bosses cannot burn.' },
+  },
+  crusader: {
+    id: 'crusader', name: 'Scarlet Crusader', epithet: 'Zealot of the Flame', type: 'holy',
+    hp: 34, atk: 13, def: 8, spd: 9, move: 3, range: 1,
+    blurb: 'A sworn blade of the Scarlet Crusade who never questions an order.',
+    skill: { name: 'Crusader Strike', cd: 3, shape: 'single', range: 1, power: 1.55,
+      desc: 'Strikes one adjacent enemy for 155% ATK.' },
+  },
+  nerubian: {
+    id: 'nerubian', name: 'Nerubian Ambusher', epithet: 'Crypt Stalker', type: 'iron',
+    hp: 34, atk: 12, def: 8, spd: 11, move: 4, range: 1,
+    blurb: 'It skitters along the ceiling, spinning webs before it strikes.',
+    skill: { name: 'Web Spray', cd: 3, shape: 'cone', length: 2, power: 1.25, slow: true,
+      desc: 'Sprays a 2-tile cone of webbing for 125% ATK and Slows enemies hit.' },
+  },
+  manawyrm: {
+    id: 'manawyrm', name: 'Mana Wyrm', epithet: 'Arcane Feeder', type: 'storm',
+    hp: 26, atk: 12, def: 4, spd: 11, move: 3, range: 2,
+    blurb: 'A drifting serpent drawn to every spark of magic on the battlefield.',
+    skill: { name: 'Arcane Breath', cd: 3, shape: 'line', length: 3, power: 1.3, silence: 1,
+      desc: 'Fires a 3-tile line of arcane breath for 130% ATK and Silences enemies hit for 1 turn.' },
+  },
 };
 
 // Which bosses start in the player's roster, and which are earned by clearing stages.
@@ -544,6 +572,10 @@ export const MINION_RECRUITS = [
   { id: 'ghoul', unlockedBy: 'icecrown', cost: 40 },
   { id: 'cultist', unlockedBy: 'icecrown', cost: 45 },
   { id: 'stormcaller', unlockedBy: 'four-winds', cost: 50 },
+  { id: 'blackwhelp', unlockedBy: 'blackrock-foundry', cost: 42 },
+  { id: 'crusader', unlockedBy: 'scarlet-monastery', cost: 45 },
+  { id: 'nerubian', unlockedBy: 'naxxramas', cost: 48 },
+  { id: 'manawyrm', unlockedBy: 'the-nexus', cost: 52 },
   { id: 'abomination', unlockedBy: 'bastion-of-twilight', cost: 50 },
   { id: 'frostwyrm', unlockedBy: 'frozen-necropolis', cost: 55 },
   { id: 'valkyr', unlockedBy: 'silver-hand', cost: 60 },
@@ -1144,7 +1176,7 @@ export const STAGES = [
       { boss: 'blackhand', x: 8, y: 1, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'flamewaker', x: 8, y: 5 },
-      { boss: 'ghoul', x: 7, y: 6 },
+      { boss: 'blackwhelp', x: 7, y: 6, recruit: true },
     ],
     events: [
       { round: 3, type: 'terrain', tiles: [[3, 4], [6, 4]], to: 'lava',
@@ -1179,7 +1211,7 @@ export const STAGES = [
       { boss: 'whitemane', x: 8, y: 2, isBoss: true },
       { boss: 'cultist', x: 7, y: 4 },
       { boss: 'ghoul', x: 8, y: 6 },
-      { boss: 'cultist', x: 6, y: 2 },
+      { boss: 'crusader', x: 6, y: 2, recruit: true },
     ],
   },
   {
@@ -1209,7 +1241,7 @@ export const STAGES = [
     enemies: [
       { boss: 'sapphiron', x: 8, y: 2, isBoss: true },
       { boss: 'ghoul', x: 7, y: 4 },
-      { boss: 'ghoul', x: 8, y: 6 },
+      { boss: 'nerubian', x: 8, y: 6, recruit: true },
       { boss: 'cultist', x: 6, y: 1 },
     ],
   },
@@ -1302,7 +1334,7 @@ export const STAGES = [
     enemies: [
       { boss: 'malygos', x: 8, y: 3, isBoss: true },
       { boss: 'cultist', x: 5, y: 1 },
-      { boss: 'stormcaller', x: 7, y: 6 },
+      { boss: 'manawyrm', x: 7, y: 6, recruit: true },
       { boss: 'cultist', x: 6, y: 4 },
     ],
   },

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Nerubian Ambusher">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#2a4a64"/>
+      <stop offset="1" stop-color="#0a1420"/>
+    </radialGradient>
+    <linearGradient id="carapace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a9ec4"/>
+      <stop offset=".55" stop-color="#3e5a7a"/>
+      <stop offset="1" stop-color="#182a40"/>
+    </linearGradient>
+    <linearGradient id="under" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8d0b8"/>
+      <stop offset="1" stop-color="#7a7058"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#8fd4ff" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#8fd4ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <ellipse cx="50" cy="94" rx="48" ry="26" fill="url(#glow)"/>
+  <!-- thick spider legs -->
+  <g stroke="#0a1420" stroke-width="1.4" stroke-linejoin="round" fill="url(#carapace)">
+    <path d="M28 70 L 10 54 L 4 72 L 16 78 Z"/>
+    <path d="M30 78 L 8 82 L 12 94 L 28 90 Z"/>
+    <path d="M72 70 L 90 54 L 96 72 L 84 78 Z"/>
+    <path d="M70 78 L 92 82 L 88 94 L 72 90 Z"/>
+  </g>
+  <g stroke="#0a1420" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- hunched carapace -->
+    <path d="M22 76 C 20 52 30 30 50 26 C 70 30 80 52 78 76 L 68 88 L 32 88 Z" fill="url(#carapace)"/>
+    <!-- armoured plates -->
+    <path d="M30 48 C 38 40 62 40 70 48 M 26 60 C 38 52 62 52 74 60 M 28 72 C 40 66 60 66 72 72" fill="none" stroke="#a8c8e8" stroke-width="1.4"/>
+    <!-- head -->
+    <path d="M36 44 C 36 32 42 24 50 24 C 58 24 64 32 64 44 L 61 54 C 55 60 45 60 39 54 Z" fill="url(#carapace)"/>
+    <!-- cluster of cold eyes -->
+    <circle cx="42" cy="38" r="3.2" fill="#9fe4ff" stroke="none"/>
+    <circle cx="50" cy="34" r="3.6" fill="#c8f4ff" stroke="none"/>
+    <circle cx="58" cy="38" r="3.2" fill="#9fe4ff" stroke="none"/>
+    <circle cx="46" cy="45" r="2.4" fill="#9fe4ff" stroke="none"/>
+    <circle cx="54" cy="45" r="2.4" fill="#9fe4ff" stroke="none"/>
+    <circle cx="50" cy="38" r="9" fill="#8fd4ff" opacity=".16" stroke="none"/>
+    <!-- mandibles -->
+    <path d="M40 52 C 36 58 34 66 36 72 C 40 66 42 60 44 54 Z" fill="url(#under)"/>
+    <path d="M60 52 C 64 58 66 66 64 72 C 60 66 58 60 56 54 Z" fill="url(#under)"/>
+    <path d="M44 56 L 48 60 L 50 55 L 52 60 L 56 56" fill="none" stroke="#182a40" stroke-width="1.3"/>
+    <!-- web strands -->
+    <path d="M12 30 C 24 26 30 34 34 44 M 88 30 C 76 26 70 34 66 44" fill="none" stroke="#d8f2ff" stroke-width="1.1" opacity=".6"/>
+  </g>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

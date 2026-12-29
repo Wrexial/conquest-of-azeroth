@@ -142,7 +142,10 @@ function showMarket() {
         <h1>Market</h1>
         <p class="lede">Spend Gold on farm plots, held items and minion contracts. Train and rest your bosses on the Warband page.</p>
       </div>
-      <a class="btn ghost small" href="#/map">← Campaign</a>
+      <div class="page-head-actions">
+        <a class="btn ghost small" href="#/realm">← Town map</a>
+        <a class="btn ghost small" href="#/map">← Campaign</a>
+      </div>
     </div>
     <div class="page-card market-card">
     <div class="market-res">
@@ -203,8 +206,8 @@ function helpBodyHtml() {
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market</b> in the top bar to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP on the <b>Warband</b> page.</li>
-      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Abomination, Frost Wyrm, Val'kyr, Felguard) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
-      <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> on the war map: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination, Frost Wyrm, Val'kyr, Felguard) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
+      <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on your town map's upgrades (Town in the top bar): the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> in the town's Realm Courtyard: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
       <li><b>Boss Rush.</b> After clearing The Dragon Soul, enter the Boss Rush: every act master returns one after another in a single battle with no healing between bosses. Each defeated boss pays Gold and XP; clearing all ${BOSSRUSH_TOTAL} awards +5 Renown.</li>
@@ -779,7 +782,7 @@ function buildingGridHtml(save) {
     const affordable = cost !== null && (save.renown || 0) >= cost;
     const pips = Array.from({ length: b.maxLevel }, (_, i) => `<span class="pip ${i < lvl ? 'on' : ''}"></span>`).join('');
     const now = lvl > 0 ? `+${lvl * b.per} ${b.stat}` : 'No bonus yet';
-    return `<article class="building-card ${lvl > 0 ? 'built' : ''}">
+    return `<article class="building-card ${lvl > 0 ? 'built' : ''}" id="town-card-${b.id}" data-town-target="${b.id}">
         <div class="b-head"><h3>${esc(b.name)}</h3><div class="b-pips" aria-label="Level ${lvl} of ${b.maxLevel}">${pips}</div></div>
         <p class="muted small">${esc(b.desc)}</p>
         <div class="b-foot">
@@ -804,6 +807,146 @@ function realmFacilitiesHtml(save) {
         ${cleared ? `<select data-realm-facility="${st.id}" aria-label="Kingdom facility for ${esc(st.name)}">${options}</select>` : '<p class="muted small">Clear this act to commission a facility.</p>'}
       </article>`;
     }).join('')}</div>`;
+}
+
+function townMapHtml(save) {
+  const lvlOf = (id) => Save.buildingLevel(save, id);
+  const buildingNode = (id, posClass, icon, tone) => {
+    const def = BUILDINGS.find((b) => b.id === id);
+    if (!def) return '';
+    const lvl = lvlOf(id);
+    const cost = Save.buildingCost(save, id);
+    const meta = cost === null
+      ? `Maxed · +${lvl * def.per} ${def.stat}`
+      : lvl > 0 ? `+${lvl * def.per} ${def.stat} · next ${cost} Renown` : `Upgrade · ${cost} Renown`;
+    return `<button type="button" class="town-node town-node-${posClass} town-tone-${tone}" data-town-focus="${id}" aria-controls="town-card-${id}">
+      <span class="town-node-icon" aria-hidden="true">${icon}</span>
+      <span class="town-node-body"><b>${esc(def.name)}</b><em>Lv ${lvl} / ${def.maxLevel}</em><small>${esc(meta)}</small></span>
+    </button>`;
+  };
+  const boundMinions = MINION_RECRUITS.filter((m) => m.id in save.roster).length;
+  const facilityCount = STAGES.filter((st) => save.cleared.includes(st.id) && save.realmFacilities && save.realmFacilities[st.id]).length;
+  const plots = save.farm || 0;
+  const nodes = [
+    buildingNode('forge', 'forge', '⚒', 'fire'),
+    buildingNode('bastion', 'bastion', '🛡', 'iron'),
+    buildingNode('shrine', 'shrine', '✦', 'holy'),
+    `<a class="town-node town-node-champions town-tone-gold" href="#/warband" aria-label="Open Champions Hall on the Warband page">
+      <span class="town-node-icon" aria-hidden="true">★</span>
+      <span class="town-node-body"><b>Champions Hall</b><em>${CHAMPIONS.length} champions</em><small>Ranks 1–5 · perfect links</small></span>
+    </a>`,
+    `<a class="town-node town-node-training town-tone-storm" href="#/warband" aria-label="Open Training Grounds on the Warband page">
+      <span class="town-node-icon" aria-hidden="true">⚔</span>
+      <span class="town-node-body"><b>Training Grounds</b><em>${Save.rosterIds(save).length} bosses</em><small>Train with Produce · Rest for Energy</small></span>
+    </a>`,
+    `<button type="button" class="town-node town-node-courtyard town-tone-fel" data-town-focus="facilities" aria-controls="town-card-facilities">
+      <span class="town-node-icon" aria-hidden="true">🏰</span>
+      <span class="town-node-body"><b>Realm Courtyard</b><em>${save.cleared.length} / ${STAGES.length} acts</em><small>${facilityCount} facilit${facilityCount === 1 ? 'y' : 'ies'} commissioned</small></span>
+    </button>`,
+    `<a class="town-node town-node-bazaar town-tone-gold" href="#/market" aria-label="Open the Bazaar and Market shop">
+      <span class="town-node-icon" aria-hidden="true">🛒</span>
+      <span class="town-node-body"><b>Bazaar</b><em>${ITEMS.length} items · ${MINION_RECRUITS.length} contracts</em><small>${boundMinions} minions bound · shop</small></span>
+    </a>`,
+    `<a class="town-node town-node-farmstead town-tone-green" href="#/market" aria-label="Open the Farmstead in the Market">
+      <span class="town-node-icon" aria-hidden="true">🌾</span>
+      <span class="town-node-body"><b>Farmstead</b><em>${plots} / ${FARM_PLOTS_MAX} plots</em><small>+${plots * PRODUCE_PER_PLOT} Produce per win</small></span>
+    </a>`,
+  ].join('');
+  return `<div class="town-map-wrap">
+    <div class="town-map-head">
+      <span class="kicker">Town map</span>
+      <span class="muted small">Click a building to manage it — the Bazaar, Farmstead, Training Grounds and Champions Hall open their full pages.</span>
+    </div>
+    <div class="town-map" role="group" aria-label="Town map of your realm">
+      <svg class="town-map-art" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="townGround" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#16241c"/>
+            <stop offset=".55" stop-color="#1d2a1c"/>
+            <stop offset="1" stop-color="#14180f"/>
+          </linearGradient>
+          <linearGradient id="townRiver" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#3f86a8"/>
+            <stop offset="1" stop-color="#1c4a68"/>
+          </linearGradient>
+          <radialGradient id="townPlaza" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#f0c866" stop-opacity=".22"/>
+            <stop offset="1" stop-color="#f0c866" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="townForgeGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#ff7a2a" stop-opacity=".34"/>
+            <stop offset="1" stop-color="#ff7a2a" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="townShrineGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#ffe9a8" stop-opacity=".26"/>
+            <stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="townCourtGlow" cx="50%" cy="50%" r="50%">
+            <stop offset="0" stop-color="#62d96b" stop-opacity=".24"/>
+            <stop offset="1" stop-color="#62d96b" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <rect width="1000" height="560" fill="url(#townGround)"/>
+        <!-- distant mountains -->
+        <path d="M0 158 L 112 74 L 214 138 L 322 52 L 438 146 L 548 86 L 670 156 L 792 62 L 908 134 L 1000 92 L 1000 238 L 0 238 Z" fill="#101c18" opacity=".85"/>
+        <path d="M112 74 L 132 118 L 112 112 L 94 120 Z M 322 52 L 346 104 L 322 96 L 300 106 Z M 792 62 L 814 110 L 792 102 L 770 112 Z" fill="#2a3a34" opacity=".8"/>
+        <!-- river -->
+        <path d="M706 0 C 664 96 782 174 724 276 C 682 348 762 438 742 560 L 806 560 C 828 448 736 360 796 278 C 844 198 724 102 764 0 Z" fill="url(#townRiver)" opacity=".72"/>
+        <path d="M736 28 C 706 104 792 172 750 270 C 716 342 776 434 762 540" fill="none" stroke="#9fe4ff" stroke-width="2" opacity=".3"/>
+        <!-- fields -->
+        <g transform="translate(640 372)" opacity=".55">
+          <rect width="214" height="128" rx="12" fill="#3c5a2a"/>
+          <path d="M14 22 H200 M14 50 H200 M14 78 H200 M14 106 H200" stroke="#8aa852" stroke-width="4" opacity=".65"/>
+        </g>
+        <!-- forests -->
+        <g fill="#1c3a28" opacity=".85">
+          <circle cx="46" cy="470" r="24"/><circle cx="82" cy="486" r="18"/><circle cx="28" cy="506" r="16"/>
+          <circle cx="560" cy="492" r="20"/><circle cx="596" cy="508" r="15"/>
+          <circle cx="930" cy="468" r="22"/><circle cx="958" cy="494" r="16"/>
+        </g>
+        <g fill="#2e5c3a" opacity=".7">
+          <circle cx="46" cy="458" r="14"/><circle cx="82" cy="474" r="10"/><circle cx="930" cy="456" r="12"/>
+        </g>
+        <!-- roads -->
+        <g stroke="#d8b878" stroke-width="12" opacity=".14" fill="none" stroke-linecap="round">
+          <path d="M140 112 Q 280 190 420 78"/>
+          <path d="M420 78 Q 580 56 720 112"/>
+          <path d="M140 112 Q 240 230 390 260"/>
+          <path d="M390 260 Q 560 290 690 250"/>
+          <path d="M120 270 Q 180 330 220 420"/>
+          <path d="M220 420 Q 380 440 560 420"/>
+          <path d="M690 260 Q 630 330 560 420"/>
+          <path d="M390 260 Q 410 330 400 400"/>
+        </g>
+        <!-- central plaza -->
+        <ellipse cx="400" cy="268" rx="150" ry="78" fill="url(#townPlaza)"/>
+        <ellipse cx="400" cy="268" rx="128" ry="62" fill="none" stroke="#d8b878" stroke-width="2" stroke-dasharray="7 9" opacity=".3"/>
+        <!-- district glows -->
+        <circle cx="140" cy="112" r="86" fill="url(#townForgeGlow)"/>
+        <circle cx="720" cy="112" r="86" fill="url(#townShrineGlow)"/>
+        <circle cx="710" cy="276" r="80" fill="url(#townCourtGlow)"/>
+        <!-- town wall -->
+        <path d="M0 508 H1000 V560 H0 Z" fill="#1a1611"/>
+        <path d="M0 508 H1000" stroke="#6a5a3a" stroke-width="4"/>
+        <g fill="#1a1611">
+          <rect x="18" y="488" width="52" height="30"/><rect x="118" y="488" width="52" height="30"/>
+          <rect x="218" y="488" width="52" height="30"/><rect x="318" y="488" width="52" height="30"/>
+          <rect x="418" y="488" width="52" height="30"/><rect x="518" y="488" width="52" height="30"/>
+          <rect x="618" y="488" width="52" height="30"/><rect x="718" y="488" width="52" height="30"/>
+          <rect x="818" y="488" width="52" height="30"/><rect x="918" y="488" width="52" height="30"/>
+        </g>
+        <path d="M444 508 H556 V548 H444 Z" fill="#241d14" stroke="#d8b878" stroke-width="2" opacity=".8"/>
+        <path d="M470 548 V520 Q500 500 530 520 V548 Z" fill="#0c0a07" opacity=".8"/>
+        <!-- compass rose -->
+        <g transform="translate(928 60)" opacity=".55" stroke="#f0d68a" stroke-width="1.5" fill="none">
+          <circle r="24"/><path d="M0 -30 L 6 -6 L 0 0 L -6 -6 Z" fill="#f0d68a"/>
+          <path d="M0 30 L 6 6 L 0 0 L -6 6 Z"/><path d="M30 0 L 6 6 L 0 0 L 6 -6 Z"/><path d="M-30 0 L -6 6 L 0 0 L -6 -6 Z"/>
+          <text x="-4" y="-32" fill="#f0d68a" stroke="none" font-size="11" font-family="Georgia, serif">N</text>
+        </g>
+      </svg>
+      ${nodes}
+    </div>
+  </div>`;
 }
 
 const CHALLENGE_TABS = ['daily', 'trials', 'endless', 'worldboss'];
@@ -903,11 +1046,19 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     body = `${tabsHtml}<div class="challenge-tab-panel" role="tabpanel">${panels[challengeTab]}</div>`;
   } else if (section === 'realm') {
     body = `
-    <p class="muted small">Available: <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span></p>
-    <h3 class="modal-subhead">Realm upgrades <span class="muted small">— permanent bonuses from Renown</span></h3>
+    <div class="town-resources">
+      <span class="muted small">Available</span>
+      <span class="renown-tag">Renown ${save.renown || 0}</span>
+      <span class="gold-tag">Gold ${save.gold || 0}</span>
+      <span class="produce-tag">Produce ${save.produce || 0}</span>
+    </div>
+    ${townMapHtml(save)}
+    <h3 class="modal-subhead">Town upgrades <span class="muted small">— permanent bonuses from Renown</span></h3>
     ${buildingGridHtml(save)}
-    <h3 class="modal-subhead">Kingdom facilities <span class="muted small">— each cleared act commissions one facility</span></h3>
-    ${realmFacilitiesHtml(save)}`;
+    <div id="town-card-facilities" data-town-target="facilities" class="town-facilities-block">
+      <h3 class="modal-subhead">Kingdom facilities <span class="muted small">— each cleared act commissions one facility</span></h3>
+      ${realmFacilitiesHtml(save)}
+    </div>`;
   }
   const sectionHead = {
     warband: {
@@ -921,9 +1072,9 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
       lede: 'Optional modes, separate from the campaign acts — daily trials, side trials, the World Boss solo duel, the Endless Gauntlet and Boss Rush.',
     },
     realm: {
-      kicker: 'Conquest of Azeroth',
-      title: 'Realm Management',
-      lede: 'Spend Renown on permanent realm upgrades and commission one kingdom facility per cleared act.',
+      kicker: 'Realm management',
+      title: 'Town',
+      lede: 'A living map of your realm — click any building to manage upgrades, shop, farming, training, champions and kingdom facilities.',
     },
   }[section];
   const baseHead = section === 'campaign'
@@ -967,6 +1118,18 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
         app.save.difficulty = id;
         Save.persistSave(app.save);
         showMap('campaign', true);
+      });
+    });
+    screen.querySelectorAll('[data-town-focus]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = screen.querySelector(`[data-town-target="${btn.dataset.townFocus}"]`);
+        if (!target) return;
+        screen.querySelectorAll('.town-node').forEach((n) => n.classList.toggle('selected', n === btn));
+        target.classList.remove('town-flash');
+        void target.offsetWidth;
+        target.classList.add('town-flash');
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
       });
     });
     screen.querySelectorAll('[data-upgrade]').forEach((btn) => {

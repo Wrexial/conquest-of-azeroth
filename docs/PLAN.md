@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.51 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.52 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -163,8 +163,10 @@ Fire → Frost → Storm → Iron → Holy → Fel → Shadow → Fire
 **Lesser bosses (recruitable minions):** Flamewaker (Fire, ranged caster), Cultist
 (Shadow, ranged), Ghoul (Iron, fast melee), Stormcaller (Storm, ranged; Chain Lightning —
 line 3, 125%, applies Vulnerable +25% for 2 turns), Abomination (Shadow, Flesh Hook pull),
-Frost Wyrm (Frost, Rimefire slow), Val'kyr (Holy, Radiant Lance silence) and Felguard
-(Fel, melee bruiser).
+Frost Wyrm (Frost, Rimefire slow), Val'kyr (Holy, Radiant Lance silence), Felguard
+(Fel, melee bruiser), Blackwing Whelp (Fire, Cinder Breath burn), Scarlet Crusader (Holy,
+Crusader Strike), Nerubian Ambusher (Iron, Web Spray slow) and Mana Wyrm (Storm, Arcane
+Breath silence).
 
 **Champions** (assigned per battle, one boss each): Kaelen *Rally* (+30% ATK, 2 turns),
 Brenna *Bulwark* (10-point shield), Sable *Windstep* (+2 Move, 1 turn), Oren *Mend*
@@ -210,14 +212,14 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.51 — shipped)
+## 5. Scope (v0.52 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
   distinct enemy compositions, escalating power and all objectives (rout, assassinate,
   survive, capture, plus trial escape/protect). Every element appears on the enemy side,
   and every act after the first ships with an owned counter to its host (enforced by tests).
-- 39 recruitable bosses (3 starters + 28 act rewards + 8 minions) plus enemy-only
+- 43 recruitable bosses (3 starters + 28 act rewards + 12 minions) plus enemy-only
   commanders (including the solo World Boss Fel Reaver), 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
   self, line, cone), 7 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
   Brand, Dawn), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
@@ -243,7 +245,7 @@ reproducible and testable.
 - War map, warband picker (boss + champion, unique champions), battle screen with
   canvas board, targeting overlays, AoE preview, damage floaties, hover inspection,
   turn-order queue and battle log, victory/defeat overlays with rewards.
-- **Original SVG portraits for all 60 units**, used in every medallion across the UI and
+- **Original SVG portraits for all 64 units**, used in every medallion across the UI and
   as clipped circular tokens on the battle canvas (with an initial-letter fallback).
 - **Undo move** before acting, and a persistent **Speed (2.5×)** toggle for enemy turns.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
@@ -338,6 +340,23 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.52 — Illustrated town map & 4 more recruitable minions**
+- **Town map hub**: the Town tab (`#/realm`, nav label **Town**) opens with an original
+  illustrated SVG town map and 8 clickable building nodes showing live values: **Forge**,
+  **Bastion**, **Shrine** and **Realm Courtyard** jump to and flash their management
+  panels; **Bazaar**, **Farmstead**, **Training Grounds** and **Champions Hall** open the
+  Market/Warband pages. Existing upgrade cards and all 28 kingdom-facility selectors stay
+  in place below the map; responsive layout collapses nodes into a grid on phones and
+  respects reduced motion.
+- **4 more recruitable minions** (total 12): **Blackwing Whelp** (Fire, Cinder Breath
+  burn), **Scarlet Crusader** (Holy, Crusader Strike), **Nerubian Ambusher** (Iron, Web
+  Spray slow) and **Mana Wyrm** (Storm, Arcane Breath silence), each with an original SVG
+  portrait, Market contract and free RECRUIT target in Acts 11, 12, 13 and 16
+  respectively. Roster grows to **43 recruitable bosses / 64 units**; Gauntlet minion pool
+  includes all 12.
+- Tests **129/129**, balance **28/28**, smoke green (64 codex entries, 12 minion contracts,
+  8 town-map buildings with focus behaviour verified). Docs updated to v0.52.
 
 **Shipped in v0.51 — Challenge navigation fix & 4 more recruitable minions**
 - **Challenge modes now return to their own Challenges sub-tab**: side-trial battles
@@ -947,7 +966,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.51**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.52**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

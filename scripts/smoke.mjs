@@ -311,11 +311,15 @@ async function main() {
     await cdp.eval(`document.querySelector('.top-nav a[href="#/realm"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .building-card')`), 3000, 'realm tab');
     await sleep(200);
-    const bld = await cdp.eval(`({ cards: document.querySelectorAll('.map-realm .building-card').length, buttons: document.querySelectorAll('.map-realm [data-upgrade]').length, disabled: [...document.querySelectorAll('.map-realm [data-upgrade]')].filter(b => b.disabled).length, renown: document.querySelector('.map-realm .renown-tag')?.innerText || '', facilities: document.querySelectorAll('.map-realm .realm-card').length })`);
-    if (bld.cards !== 3 || bld.buttons !== 3 || bld.disabled !== 3 || !/Renown 0/.test(bld.renown) || bld.facilities !== 28) {
+    const bld = await cdp.eval(`({ cards: document.querySelectorAll('.map-realm .building-card').length, buttons: document.querySelectorAll('.map-realm [data-upgrade]').length, disabled: [...document.querySelectorAll('.map-realm [data-upgrade]')].filter(b => b.disabled).length, renown: document.querySelector('.map-realm .renown-tag')?.innerText || '', facilities: document.querySelectorAll('.map-realm .realm-card').length, townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, townTitle: document.querySelector('.map-realm h1')?.innerText || '' })`);
+    if (bld.cards !== 3 || bld.buttons !== 3 || bld.disabled !== 3 || !/Renown 0/.test(bld.renown) || bld.facilities !== 28 || bld.townNodes !== 8 || bld.townLinks !== 4 || bld.townButtons !== 4 || bld.townTitle !== 'Town') {
       throw new Error(`realm tab wrong on fresh map: ${JSON.stringify(bld)}`);
     }
-    log('   realm: 3 upgrades locked (0 Renown), 28 kingdom facilities all locked');
+    await cdp.eval(`document.querySelector('.map-realm [data-town-focus="forge"]').click()`);
+    await sleep(120);
+    const townFocus = await cdp.eval(`({ flash: !!document.querySelector('.map-realm [data-town-target="forge"]')?.classList.contains('town-flash'), selected: document.querySelector('.map-realm .town-node.selected')?.dataset.townFocus || '' })`);
+    if (!townFocus.flash || townFocus.selected !== 'forge') throw new Error(`town map focus failed: ${JSON.stringify(townFocus)}`);
+    log('   town: 8 map buildings (4 focus, 4 pages), 3 upgrades locked, 28 kingdom facilities locked');
     await shot('01d-realm');
 
     // Back to the campaign tab for the remaining modal checks.
@@ -346,12 +350,12 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.codex-page')`), 3000, 'codex page');
     await sleep(250);
     const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-page h1')?.textContent || '', active: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-    if (codex.cards !== 60 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== 'codex') {
+    if (codex.cards !== 64 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== 'codex') {
       throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
     }
-    await checkPortraits('codex', 60);
+    await checkPortraits('codex', 64);
     await shot('02b-codex');
-    log('   codex: 60 entries, 3 bound on a fresh save');
+    log('   codex: 64 entries, 3 bound on a fresh save');
 
     // Chronicle page from the navbar.
     log('2c. Chronicle');
@@ -722,10 +726,10 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-page .market-card')`), 3000, 'market page');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.market-page h1')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length, champions: document.querySelectorAll('.champ-rank-row').length })`);
-      if (marketUi.title !== 'Market' || marketUi.train !== 0 || marketUi.rests !== 0 || marketUi.champions !== 0 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 8) {
+      if (marketUi.title !== 'Market' || marketUi.train !== 0 || marketUi.rests !== 0 || marketUi.champions !== 0 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 12) {
         throw new Error(`market page wrong: ${JSON.stringify(marketUi)}`);
       }
-      log('   market: farm, 6 items, 8 minion contracts; training/champions moved out');
+      log('   market: farm, 6 items, 12 minion contracts; training/champions moved out');
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
       await sleep(180);
       await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
