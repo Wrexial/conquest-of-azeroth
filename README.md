@@ -43,13 +43,12 @@ learn the cycle and the realms fall in order.
   rubble slows you down, deep **water** blocks movement and knockback while beams and
   ranged attacks still fly across it, **high ground** gives +25% damage, and **cracked
   walls** (20 HP) block movement and LOS until you smash them with an attack or a blast.
-- **Eight scenario objectives** — rout the enemy, assassinate the boss, **survive** a set
-  number of rounds (with **reinforcement waves**), **charge binding runes**, **capture the
-  flag** (seize the enemy banner, carry it home; dropping the carrier returns it), **king
-  of the hill** (hold the central dais at round end — first side to 6 points), **escape**
-  (get every survivor to a gate portal) and **protect** (keep a marked AI-controlled ally
-  alive). The flag and hill markers are drawn on the battlefield, with live progress in
-  the battle header and AI goal-seeking for each objective.
+- **Eight scenario objectives across the main campaign and Trials** — rout, assassinate,
+  **survive**, **bind runes**, **capture the flag**, **king of the hill**, **escape** and
+  **protect**. Acts 3, 4, 5, 7, 9, 15 and 16 each use a different non-rout scenario (flag,
+  runes, survive, hill, protect, escape), and Side Trials remix all six special
+  objectives. Flag, hill, gate and protected-ally markers are drawn on the battlefield
+  with live progress in the header and AI goal-seeking for each objective.
 - **Six Side Trials** — unlockable fixed missions: **The Frozen Escape** (escape),
   **Hold the Skywall** (protect), **The Shattered Runes** (bind runes), **The Twin
   Banners** (capture the flag), **The Highmaul Throne** (king of the hill) and **The
@@ -81,6 +80,11 @@ learn the cycle and the realms fall in order.
   (Kel'Thuzad — Frost, survive 7 rounds with waves), **The Underhold** (Garrosh Hellscream —
   Iron), **The Silver Hand** (Uther the Lightbringer — Holy) and the finale **The Tomb of
   Sargeras** (Gul'dan — Fel, assassinate). Every element has **four acts**.
+  Main acts now use all eight objectives so fights stay varied: Act 3 **capture the flag**
+  (Black Temple banner run), Act 4 **bind runes**, Acts 5/7 **survive** (Four Winds and
+  Sunwell), Act 9 **king of the hill** (Ruby dais), Act 15 **protect** the Val'kyr in
+  Halls of Valor and Act 16 **escape** through the Nexus gates — alongside the assassinate
+  acts (Deathwing, Xavius, Archimonde, Mimiron, Gul'dan).
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
 - **3 save slots** — each slot keeps its own bosses, Link, Renown, relics, upgrades and
@@ -335,7 +339,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.58 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.59 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

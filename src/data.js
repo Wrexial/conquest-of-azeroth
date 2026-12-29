@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.58';
+export const GAME_VERSION = '0.59';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -891,13 +891,15 @@ export const STAGES = [
   },
   {
     id: 'black-temple', index: 3, name: 'The Black Temple', region: 'Shadowmoon Valley',
-    intro: 'Illidan storms across the terrace, fel-fire trailing behind him. Iron blunts fel — bring a wall he cannot cut through.',
+    intro: "Illidan's banner hangs over the Black Temple. Seize it from the terrace and carry it back to your camp — or cut down every defender in your way. Iron blunts fel.",
     story: [
       { text: "Illidan's citadel sprawls across Shadowmoon Valley, its emerald fire staining the sky." },
-      { speaker: 'illidan', text: 'You think you can stand against me? Then prove it.' },
-      { text: "Frost and storm will not break Illidan's felblades. Iron blunts fel — bring Patchwerk." },
+      { speaker: 'illidan', text: 'You think you can take my banner from my own temple? Then come and try.' },
+      { text: 'Capture the flag: seize the banner at the far side of the terrace and carry it home — or rout the Black Temple host. Iron blunts fel.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'flag' },
+    flag: [8, 3],
+    flagHome: [1, 3],
     scale: 1.05,
     reward: 'illidan',
     rewardLine: 'Illidan joins you — he respects strength, and nothing else.',
@@ -1027,13 +1029,13 @@ export const STAGES = [
   },
   {
     id: 'sunwell', index: 7, name: 'The Sunwell Plateau', region: "Quel'Danas",
-    intro: "Kil'jaeden is half-way through the portal, and his doomfire clings to everything it touches. Iron breaks fel; shadow smothers flame.",
+    intro: "Kil'jaeden is half-way through the portal. Hold the Sunwell for 6 rounds while his doomfire burns across the plateau — or break his whole host. Iron breaks fel; shadow smothers flame.",
     story: [
       { text: "The Sunwell's light is failing as the Deceiver claws through the portal." },
       { speaker: 'kiljaeden', text: 'Your courage is a lovely thing. Doomfire will keep it burning.' },
-      { text: 'Iron breaks fel, and shadow smothers flame. Watch for Burning and Vulnerable.' },
+      { text: 'Hold the Sunwell for six rounds, or cut down the Deceiver\'s host. Iron breaks fel, and shadow smothers flame.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'survive', rounds: 6 },
     scale: 1.2,
     reward: 'kiljaeden',
     rewardLine: "The Deceiver's doomfire bows to your banner. Doomfire is yours.",
@@ -1095,13 +1097,14 @@ export const STAGES = [
   },
   {
     id: 'ruby-sanctum', index: 9, name: 'The Ruby Sanctum', region: 'Wyrmrest Temple',
-    intro: 'The Ruby Sanctum is breached. Halion, the Twilight Destroyer, coils around the sanctum heart — shadow and flame in one body.',
+    intro: 'The Ruby Sanctum is breached. Hold the central Ruby dais at the end of each round — first side to 6 points claims the sanctum. Halion coils around the heart.',
     story: [
       { text: 'The Ruby Sanctum burns from within. Its wardens have fallen, and something vast coils around the heart.' },
       { speaker: 'halion', text: 'The Twilight has already won. You merely arrived to watch it bloom.' },
-      { text: 'Cut through Baltharus and Saviana, then bring the Twilight Destroyer down. Shadow smothers Fire — bring Fel.' },
+      { text: 'King of the hill: control the raised Ruby dais at round end — first side to 6 points wins. Bring Fel to smother the Twilight.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'hill', need: 6 },
+    hill: [[4, 4], [5, 4], [4, 5], [5, 5]],
     scale: 1.25,
     reward: 'halion',
     rewardLine: 'Halion bends the twilight to your banner. The Ruby Sanctum is yours.',
@@ -1110,8 +1113,8 @@ export const STAGES = [
       '..........',
       '.##....##.',
       '..........',
-      '..~.ww.~..',
-      '..........',
+      '..~.^^.~..',
+      '....^^....',
       '.##....##.',
       '..........',
       '..^....^..',
@@ -1291,13 +1294,13 @@ export const STAGES = [
   },
   {
     id: 'halls-of-valor', index: 15, name: 'Halls of Valor', region: 'Stormheim',
-    intro: 'Odyn tests every challenger in his golden halls. Only the worthy leave the Allfather\'s court.',
+    intro: 'Odyn tests every challenger in his golden halls. Keep the Val\'kyr shieldmaiden alive for 6 rounds — or defeat the Allfather\'s host.',
     story: [
       { text: 'Golden light spills from the Halls of Valor as the Valarjar sound their horns.' },
-      { speaker: 'odyn', text: 'Prove your worth in my hall, or be judged unworthy forever!' },
-      { text: 'Holy power yields to iron. Break the Allfather\'s golden guard with your Iron champions.' },
+      { speaker: 'odyn', text: 'Prove your worth in my hall — and keep your winged charge alive, or be judged unworthy forever!' },
+      { text: 'Protect the Val\'kyr for six rounds (or rout the hall). Iron breaks the Allfather\'s golden guard.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'protect', rounds: 6, ally: "Val'kyr" },
     scale: 1.25,
     reward: 'odyn',
     rewardLine: 'Odyn bows his head in respect. The Allfather joins your banner.',
@@ -1313,6 +1316,7 @@ export const STAGES = [
       '..^....^..',
     ],
     playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    allies: [{ boss: 'valkyr', x: 2, y: 8, protected: true, link: 100, hpBonus: 30 }],
     enemies: [
       { boss: 'odyn', x: 8, y: 2, isBoss: true },
       { boss: 'stormcaller', x: 7, y: 4 },
@@ -1322,13 +1326,14 @@ export const STAGES = [
   },
   {
     id: 'the-nexus', index: 16, name: 'The Nexus', region: 'Coldarra',
-    intro: 'Malygos broods atop the Nexus, his arcane frost freezing the ley lines of Coldarra.',
+    intro: 'Malygos is tearing the Nexus apart. Get every surviving boss to the arcane gates on the far side — or break the Spellweaver\'s host.',
     story: [
-      { text: 'Blue dragonflight magic crackles across Coldarra — the Nexus is wide awake.' },
-      { speaker: 'malygos', text: 'Magic belongs to the Aspect of Magic alone. Yours will be unmade.' },
-      { text: 'Fire melts frost. Bring your Fire bosses to break the Spellweaver\'s hold.' },
+      { text: 'Blue dragonflight magic crackles across Coldarra — the Nexus is collapsing inward.' },
+      { speaker: 'malygos', text: 'Magic belongs to the Aspect of Magic alone. You will leave none of it behind.' },
+      { text: 'Escape through the arcane gates while Malygos\'s host cuts you off — or defeat them all. Fire melts frost.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'escape' },
+    gates: [[8, 8], [9, 8], [8, 6], [9, 6]],
     scale: 1.28,
     reward: 'malygos',
     rewardLine: 'The Spellweaver\'s wards shatter. Malygos joins your banner.',

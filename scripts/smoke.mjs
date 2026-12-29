@@ -257,8 +257,8 @@ async function main() {
     if (bootedMap.cards !== 28 || bootedMap.locked !== 27 || bootedMap.activeNav !== '' || !bootedMap.townBack || bootedMap.glance || bootedMap.books !== 3 || bootedMap.filters !== 4 || bootedMap.bookOrder !== 'book-1,book-2,book-3') throw new Error(`Campaign map looks wrong: ${JSON.stringify(bootedMap)}`);
     await checkPortraits('map', 28); // campaign tab shows only the 28 stage cards
     const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
-    if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t))) {
-      throw new Error(`map should show the new objectives: ${JSON.stringify(objLabels)}`);
+    if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t)) || !objLabels.some(t => /Capture the flag/i.test(t)) || !objLabels.some(t => /King of the hill/i.test(t)) || !objLabels.some(t => /Reach the gate/i.test(t)) || !objLabels.some(t => /Protect/i.test(t))) {
+      throw new Error(`campaign should show all eight objective types: ${JSON.stringify(objLabels)}`);
     }
     // Campaign filters: Cleared (empty), Current, element Fire (4 acts), then All.
     await cdp.eval(`document.querySelector('[data-campaign-filter="cleared"]').click()`);

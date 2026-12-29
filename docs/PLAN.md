@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.58 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.59 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.58 — shipped)
+## 5. Scope (v0.59 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,25 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.59 — Side-trial scenarios graduate into main campaign acts**
+- **Main acts now use all eight objectives** instead of mostly routing:
+  **Act 3 The Black Temple** → capture the flag (`flag`/`flagHome` banner run on the
+  terrace); **Act 7 The Sunwell Plateau** → survive 6 rounds against Kil'jaeden;
+  **Act 9 The Ruby Sanctum** → king of the hill (`hill` dais + `need: 6`, centre raised
+  to 2×2 high ground); **Act 15 Halls of Valor** → protect a blessed Val'kyr ally
+  (`allies` + `link: 100`/`hpBonus: 30`, 6 rounds); **Act 16 The Nexus** → escape through
+  four arcane `gates` while Malygos collapses the Nexus.
+- **AI/scenario support**: protected NPC allies now hold their post instead of charging
+  the enemy host, and enemy units on escape maps chase the player warband instead of
+  walking toward gate tiles. Campaign stage validation covers flag/hill/escape/protect
+  fields and maps; the act picker lists the protected ally and its hold-out rounds.
+- **Campaign variety**: objective spread is now 15 rout, 5 assassinate, 4 survive,
+  1 capture, 1 flag, 1 hill, 1 escape, 1 protect across 28 acts; every objective is
+  represented in the campaign and the six Side Trials remain as focused remixes.
+- Tests **130/130**, balance **28/28** sequential (fresh-roster probe also wins Act 15
+  and Act 16), smoke green (campaign objective labels include Bind runes, Survive,
+  Capture the flag, King of the hill, Reach the gate and Protect). Docs updated to v0.59.
 
 **Shipped in v0.58 — Onboarding, town life, campaign filters, split shops & endgame rewards**
 - **First-session onboarding**: fresh saves get a 3-step **coach tour** (War Table →
@@ -1078,7 +1097,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.58**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.59**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

@@ -282,8 +282,10 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
   // NPC allies (protect objectives): player-team units auto-played by the AI.
   (stage.allies || []).forEach((a, i) => {
     const ally = makeUnit({
-      uid: `a${i}`, bossId: a.boss, team: 'player', x: a.x, y: a.y, link: 0,
+      uid: `a${i}`, bossId: a.boss, team: 'player', x: a.x, y: a.y, link: a.link || 0,
     });
+    if (a.hpBonus) { ally.maxHp += a.hpBonus; ally.hp += a.hpBonus; }
+    if (a.atkBonus) ally.atk += a.atkBonus;
     ally.npc = true;
     ally.protected = !!a.protected;
     units.push(ally);

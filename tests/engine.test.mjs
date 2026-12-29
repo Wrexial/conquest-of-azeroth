@@ -107,8 +107,48 @@ test('data: every stage map is well formed and spawns are valid', () => {
 
     assert.ok(BOSSES[s.reward], `${s.id}: reward exists`);
     assert.ok(!STARTER_BOSSES.includes(s.reward), `${s.id}: reward should not be a starter`);
-    assert.ok(['rout', 'assassinate', 'survive', 'capture'].includes(s.objective.type), `${s.id}: objective type`);
+    assert.ok(['rout', 'assassinate', 'survive', 'capture', 'flag', 'hill', 'escape', 'protect'].includes(s.objective.type), `${s.id}: objective type`);
     if (s.objective.type === 'survive') assert.ok(s.objective.rounds >= 1, `${s.id}: survive needs rounds`);
+    if (s.objective.type === 'flag') {
+      for (const key of ['flag', 'flagHome']) {
+        assert.ok(Array.isArray(s[key]) && s[key].length === 2, `${s.id}: ${key} tile`);
+        const [fx, fy] = s[key];
+        assert.ok(walkable(fx, fy), `${s.id}: ${key} walkable`);
+        if (key === 'flagHome') assert.ok(!spawnKeys.has(`${fx},${fy}`), `${s.id}: flag home not occupied`);
+      }
+    }
+    if (s.objective.type === 'hill') {
+      assert.ok(s.objective.need >= 1, `${s.id}: hill needs a target`);
+      assert.ok(Array.isArray(s.hill) && s.hill.length >= 1, `${s.id}: hill tiles`);
+      const hillSeen = new Set();
+      for (const [hx, hy] of s.hill) {
+        assert.ok(hx >= 0 && hx < MAP_W && hy >= 0 && hy < MAP_H, `${s.id}: hill tile in bounds`);
+        assert.ok(walkable(hx, hy), `${s.id}: hill tile walkable`);
+        const hk = `${hx},${hy}`;
+        assert.ok(!hillSeen.has(hk), `${s.id}: duplicate hill tile`);
+        assert.ok(!spawnKeys.has(hk), `${s.id}: hill tile starts occupied`);
+        hillSeen.add(hk);
+      }
+    }
+    if (s.objective.type === 'escape') {
+      assert.ok(Array.isArray(s.gates) && s.gates.length >= 1, `${s.id}: escape needs gates`);
+      for (const [gx, gy] of s.gates) {
+        assert.ok(gx >= 0 && gx < MAP_W && gy >= 0 && gy < MAP_H, `${s.id}: gate in bounds`);
+        assert.ok(walkable(gx, gy), `${s.id}: gate walkable`);
+        assert.ok(!spawnKeys.has(`${gx},${gy}`), `${s.id}: gate starts occupied`);
+      }
+    }
+    if (s.objective.type === 'protect') {
+      assert.ok(s.objective.rounds >= 1, `${s.id}: protect needs rounds`);
+      assert.ok(Array.isArray(s.allies) && s.allies.length >= 1, `${s.id}: protect needs allies`);
+      assert.ok(s.allies.some((a) => a.protected), `${s.id}: one protected ally`);
+      for (const a of s.allies) {
+        assert.ok(BOSSES[a.boss], `${s.id}: ally boss valid`);
+        assert.ok(walkable(a.x, a.y), `${s.id}: ally walkable`);
+        assert.ok(!spawnKeys.has(`${a.x},${a.y}`), `${s.id}: ally starts occupied`);
+        spawnKeys.add(`${a.x},${a.y}`);
+      }
+    }
     if (s.waves) {
       assert.ok(Array.isArray(s.waves) && s.waves.length >= 1, `${s.id}: waves must be a list`);
       for (const w of s.waves) {
@@ -1404,9 +1444,9 @@ test('new campaign coverage: 28 acts with 4 per element, and each act has an own
     if (minions.includes(id) || BOSSES[id].enemyOnly) continue;
     assert.ok(owned.includes(id), `${id} is never obtainable`);
   }
-  // The campaign now mixes rout, assassinate, survive and capture objectives.
+  // The campaign mixes every objective type, including all side-trial scenarios.
   const objectiveTypes = new Set(STAGES.map(s => s.objective.type));
-  for (const t of ['rout', 'assassinate', 'survive', 'capture']) {
+  for (const t of ['rout', 'assassinate', 'survive', 'capture', 'flag', 'hill', 'escape', 'protect']) {
     assert.ok(objectiveTypes.has(t), `campaign has no ${t} objective`);
   }
 });
