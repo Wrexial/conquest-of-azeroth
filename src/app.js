@@ -49,6 +49,7 @@ const app = {
   view: null,
   battleEls: null,
   teardown: null,
+  challengesTab: 'daily',
 };
 
 // ---------------------------------------------------------------------------
@@ -569,7 +570,12 @@ function router() {
     app.teardown = pageRoutes[route]();
     return;
   }
-  const mapRoutes = { map: 'campaign', warband: 'warband', challenges: 'challenges', realm: 'realm' };
+  if (route === 'challenges') {
+    if (CHALLENGE_TABS.includes(arg)) app.challengesTab = arg;
+    app.teardown = showMap('challenges');
+    return;
+  }
+  const mapRoutes = { map: 'campaign', warband: 'warband', realm: 'realm' };
   app.teardown = showMap(mapRoutes[route] || 'campaign');
 }
 
@@ -790,10 +796,14 @@ function realmFacilitiesHtml(save) {
     }).join('')}</div>`;
 }
 
+const CHALLENGE_TABS = ['daily', 'trials', 'endless', 'worldboss'];
+
 function showMap(section = app.mapSection || 'campaign', preserveScroll = false) {
   const validSections = ['campaign', 'warband', 'challenges', 'realm'];
   if (!validSections.includes(section)) section = 'campaign';
   app.mapSection = section;
+  const challengeTab = CHALLENGE_TABS.includes(app.challengesTab) ? app.challengesTab : 'daily';
+  if (section === 'challenges') app.challengesTab = challengeTab;
   const save = app.save;
   const clearedCount = save.cleared.length;
   const nextStage = STAGES.find((s) => Save.isActUnlocked(save, s.id) && !Save.isStageCleared(save, s.id));
@@ -840,12 +850,12 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     </div>
     <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>
     <section class="map-glance" aria-label="Challenges at a glance">
-      <div class="glance-item"><span class="kicker">Daily Trial</span><b>${esc(dailyStage.name)}</b><span class="muted small">${dailyCleared ? 'Cleared today' : 'Fresh challenge'}</span></div>
-      <div class="glance-item"><span class="kicker">Side trials</span><b>${trialsClearedCount} / ${TRIALS.length} cleared</b><span class="muted small">Escape · Protect · Bind runes</span></div>
-      <div class="glance-item"><span class="kicker">Endless Gauntlet</span><b>Best ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'}</b><span class="muted small">${gauntletUnlocked ? 'Open' : 'Locked'}</span></div>
-      <div class="glance-item"><span class="kicker">World Boss</span><b>${save.worldBossCleared ? 'Fel Reaver down' : 'Fel Reaver'}</b><span class="muted small">${Save.isWorldBossUnlocked(save) ? (save.worldBossBestRounds ? `Best ${save.worldBossBestRounds} rounds` : 'Open duel') : 'Locked'}</span></div>
-      <div class="glance-item"><span class="kicker">Boss Rush</span><b>Best ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses</b><span class="muted small">${bossrushCleared ? 'Cleared' : bossrushUnlocked ? 'Open' : 'Locked'}</span></div>
-      <a class="btn small primary" href="#/challenges">Open challenges →</a>
+      <a class="glance-item" href="#/challenges/daily"><span class="kicker">Daily Trial</span><b>${esc(dailyStage.name)}</b><span class="muted small">${dailyCleared ? 'Cleared today' : 'Fresh challenge'}</span></a>
+      <a class="glance-item" href="#/challenges/trials"><span class="kicker">Side trials</span><b>${trialsClearedCount} / ${TRIALS.length} cleared</b><span class="muted small">Escape · Protect · Bind runes</span></a>
+      <a class="glance-item" href="#/challenges/endless"><span class="kicker">Endless Gauntlet</span><b>Best ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'}</b><span class="muted small">${gauntletUnlocked ? 'Open' : 'Locked'}</span></a>
+      <a class="glance-item" href="#/challenges/worldboss"><span class="kicker">World Boss</span><b>${save.worldBossCleared ? 'Fel Reaver down' : 'Fel Reaver'}</b><span class="muted small">${Save.isWorldBossUnlocked(save) ? (save.worldBossBestRounds ? `Best ${save.worldBossBestRounds} rounds` : 'Open duel') : 'Locked'}</span></a>
+      <a class="glance-item" href="#/challenges/endless"><span class="kicker">Boss Rush</span><b>Best ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses</b><span class="muted small">${bossrushCleared ? 'Cleared' : bossrushUnlocked ? 'Open' : 'Locked'}</span></a>
+      <a class="btn small primary" href="#/challenges/daily">Open challenges →</a>
     </section>`;
   } else if (section === 'warband') {
     body = `
@@ -867,13 +877,20 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
       <ul class="champ-rank-list">${championRowsHtml(save)}</ul>
     </div>`;
   } else if (section === 'challenges') {
-    body = `
-    ${dailyBannerHtml(save)}
-    <h3 class="modal-subhead">Side trials <span class="muted small">— special objectives, unlocked by campaign acts</span></h3>
-    ${trialsGridHtml(save)}
-    ${worldBossBannerHtml(save)}
-    ${gauntletBannerHtml(save)}
-    ${bossrushBannerHtml(save)}`;
+    const tabLink = (id, label, badge = '') => `<a class="map-tab ${challengeTab === id ? 'active' : ''}" href="#/challenges/${id}"${challengeTab === id ? ' aria-current="page"' : ''}>${label}${badge}</a>`;
+    const tabsHtml = `<nav class="map-tabs challenge-tabs" aria-label="Challenge modes">
+      ${tabLink('daily', 'Daily', dailyCleared ? '<span class="tab-check" title="Cleared today">✓</span>' : '')}
+      ${tabLink('trials', 'Side trials', `<span class="tab-count">${trialsClearedCount}/${TRIALS.length}</span>`)}
+      ${tabLink('endless', 'Endless')}
+      ${tabLink('worldboss', 'World Boss', save.worldBossCleared ? '<span class="tab-check" title="Cleared">✓</span>' : '')}
+    </nav>`;
+    const panels = {
+      daily: `${dailyBannerHtml(save)}`,
+      trials: `<p class="muted small challenge-tab-lede">${trialsClearedCount} of ${TRIALS.length} cleared · special objectives unlocked by campaign acts.</p>${trialsGridHtml(save)}`,
+      endless: `${gauntletBannerHtml(save)}${bossrushBannerHtml(save)}`,
+      worldboss: `${worldBossBannerHtml(save)}`,
+    };
+    body = `${tabsHtml}<div class="challenge-tab-panel" role="tabpanel">${panels[challengeTab]}</div>`;
   } else if (section === 'realm') {
     body = `
     <p class="muted small">Available: <span class="renown-tag">Renown ${save.renown || 0}</span> · <span class="gold-tag">Gold ${save.gold || 0}</span> · <span class="produce-tag">Produce ${save.produce || 0}</span></p>

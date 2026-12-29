@@ -56,7 +56,7 @@ learn the cycle and the eight realms fall in order.
   Broken Rampart** (survive 7 rounds with reinforcement waves), each with Renown + Link
   rewards and cleared marks.
 - **World Boss — solo duel** — after **The Emerald Nightmare**, the **Fel Reaver** stalks
-  the Challenges page: one towering colossus, no escort, enormous HP and a burning 2-tile
+  the World Boss sub-tab of Challenges: one towering colossus, no escort, enormous HP and a burning 2-tile
   **Fel Inferno** aura. First kill pays **+6 Renown / 60 Gold / 40 XP** and records your
   fastest clear (8–12 round endgame duel); replays pay a smaller reward. Storm counters
   and a long-fight warband are essential.
@@ -95,7 +95,8 @@ learn the cycle and the eight realms fall in order.
   (visible on the warband picker) and the war-map **Chronicle** archives all 8 chapters,
   revealing cleared outcomes as you progress.
 - **Navbar pages, no map popups** — the sticky topbar is now the single navigation:
-  **Campaign** (`#/map`), **Warband** (`#/warband`), **Challenges** (`#/challenges`),
+  **Campaign** (`#/map`), **Warband** (`#/warband`), **Challenges** (`#/challenges`, split into
+  **Daily**, **Side trials**, **Endless** and **World Boss** sub-tabs),
   **Realm** (`#/realm`), **Market** (`#/market`), **Codex** (`#/codex`),
   **Chronicle** (`#/chronicle`), **Medals** (`#/medals`, with live earned count) and
   **Help** (`#/help`). Former popups are now dedicated pages with their own headers and

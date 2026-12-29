@@ -258,25 +258,34 @@ async function main() {
     log('   warband: 3 starter bosses, training grounds (3 rows) and champions (7 rows)');
     await shot('01b-warband');
 
-    log('1c. Challenges tab');
+    log('1c. Challenges tab (sub-tabs: Daily / Side trials / Endless / World Boss)');
     await cdp.eval(`document.querySelector('.top-nav a[href="#/challenges"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .daily-banner')`), 3000, 'challenges tab');
     await sleep(200);
-    const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .daily-banner'), units: document.querySelectorAll('.map-challenges .daily-unit').length, btn: !!document.querySelector('.map-challenges [data-daily]'), title: document.querySelector('.map-challenges .daily-banner h3')?.innerText || '', stages: document.querySelectorAll('.map-challenges .stage-card').length })`);
-    if (!dailyInfo.banner || dailyInfo.units !== 4 || !dailyInfo.btn || !dailyInfo.title || dailyInfo.stages !== 0) {
+    const tabsInfo = await cdp.eval(`({ tabs: document.querySelectorAll('.challenge-tabs .map-tab').length, active: document.querySelector('.challenge-tabs .map-tab.active')?.innerText || '', daily: !!document.querySelector('.map-challenges .daily-banner') })`);
+    if (tabsInfo.tabs !== 4 || !/daily/i.test(tabsInfo.active) || !tabsInfo.daily) {
+      throw new Error(`challenges sub-tabs wrong: ${JSON.stringify(tabsInfo)}`);
+    }
+    const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .daily-banner'), units: document.querySelectorAll('.map-challenges .daily-unit').length, btn: !!document.querySelector('.map-challenges [data-daily]'), title: document.querySelector('.map-challenges .daily-banner h3')?.innerText || '', stages: document.querySelectorAll('.map-challenges .stage-card').length, trials: document.querySelectorAll('.map-challenges .trial-card').length })`);
+    if (!dailyInfo.banner || dailyInfo.units !== 4 || !dailyInfo.btn || !dailyInfo.title || dailyInfo.stages !== 0 || dailyInfo.trials !== 0) {
       throw new Error(`daily trial banner wrong: ${JSON.stringify(dailyInfo)}`);
     }
     log('   daily trial: ' + dailyInfo.title.replace(/\s+/g, ' ').slice(0, 60));
-    const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.map-challenges .trial-card').length, locked: document.querySelectorAll('.map-challenges .trial-card.locked').length })`);
-    if (trialsInfo.cards !== 6 || trialsInfo.locked !== 6) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
+    await shot('01c-challenges-daily');
+
+    await cdp.eval(`document.querySelector('.challenge-tabs a[href="#/challenges/trials"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .trial-card')`), 3000, 'side trials sub-tab');
+    await sleep(150);
+    const trialsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.map-challenges .trial-card').length, locked: document.querySelectorAll('.map-challenges .trial-card.locked').length, daily: !!document.querySelector('.map-challenges .daily-banner') })`);
+    if (trialsInfo.cards !== 6 || trialsInfo.locked !== 6 || trialsInfo.daily) throw new Error(`side trials panel wrong on fresh map: ${JSON.stringify(trialsInfo)}`);
     log('   side trials: 6 cards shown, all locked on a fresh save');
-    const wbInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .worldboss-banner'), text: document.querySelector('.map-challenges .worldboss-banner')?.innerText || '', link: !!document.querySelector('.map-challenges .worldboss-banner a') })`);
-    if (!wbInfo.banner || !/world boss/i.test(wbInfo.text) || !/Fel Reaver/i.test(wbInfo.text) || !/Emerald Nightmare/i.test(wbInfo.text) || wbInfo.link) {
-      throw new Error(`world boss banner wrong on fresh map: ${JSON.stringify(wbInfo)}`);
-    }
-    log('   world boss: solo Fel Reaver duel banner shown, locked until Emerald Nightmare');
-    const gauntletInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .gauntlet-banner'), text: document.querySelector('.map-challenges .gauntlet-banner')?.innerText || '' })`);
-    if (!gauntletInfo.banner || !/endless gauntlet/i.test(gauntletInfo.text) || !/Black Temple/i.test(gauntletInfo.text)) {
+    await shot('01c-challenges-trials');
+
+    await cdp.eval(`document.querySelector('.challenge-tabs a[href="#/challenges/endless"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .gauntlet-banner')`), 3000, 'endless sub-tab');
+    await sleep(150);
+    const gauntletInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .gauntlet-banner'), text: document.querySelector('.map-challenges .gauntlet-banner')?.innerText || '', bossrush: !!document.querySelector('.map-challenges .bossrush-banner'), trials: document.querySelectorAll('.map-challenges .trial-card').length })`);
+    if (!gauntletInfo.banner || !/endless gauntlet/i.test(gauntletInfo.text) || !/Black Temple/i.test(gauntletInfo.text) || !gauntletInfo.bossrush || gauntletInfo.trials !== 0) {
       throw new Error(`gauntlet banner wrong on fresh map: ${JSON.stringify(gauntletInfo)}`);
     }
     log('   endless gauntlet: banner shown, locked until Black Temple');
@@ -285,7 +294,17 @@ async function main() {
       throw new Error(`boss rush banner wrong on fresh map: ${JSON.stringify(brInfo)}`);
     }
     log('   boss rush: banner shown, locked until Dragon Soul');
-    await shot('01c-challenges');
+    await shot('01c-challenges-endless');
+
+    await cdp.eval(`document.querySelector('.challenge-tabs a[href="#/challenges/worldboss"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .worldboss-banner')`), 3000, 'world boss sub-tab');
+    await sleep(150);
+    const wbInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .worldboss-banner'), text: document.querySelector('.map-challenges .worldboss-banner')?.innerText || '', link: !!document.querySelector('.map-challenges .worldboss-banner a'), gauntlet: !!document.querySelector('.map-challenges .gauntlet-banner') })`);
+    if (!wbInfo.banner || !/world boss/i.test(wbInfo.text) || !/Fel Reaver/i.test(wbInfo.text) || !/Emerald Nightmare/i.test(wbInfo.text) || wbInfo.link || wbInfo.gauntlet) {
+      throw new Error(`world boss banner wrong on fresh map: ${JSON.stringify(wbInfo)}`);
+    }
+    log('   world boss: solo Fel Reaver duel banner shown, locked until Emerald Nightmare');
+    await shot('01c-challenges-worldboss');
 
     log('1d. Realm tab');
     await cdp.eval(`document.querySelector('.top-nav a[href="#/realm"]').click()`);
