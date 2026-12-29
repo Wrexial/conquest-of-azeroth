@@ -3608,7 +3608,12 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
       assert.equal(pf.prefight, true);
       assert.equal(pf.actId, act.id);
       assert.ok(pf.name && pf.intro && pf.region);
-      assert.equal(pf.objective.type, 'rout');
+      assert.ok(['rout', 'assassinate', 'survive', 'capture'].includes(pf.objective.type), `${pf.id}: objective type`);
+      if (pf.objective.type === 'survive') assert.ok(pf.objective.rounds >= 1, `${pf.id}: survive rounds`);
+      if (pf.objective.type === 'capture') {
+        assert.ok(pf.objective.need >= 1, `${pf.id}: capture need`);
+        assert.ok(Array.isArray(pf.runes) && pf.runes.length >= 1, `${pf.id}: capture runes`);
+      }
       assert.ok(pf.scale > 0 && pf.scale <= 2);
       assert.equal(pf.terrain.length, MAP_H, `${pf.id}: row count`);
       pf.terrain.forEach((row, y) => {
@@ -3635,7 +3640,40 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
         if (e.isBoss) { bosses += 1; commanders.add(e.boss); }
       }
       assert.equal(bosses, 1, `${pf.id}: exactly one commander boss`);
+      if (pf.objective.type === 'capture') {
+        for (const [rx, ry] of pf.runes) {
+          assert.ok(rx >= 0 && rx < MAP_W && ry >= 0 && ry < MAP_H, `${pf.id}: rune in bounds`);
+          assert.ok(walkable(rx, ry), `${pf.id}: rune walkable`);
+          assert.ok(!occupied.has(`${rx},${ry}`), `${pf.id}: rune starts free`);
+        }
+      }
+      if (pf.waves) {
+        assert.ok(Array.isArray(pf.waves) && pf.waves.length >= 1, `${pf.id}: waves list`);
+        for (const w of pf.waves) {
+          assert.ok(Number.isInteger(w.round) && w.round >= 2, `${pf.id}: wave future round`);
+          assert.ok(Array.isArray(w.enemies) && w.enemies.length >= 1, `${pf.id}: wave enemies`);
+          for (const e of w.enemies) {
+            assert.ok(BOSSES[e.boss], `${pf.id}: wave boss valid`);
+            assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${pf.id}: wave enemy bounds`);
+            assert.ok(walkable(e.x, e.y), `${pf.id}: wave enemy walkable`);
+            if (e.championId) assert.ok(CHAMPION_BY_ID[e.championId], `${pf.id}: wave champion`);
+          }
+        }
+      }
+      if (pf.events) {
+        assert.ok(Array.isArray(pf.events) && pf.events.length >= 1, `${pf.id}: events list`);
+        for (const ev of pf.events) {
+          assert.ok(Number.isInteger(ev.round) && ev.round >= 1, `${pf.id}: event round`);
+          if (ev.type === 'terrain') assert.ok(['lava', 'floor', 'water'].includes(ev.to), `${pf.id}: terrain event target`);
+          else if (ev.type === 'status') assert.ok(['silence', 'vulnerable', 'burn', 'slow'].includes(ev.effect), `${pf.id}: status event effect`);
+          else assert.fail(`${pf.id}: unknown event type`);
+        }
+      }
     }
+  }
+  const pfObjectives = new Set(PREFIGHTS.map(p => p.objective.type));
+  for (const t of ['rout', 'assassinate', 'survive', 'capture']) {
+    assert.ok(pfObjectives.has(t), `prefights have no ${t} skirmish`);
   }
   assert.equal(commanders.size, 20, 'all 20 commander bosses lead a skirmish');
   for (const id of commanders) {

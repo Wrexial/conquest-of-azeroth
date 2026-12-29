@@ -739,7 +739,7 @@ function stageCard(stage) {
     const unlocked = Save.isPrefightUnlocked(save, pf.id);
     const cls = done ? 'done' : unlocked ? 'open' : 'locked';
     const boss = pf.enemies.find((e) => e.isBoss);
-    const title = `${pf.name} · ${boss ? BOSSES[boss.boss].name : ''}`;
+    const title = `${pf.name} · ${boss ? BOSSES[boss.boss].name : ''} · ${objectiveShort(pf.objective)}`;
     const label = `${done ? '✓' : pf.order + '.'} ${esc(pf.name)}`;
     return unlocked
       ? `<a class="pf-pill ${cls}" href="#/squad/${pf.id}" title="${esc(title)}">${label}</a>`

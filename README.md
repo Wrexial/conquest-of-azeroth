@@ -65,6 +65,13 @@ learn the cycle and the realms fall in order.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
+- **Varied pre-boss skirmishes** — the 56 pre-fight skirmishes now mix **rout** (43),
+  **assassinate** (5: Bone Halls, North Wind Peak, The Fel Egress, The Rotted Heart,
+  Shadowflame Vault), **survive with reinforcement waves** (5: Terrace Approach,
+  Observatory, Thunder Gate, Iron Docks, Chapel of Light) and **capture runes** (3:
+  Frozen Ramparts, Frozen Crypt, Azure Ring). Skirmishes also feature rift/lava events
+  and enemy champions (Sable, Brenna and Mira among them), and every prefight pill and
+  picker advertises its objective.
 - **28 acts, 84 battles** — every act has **two pre-fight skirmishes** against enemy
   commanders before its boss (clear both to unlock the boss), then the act's hand-built boss
   battle; escalating power, a two-phase "slay Deathwing" finale (the Destroyer rises as
@@ -339,7 +346,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.59 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.60 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

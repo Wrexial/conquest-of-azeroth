@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.59 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.60 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.59 — shipped)
+## 5. Scope (v0.60 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,23 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.60 — Varied pre-boss skirmishes**
+- **56 pre-fight skirmishes now mix four objectives** instead of being all routs:
+  **rout** (43), **assassinate** the commander (5 — Bone Halls, North Wind Peak,
+  The Fel Egress, The Rotted Heart, Shadowflame Vault), **survive** with reinforcement
+  waves (5 — Terrace Approach 3r, Observatory 3r, Thunder Gate 4r + lava event,
+  Iron Docks 3r, Chapel of Light 4r) and **capture runes** (3 — Frozen Ramparts 4,
+  Frozen Crypt 5, Azure Ring 4).
+- **More skirmish texture**: three more enemy champions (Sable, Brenna, Mira) join the
+  existing skirmish champions, Thunder Gate gains a lightning-lava battlefield event,
+  and prefight cards/pickers show the objective and wave warnings. Auto-generated
+  prefight prologues tailor their objective hint (slay / hold / bind / defeat).
+- **Validation**: prefight data tests cover survive rounds, capture runes, waves and
+  events, and assert all four prefight objective types are present. Prefight balance
+  test still wins all 56 skirmishes with intended rosters; campaign AI stays 28/28.
+- Tests **130/130**, balance **28/28**, smoke green (campaign map prefight pills advertise
+  Bind runes, Survive rounds and Slay the boss). Docs updated to v0.60.
 
 **Shipped in v0.59 — Side-trial scenarios graduate into main campaign acts**
 - **Main acts now use all eight objectives** instead of mostly routing:
@@ -1097,7 +1114,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.59**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.60**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

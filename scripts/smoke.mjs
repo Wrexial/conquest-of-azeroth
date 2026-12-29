@@ -260,6 +260,10 @@ async function main() {
     if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t)) || !objLabels.some(t => /Capture the flag/i.test(t)) || !objLabels.some(t => /King of the hill/i.test(t)) || !objLabels.some(t => /Reach the gate/i.test(t)) || !objLabels.some(t => /Protect/i.test(t))) {
       throw new Error(`campaign should show all eight objective types: ${JSON.stringify(objLabels)}`);
     }
+    const pfTitles = await cdp.eval(`[...document.querySelectorAll('.stage-card .pf-pill:not(.boss)')].map(e => e.getAttribute('title') || '').join(' | ')`);
+    if (!/Bind runes \(4\)/i.test(pfTitles) || !/Survive 3 rounds/i.test(pfTitles) || !/Slay the boss/i.test(pfTitles)) {
+      throw new Error(`prefight pills should advertise their varied objectives: ${pfTitles.slice(0, 220)}`);
+    }
     // Campaign filters: Cleared (empty), Current, element Fire (4 acts), then All.
     await cdp.eval(`document.querySelector('[data-campaign-filter="cleared"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.campaign-empty')`), 2000, 'cleared filter empty');

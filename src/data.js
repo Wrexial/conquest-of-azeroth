@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.59';
+export const GAME_VERSION = '0.60';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -1946,7 +1946,8 @@ export const TRIAL_BY_ID = Object.fromEntries(TRIALS.map(t => [t.id, t]));
 // ---------------------------------------------------------------------------
 // Pre-fight skirmishes. Every act has two skirmishes before its act boss;
 // defeating both unlocks the boss battle. Each skirmish is introduced by a
-// new enemy commander (enemyOnly bosses above).
+// new enemy commander (enemyOnly bosses above) and mixes rout, assassinate,
+// survive-with-waves and capture-runes objectives.
 // ---------------------------------------------------------------------------
 export const PREFIGHT_REWARDS = { link: 5, gold: 10, goldHeroic: 3, xpBase: 8, xpPerAct: 2, xpHeroic: 3, renownFirst: 1 };
 export const PREFIGHTS = [
@@ -1999,7 +2000,7 @@ export const PREFIGHTS = [
     id: 'icecrown-1', actId: 'icecrown', order: 1, prefight: true,
     name: 'Frozen Ramparts', region: 'The Frozen Throne',
     intro: "Anub'arak's crypt guard holds the frozen ramparts. Iron blunts iron — bring something heavier.",
-    objective: { type: 'rout' }, scale: 0.7,
+    objective: { type: 'capture', need: 4 }, scale: 0.7,
     terrain: [
       '....%.....',
       '..#...%...',
@@ -2017,12 +2018,13 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 0 },
       { boss: 'ghoul', x: 9, y: 3 },
     ],
+    runes: [[3, 2], [3, 6]],
   },
   {
     id: 'icecrown-2', actId: 'icecrown', order: 2, prefight: true,
     name: 'Bone Halls', region: 'The Frozen Throne',
     intro: 'Lord Marrowgar guards the inner halls, wrapped in a storm of frozen bone.',
-    objective: { type: 'rout' }, scale: 0.8,
+    objective: { type: 'assassinate' }, scale: 0.8,
     terrain: [
       '.~......~.',
       '...%%%%...',
@@ -2045,7 +2047,7 @@ export const PREFIGHTS = [
     id: 'black-temple-1', actId: 'black-temple', order: 1, prefight: true,
     name: 'Terrace Approach', region: 'Shadowmoon Valley',
     intro: "Supremus guards the terrace stairs. Iron blunts fel — soften him up before Illidan.",
-    objective: { type: 'rout' }, scale: 0.8,
+    objective: { type: 'survive', rounds: 3 }, scale: 0.8,
     terrain: [
       '..........',
       '.##....##.',
@@ -2063,6 +2065,7 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
     ],
+    waves: [{ round: 2, enemies: [{ boss: 'cultist', x: 9, y: 1 }, { boss: 'ghoul', x: 9, y: 7 }] }],
   },
   {
     id: 'black-temple-2', actId: 'black-temple', order: 2, prefight: true,
@@ -2160,7 +2163,7 @@ export const PREFIGHTS = [
     id: 'four-winds-2', actId: 'four-winds', order: 2, prefight: true,
     name: 'North Wind Peak', region: 'Skywall',
     intro: 'Nezir waits at the peak, and his freezing gale turns the air to glass.',
-    objective: { type: 'rout' }, scale: 1.0,
+    objective: { type: 'assassinate' }, scale: 1.0,
     terrain: [
       '~.........',
       '.~...##...',
@@ -2183,7 +2186,7 @@ export const PREFIGHTS = [
     id: 'ulduar-1', actId: 'ulduar', order: 1, prefight: true,
     name: 'The Observatory', region: 'The Prison of Yogg-Saron',
     intro: 'Algalon the Observer regards the field like a chessboard. Strike before the stars align.',
-    objective: { type: 'rout' }, scale: 1.0,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.0,
     terrain: [
       '..........',
       '..%%..%%..',
@@ -2201,6 +2204,7 @@ export const PREFIGHTS = [
       { boss: 'stormcaller', x: 7, y: 3 },
       { boss: 'stormcaller', x: 7, y: 6 },
     ],
+    waves: [{ round: 2, enemies: [{ boss: 'stormcaller', x: 9, y: 7 }, { boss: 'ghoul', x: 9, y: 1 }] }],
   },
   {
     id: 'ulduar-2', actId: 'ulduar', order: 2, prefight: true,
@@ -2252,7 +2256,7 @@ export const PREFIGHTS = [
     id: 'sunwell-2', actId: 'sunwell', order: 2, prefight: true,
     name: 'The Fel Egress', region: "Quel'Danas",
     intro: 'Felmyst circles the egress, its breath rotting armour and resolve alike.',
-    objective: { type: 'rout' }, scale: 1.2,
+    objective: { type: 'assassinate' }, scale: 1.2,
     terrain: [
       '..........',
       '..~....~..',
@@ -2390,7 +2394,7 @@ export const PREFIGHTS = [
     id: 'emerald-nightmare-2', actId: 'emerald-nightmare', order: 2, prefight: true,
     name: 'The Rotted Heart', region: 'The Dreaming',
     intro: "Il'gynoth beats at the heart of the Nightmare. Break it before its whispers reach Xavius.",
-    objective: { type: 'rout' }, scale: 1.35,
+    objective: { type: 'assassinate' }, scale: 1.35,
     terrain: [
       '..........',
       '.##....##.',
@@ -2505,7 +2509,7 @@ export const PREFIGHTS = [
     id: 'naxxramas-1', actId: 'naxxramas', order: 1, prefight: true,
     name: 'The Frozen Crypt', region: 'Plaguewood',
     intro: 'The traitor king Anub\'arak burrows through the frozen crypt, draining all who stand against him.',
-    objective: { type: 'rout' }, scale: 1.02,
+    objective: { type: 'capture', need: 5 }, scale: 1.02,
     terrain: [
       '..........',
       '..#....#..',
@@ -2523,6 +2527,7 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
     ],
+    runes: [[3, 2], [3, 6], [5, 4]],
   },
   {
     id: 'naxxramas-2', actId: 'naxxramas', order: 2, prefight: true,
@@ -2566,7 +2571,7 @@ export const PREFIGHTS = [
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
     enemies: [
       { boss: 'supremus', x: 8, y: 4, isBoss: true },
-      { boss: 'ghoul', x: 7, y: 2 },
+      { boss: 'ghoul', championId: 'brenna', x: 7, y: 2 },
       { boss: 'flamewaker', x: 7, y: 6 },
     ],
   },
@@ -2612,7 +2617,7 @@ export const PREFIGHTS = [
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
     enemies: [
       { boss: 'anshal', x: 8, y: 4, isBoss: true },
-      { boss: 'stormcaller', x: 8, y: 2 },
+      { boss: 'stormcaller', championId: 'sable', x: 8, y: 2 },
       { boss: 'ghoul', x: 6, y: 6 },
     ],
   },
@@ -2643,7 +2648,7 @@ export const PREFIGHTS = [
     id: 'the-nexus-1', actId: 'the-nexus', order: 1, prefight: true,
     name: 'The Azure Ring', region: 'Coldarra',
     intro: 'Viscidus oozes across the Azure Ring, slowing every defender in caustic slime.',
-    objective: { type: 'rout' }, scale: 1.1,
+    objective: { type: 'capture', need: 4 }, scale: 1.1,
     terrain: [
       '..........',
       '..ww..ww..',
@@ -2661,6 +2666,7 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+    runes: [[3, 4], [6, 4]],
   },
   {
     id: 'the-nexus-2', actId: 'the-nexus', order: 2, prefight: true,
@@ -2689,7 +2695,7 @@ export const PREFIGHTS = [
     id: 'throne-of-thunder-1', actId: 'throne-of-thunder', order: 1, prefight: true,
     name: 'The Thunder Gate', region: 'Isle of Thunder',
     intro: 'Ultraxion guards the Thunder Gate, his breath silencing every spell.',
-    objective: { type: 'rout' }, scale: 1.12,
+    objective: { type: 'survive', rounds: 4 }, scale: 1.12,
     terrain: [
       '..........',
       '..^....^..',
@@ -2707,6 +2713,8 @@ export const PREFIGHTS = [
       { boss: 'stormcaller', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+    events: [{ round: 3, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava', text: 'Lightning splits the Thunder Gate — the centre of the floor turns to lava.' }],
+    waves: [{ round: 2, enemies: [{ boss: 'stormcaller', x: 9, y: 4 }] }, { round: 3, enemies: [{ boss: 'ghoul', x: 9, y: 5 }] }],
   },
   {
     id: 'throne-of-thunder-2', actId: 'throne-of-thunder', order: 2, prefight: true,
@@ -2958,7 +2966,7 @@ export const PREFIGHTS = [
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
     enemies: [
       { boss: 'nythendra', x: 8, y: 4, isBoss: true },
-      { boss: 'cultist', x: 7, y: 2 },
+      { boss: 'cultist', championId: 'mira', x: 7, y: 2 },
       { boss: 'abomination', x: 8, y: 6 },
     ],
   },
@@ -2989,7 +2997,7 @@ export const PREFIGHTS = [
     id: 'blackwing-descent-2', actId: 'blackwing-descent', order: 2, prefight: true,
     name: 'The Shadowflame Vault', region: 'Blackrock Mountain',
     intro: 'Saviana Ragefire burns across the vault, her breath searing all it touches.',
-    objective: { type: 'rout' }, scale: 1.38,
+    objective: { type: 'assassinate' }, scale: 1.38,
     terrain: [
       '..........',
       '...xx.....',
@@ -3104,7 +3112,7 @@ export const PREFIGHTS = [
     id: 'the-underhold-1', actId: 'the-underhold', order: 1, prefight: true,
     name: 'The Iron Docks', region: 'Durotar',
     intro: 'Anub\'arak guards the iron docks, his leeching swarm drinking the life from his foes.',
-    objective: { type: 'rout' }, scale: 1.4,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.4,
     terrain: [
       '..........',
       '..##..##..',
@@ -3122,6 +3130,7 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+    waves: [{ round: 2, enemies: [{ boss: 'ghoul', x: 9, y: 8 }] }],
   },
   {
     id: 'the-underhold-2', actId: 'the-underhold', order: 2, prefight: true,
@@ -3173,7 +3182,7 @@ export const PREFIGHTS = [
     id: 'silver-hand-2', actId: 'silver-hand', order: 2, prefight: true,
     name: 'The Chapel of Light', region: 'Western Plaguelands',
     intro: 'General Vezax haunts the chapel, marking every defender for the dark below.',
-    objective: { type: 'rout' }, scale: 1.46,
+    objective: { type: 'survive', rounds: 4 }, scale: 1.46,
     terrain: [
       '..........',
       '..^^..^^..',
@@ -3191,6 +3200,7 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
     ],
+    waves: [{ round: 2, enemies: [{ boss: 'cultist', x: 9, y: 4 }, { boss: 'ghoul', x: 9, y: 5 }] }],
   },
   {
     id: 'tomb-of-sargeras-1', actId: 'tomb-of-sargeras', order: 1, prefight: true,
@@ -3260,10 +3270,21 @@ for (const pf of PREFIGHTS) {
   const cmdEntry = pf.enemies.find(e => e.isBoss);
   const cmd = BOSSES[cmdEntry.boss];
   const act = STAGE_BY_ID[pf.actId];
+  const actName = act ? act.name : 'the act';
+  let hint;
+  if (pf.objective.type === 'assassinate') {
+    hint = `Slay ${cmd.name} to open the way deeper into ${actName} — the escort does not matter.`;
+  } else if (pf.objective.type === 'survive') {
+    hint = `Hold out for ${pf.objective.rounds} rounds against ${cmd.name} to open the way deeper into ${actName}.`;
+  } else if (pf.objective.type === 'capture') {
+    hint = `Bind ${pf.objective.need} rune charge to open the way deeper into ${actName} while ${cmd.name}'s guard contests the runes.`;
+  } else {
+    hint = `Defeat ${cmd.name} to open the way deeper into ${actName}.`;
+  }
   pf.story = [
     { text: pf.intro },
     { speaker: cmd.id, text: cmd.blurb },
-    { text: `Defeat ${cmd.name} to open the way deeper into ${act ? act.name : 'the act'}.` },
+    { text: hint },
   ];
 }
 
