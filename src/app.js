@@ -51,6 +51,10 @@ const app = {
   teardown: null,
   challengesTab: 'daily',
   townBuilding: null,
+  tourStep: 0,
+  townView: 'map',
+  campaignFilter: 'all',
+  campaignElement: 'all',
 };
 
 // ---------------------------------------------------------------------------
@@ -164,16 +168,11 @@ function showChampions() {
   return null;
 }
 
-function showMarket() {
+function showBazaar(preserveScroll = false) {
   const screen = $('#screen');
   if (!screen) return null;
   const prevY = window.scrollY;
   const save = app.save;
-  const plots = save.farm || 0;
-  const cost = Save.farmCost(save);
-  const canFarm = cost !== null && (save.gold || 0) >= cost;
-  const canProduce = (save.gold || 0) >= PRODUCE_BUY_COST;
-  const pips = Array.from({ length: FARM_PLOTS_MAX }, (_, i) => `<span class="pip ${i < plots ? 'on' : ''}"></span>`).join('');
   const recruitRows = Save.minionRecruitInfo(save).map((r) => {
     const b = BOSSES[r.id];
     const stageName = STAGE_BY_ID[r.unlockedBy] ? STAGE_BY_ID[r.unlockedBy].name : r.unlockedBy;
@@ -197,53 +196,86 @@ function showMarket() {
       <button class="btn small" type="button" data-buy-item="${it.id}"${afford ? '' : ' disabled'}>Buy · ${it.cost} Gold</button>
     </li>`;
   }).join('');
+  const bound = MINION_RECRUITS.filter((m) => m.id in save.roster).length;
   screen.innerHTML = `
-  <section class="screen page-screen market-page">
+  <section class="screen page-screen bazaar-page">
     <div class="page-head">
       <div>
-        <p class="kicker">Your realm</p>
-        <h1>Market</h1>
-        <p class="lede">Spend Gold on farm plots, held items and minion contracts. Train and rest your bosses at the Training Grounds.</p>
+        <p class="kicker">Town building</p>
+        <h1>Bazaar</h1>
+        <p class="lede">Spend Gold on held items and minion contracts. Equip held items per boss on the warband picker; they are consumed when a battle starts.</p>
       </div>
-      <div class="page-head-actions">
-        <a class="btn ghost small" href="#/town">← Town</a>
-      </div>
+      <a class="btn ghost small" href="#/town">← Town</a>
     </div>
     <div class="page-card market-card">
-    <div class="market-res">
-      <span class="gold-tag">Gold ${save.gold || 0}</span>
-      <span class="produce-tag">Produce ${save.produce || 0}</span>
-      <span class="b-pips" aria-label="Farm plots ${plots} of ${FARM_PLOTS_MAX}">${pips}</span>
-    </div>
-    <h3>Farmstead</h3>
-    <p class="muted small">Every farm plot grows ${PRODUCE_PER_PLOT} Produce after each campaign or trial victory. Expand with Gold, or buy Produce directly.</p>
-    <div class="market-actions">
-      <button class="btn small" type="button" data-buy-farm${canFarm ? '' : ' disabled'}>${cost === null ? 'Farm fully built' : `Buy farm plot · ${cost} Gold`}</button>
-      <button class="btn small" type="button" data-buy-produce${canProduce ? '' : ' disabled'}>Buy 1 Produce · ${PRODUCE_BUY_COST} Gold</button>
-      <span class="muted small">${plots} plot${plots === 1 ? '' : 's'} · +${plots * PRODUCE_PER_PLOT} Produce per win</span>
-    </div>
-    <h3>Items <span class="muted small">— held items, equipped per boss on the warband picker, consumed when a battle starts</span></h3>
-    <ul class="shop-list">${itemRows}</ul>
-    <h3>Recruit minions <span class="muted small">— clear the act they appear in, then hire them with Gold</span></h3>
-    <ul class="recruit-list">${recruitRows}</ul>
-    <div class="help-footer"><span class="muted small">Battles also grant XP and Gold to every boss and champion that fought. Manage training at the Training Grounds and Champion Ranks at the Champions Hall.</span></div>
-
+      <div class="market-res">
+        <span class="gold-tag">Gold ${save.gold || 0}</span>
+        <span class="muted small">${MINION_RECRUITS.length} minion contracts · ${bound} minions bound</span>
+      </div>
+      <h3>Items <span class="muted small">— held items, equipped per boss on the warband picker, consumed when a battle starts</span></h3>
+      <ul class="shop-list">${itemRows}</ul>
+      <h3>Recruit minions <span class="muted small">— clear the act they appear in, then hire them with Gold</span></h3>
+      <ul class="recruit-list">${recruitRows}</ul>
+      <div class="help-footer"><span class="muted small">Battles also grant XP and Gold to every boss and champion that fought. Farm Produce at the Farmstead; train at the Training Grounds and Champion Ranks at the Champions Hall.</span></div>
     </div>
   </section>`;
-  window.scrollTo(0, prevY);
-  const root = screen.querySelector('.market-page');
-  if (!root) return null;
-  const rerender = () => showMarket();
-  const farmBtn = $('[data-buy-farm]', root);
-  if (farmBtn) farmBtn.addEventListener('click', () => { if (Save.buyFarmPlot(app.save)) rerender(); });
-  const produceBtn = $('[data-buy-produce]', root);
-  if (produceBtn) produceBtn.addEventListener('click', () => { if (Save.buyProduce(app.save)) rerender(); });
-  root.querySelectorAll('[data-buy-item]').forEach((btn) => {
-    btn.addEventListener('click', () => { if (Save.buyItem(app.save, btn.dataset.buyItem)) rerender(); });
-  });
-  root.querySelectorAll('[data-recruit]').forEach((btn) => {
-    btn.addEventListener('click', () => { if (Save.recruitMinion(app.save, btn.dataset.recruit)) rerender(); });
-  });
+  window.scrollTo(0, preserveScroll ? prevY : 0);
+  const root = screen.querySelector('.bazaar-page');
+  if (root) {
+    root.querySelectorAll('[data-buy-item]').forEach((btn) => {
+      btn.addEventListener('click', () => { if (Save.buyItem(app.save, btn.dataset.buyItem)) showBazaar(true); });
+    });
+    root.querySelectorAll('[data-recruit]').forEach((btn) => {
+      btn.addEventListener('click', () => { if (Save.recruitMinion(app.save, btn.dataset.recruit)) showBazaar(true); });
+    });
+  }
+  return null;
+}
+
+function showFarmstead(preserveScroll = false) {
+  const screen = $('#screen');
+  if (!screen) return null;
+  const prevY = window.scrollY;
+  const save = app.save;
+  const plots = save.farm || 0;
+  const cost = Save.farmCost(save);
+  const canFarm = cost !== null && (save.gold || 0) >= cost;
+  const canProduce = (save.gold || 0) >= PRODUCE_BUY_COST;
+  const pips = Array.from({ length: FARM_PLOTS_MAX }, (_, i) => `<span class="pip ${i < plots ? 'on' : ''}"></span>`).join('');
+  screen.innerHTML = `
+  <section class="screen page-screen farmstead-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Town building</p>
+        <h1>Farmstead</h1>
+        <p class="lede">Every farm plot grows ${PRODUCE_PER_PLOT} Produce after each campaign or trial victory. Expand with Gold, or buy Produce directly to train bosses at the Training Grounds.</p>
+      </div>
+      <a class="btn ghost small" href="#/town">← Town</a>
+    </div>
+    <div class="page-card market-card">
+      <div class="market-res">
+        <span class="gold-tag">Gold ${save.gold || 0}</span>
+        <span class="produce-tag">Produce ${save.produce || 0}</span>
+        <span class="b-pips" aria-label="Farm plots ${plots} of ${FARM_PLOTS_MAX}">${pips}</span>
+      </div>
+      <h3>Farm plots <span class="muted small">— ${plots} of ${FARM_PLOTS_MAX} plots built</span></h3>
+      <p class="muted small">Each plot grows ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory. Produce is spent at the <a href="#/training">Training Grounds</a> to train bosses.</p>
+      <div class="market-actions">
+        <button class="btn small" type="button" data-buy-farm${canFarm ? '' : ' disabled'}>${cost === null ? 'Farm fully built' : `Buy farm plot · ${cost} Gold`}</button>
+        <button class="btn small" type="button" data-buy-produce${canProduce ? '' : ' disabled'}>Buy 1 Produce · ${PRODUCE_BUY_COST} Gold</button>
+        <span class="muted small">${plots} plot${plots === 1 ? '' : 's'} · +${plots * PRODUCE_PER_PLOT} Produce per win</span>
+      </div>
+      <div class="help-footer"><span class="muted small">Need something for your next fight? Visit the <a href="#/bazaar">Bazaar</a> for held items and minion contracts.</span></div>
+    </div>
+  </section>`;
+  window.scrollTo(0, preserveScroll ? prevY : 0);
+  const root = screen.querySelector('.farmstead-page');
+  if (root) {
+    const farmBtn = $('[data-buy-farm]', root);
+    if (farmBtn) farmBtn.addEventListener('click', () => { if (Save.buyFarmPlot(app.save)) showFarmstead(true); });
+    const produceBtn = $('[data-buy-produce]', root);
+    if (produceBtn) produceBtn.addEventListener('click', () => { if (Save.buyProduce(app.save)) showFarmstead(true); });
+  }
   return null;
 }
 
@@ -261,15 +293,15 @@ function helpBodyHtml() {
   }).join('');
   return `
     <ol class="help-steps">
-      <li><b>Start in Town.</b> The town map is your home base: the big central <b>War Table</b> continues your current mission, and every other building opens a system — upgrades, shop, farm, warband, challenges, codex, chronicle and medals.</li>
+      <li><b>Start in Town.</b> The town map is your home base: the big central <b>War Table</b> continues your current mission, and every other building opens a system — upgrades, shop, farm, warband, challenges, codex, chronicle and medals. A fresh save gets a 3-step coach tour (dismissible with Skip or Esc), and <b>New here? How to play</b> sits under the Town title. Keyboard shortcuts on Town: <b>M</b> mission, <b>F</b> Forge, <b>B</b> Bastion, <b>S</b> Shrine, <b>C</b> Courtyard, <b>E</b> Bazaar, <b>R</b> Farmstead, <b>Esc</b> closes a panel.</li>
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+35% damage) and is weak to one (−25%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
       <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle. Most acts are won by routing every enemy; the finale is won by slaying Deathwing — but the Destroyer rises once more as the <b>Worldbreaker</b> when first defeated, with renewed strength and two summoned Flamewakers. Finish both phases to win. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add six special objectives: <b>capture the flag</b> (seize the enemy banner and carry it home — if the carrier falls, the banner returns), <b>king of the hill</b> (hold the central dais at round end; first side to 6 points wins), <b>survive</b> (hold out against waves), <b>escape</b> (get every surviving boss onto a gate tile), <b>protect</b> (keep the marked AI ally alive for the required rounds) and <b>bind runes</b> (hold rune tiles until enough charge is stored). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
-      <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
-      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open the <b>Training Grounds</b> from Town to spend Produce on boss XP or Gold to Rest for Energy; open the <b>Bazaar</b> (Market) from Town to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, and buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts).</li>
-      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP) in the <b>Champions Hall</b>; every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination, Frost Wyrm, Val'kyr, Felguard) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
+      <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — 16 relics now span all three Books, adding stats, cooldowns, terrain damage, status immunity (Burning/Silence) and starting Shields.</li>
+      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open the <b>Training Grounds</b> from Town to spend Produce on boss XP or Gold to Rest for Energy; open the <b>Farmstead</b> from Town to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory) or buy Produce directly; open the <b>Bazaar</b> from Town to buy held items and minion contracts (equip one held item per boss on the warband picker; consumed when a battle starts).</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP) in the <b>Champions Hall</b>; every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination, Frost Wyrm, Val'kyr, Felguard) at the Bazaar for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on your town map's upgrades (Town in the top bar): the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> in the town's Realm Courtyard: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
@@ -631,7 +663,7 @@ function router() {
     navigate(`#/squad/${arg}`);
     return;
   }
-  const pageRoutes = { market: showMarket, training: showTraining, champions: showChampions, codex: showCodex, chronicle: showChronicle, medals: showMedals, help: showHelp };
+  const pageRoutes = { bazaar: showBazaar, market: showBazaar, farmstead: showFarmstead, training: showTraining, champions: showChampions, codex: showCodex, chronicle: showChronicle, medals: showMedals, help: showHelp };
   if (pageRoutes[route]) {
     app.teardown = pageRoutes[route]();
     return;
@@ -894,9 +926,54 @@ function townPanelHtml(save, key = null) {
   </section>`;
 }
 
-function townMapHtml(save, selectedKey = null, mission = {}) {
+function townReadyState(save) {
+  const gold = save.gold || 0;
+  const renown = save.renown || 0;
+  const canBuild = (id) => {
+    const cost = Save.buildingCost(save, id);
+    return cost !== null && renown >= cost;
+  };
+  const farmCost = Save.farmCost(save);
+  const trainReady = (save.produce || 0) >= TRAIN_COST;
+  const restReady = gold >= REST_COST && Save.rosterIds(save).some((id) => Save.energyOf(save, id) < ENERGY_MAX);
+  return {
+    forge: canBuild('forge'),
+    bastion: canBuild('bastion'),
+    shrine: canBuild('shrine'),
+    facilities: STAGES.some((st) => save.cleared.includes(st.id) && !(save.realmFacilities && save.realmFacilities[st.id])),
+    bazaar: ITEMS.some((it) => gold >= it.cost) || Save.minionRecruitInfo(save).some((r) => r.unlocked && !r.owned && r.affordable),
+    farmstead: (farmCost !== null && gold >= farmCost) || gold >= PRODUCE_BUY_COST,
+    training: trainReady || restReady,
+  };
+}
+
+function townTourHtml(save) {
+  if (save.townTourSeen) return '';
+  const step = Math.max(0, Math.min(TOWN_TOUR_STEPS.length - 1, app.tourStep || 0));
+  const info = TOWN_TOUR_STEPS[step];
+  const last = step === TOWN_TOUR_STEPS.length - 1;
+  const dots = TOWN_TOUR_STEPS.map((_, i) => `<span class="town-tour-dot ${i === step ? 'on' : ''}"></span>`).join('');
+  return `<div class="town-tour" role="dialog" aria-label="Town tour step ${step + 1} of ${TOWN_TOUR_STEPS.length}" aria-live="polite">
+    <div class="town-tour-card">
+      <p class="kicker">Town tour · Step ${step + 1} of ${TOWN_TOUR_STEPS.length}</p>
+      <h2>${esc(info.title)}</h2>
+      <p>${esc(info.text)}</p>
+      <div class="town-tour-foot">
+        <div class="town-tour-dots" aria-hidden="true">${dots}</div>
+        <div class="town-tour-actions">
+          <button class="btn ghost small" type="button" data-tour-skip>Skip tour</button>
+          <button class="btn primary small" type="button" data-tour-next>${last ? 'Got it' : 'Next →'}</button>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function townMapHtml(save, selectedKey = null, mission = {}, tourTarget = null) {
   const lvlOf = (id) => Save.buildingLevel(save, id);
-  const buildingNode = (id, posClass, icon, tone) => {
+  const ready = townReadyState(save);
+  const badge = (key, label) => ready[key] ? `<span class="town-badge" title="${esc(label)}" aria-label="${esc(label)}">!</span>` : '';
+  const buildingNode = (id, posClass, icon, tone, shortcut = '') => {
     const def = BUILDINGS.find((b) => b.id === id);
     if (!def) return '';
     const lvl = lvlOf(id);
@@ -904,9 +981,16 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
     const meta = cost === null
       ? `Maxed · +${lvl * def.per} ${def.stat}`
       : lvl > 0 ? `+${lvl * def.per} ${def.stat} · next ${cost} Renown` : `Upgrade · ${cost} Renown`;
-    return `<button type="button" class="town-node town-node-${posClass} town-tone-${tone}${selectedKey === id ? ' selected' : ''}" data-town-focus="${id}">
+    const cls = [
+      'town-node', `town-node-${posClass}`, `town-tone-${tone}`,
+      selectedKey === id ? 'selected' : '',
+      lvl > 0 ? `town-node-upgraded lvl-${lvl}` : '',
+      tourTarget === id ? 'tour-target' : '',
+    ].filter(Boolean).join(' ');
+    return `<button type="button" class="${cls}" data-town-focus="${id}"${shortcut ? ` aria-keyshortcuts="${shortcut}" title="${esc(def.name)} shortcut: ${shortcut}"` : ''}>
       <span class="town-node-icon" aria-hidden="true">${icon}</span>
       <span class="town-node-body"><b>${esc(def.name)}</b><em>Lv ${lvl} / ${def.maxLevel}</em><small>${esc(meta)}</small></span>
+      ${badge(id, 'Upgrade available')}
     </button>`;
   };
   const rosterCount = Save.rosterIds(save).length;
@@ -916,11 +1000,25 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
   const trialsCleared = TRIALS.filter((t) => Save.isTrialCleared(save, t.id)).length;
   const medals = Save.medalStatus(save);
   const earnedMedals = medals.filter((m) => m.earned).length;
+  const forgeLvl = lvlOf('forge');
+  const bastionLvl = lvlOf('bastion');
+  const shrineLvl = lvlOf('shrine');
+  const flagCount = Math.min(10, Math.floor(save.cleared.length / 3));
+  const flagsSvg = Array.from({ length: flagCount }, (_, i) => {
+    const x = 58 + i * 94;
+    return `<g class="town-flag" transform="translate(${x} 496)"><path d="M0 0 V 22" stroke="#6a5a3a" stroke-width="3"/><path d="M0 0 L 18 5 L 0 11 Z" fill="${i % 2 ? '#e0b050' : '#d85a4a'}"/></g>`;
+  }).join('');
+  const evoSvg = `
+    ${forgeLvl > 0 ? `<g class="town-evo-forge" fill="none"><circle cx="120" cy="85" r="${86 + forgeLvl * 12}" fill="url(#townForgeGlow)" opacity="${0.16 * forgeLvl}"/><path d="M92 84 C 88 72 96 62 104 60 C 102 68 108 74 112 76 C 120 66 128 60 138 60 C 134 72 138 80 146 84" stroke="#ffb86a" stroke-width="${2 + forgeLvl}" opacity=".7" stroke-linecap="round"/></g>` : ''}
+    ${bastionLvl > 0 ? `<g class="town-evo-bastion" fill="none" stroke="#a8c0dc" stroke-width="${1.5 + bastionLvl * 0.5}" opacity=".55"><path d="M330 78 H 372 M332 70 V 86 M344 70 V 86 M356 70 V 86 M368 70 V 86" /></g>` : ''}
+    ${shrineLvl > 0 ? `<g class="town-evo-shrine" fill="none" stroke="#ffe9a8" opacity=".6"><circle cx="650" cy="62" r="${34 + shrineLvl * 6}" stroke-dasharray="5 9" stroke-width="2"/><path d="M650 18 V 34 M650 90 V 106 M606 62 H 622 M678 62 H 694" stroke-width="2" stroke-linecap="round"/></g>` : ''}
+    ${flagsSvg}`;
   const missionHref = mission.href || null;
   const canNgPlus = !!mission.canNgPlus;
   const missionTag = missionHref || !canNgPlus ? 'a' : 'button';
   const missionAttrs = missionHref ? `href="${missionHref}"` : (canNgPlus ? 'type="button" data-ngplus' : 'href="#/map"');
-  const missionNode = `<${missionTag} class="town-node town-node-primary town-tone-gold" ${missionAttrs} aria-label="${esc(mission.aria || mission.title || 'Continue campaign')}">
+  const missionNode = `<${missionTag} class="town-node town-node-primary town-tone-gold${tourTarget === 'mission' ? ' tour-target' : ''}" ${missionAttrs} aria-label="${esc(mission.aria || mission.title || 'Continue campaign')}" aria-keyshortcuts="M">
+      ${save.cleared.length === 0 ? '<span class="town-node-flag">Start here</span>' : ''}
       <span class="town-node-icon" aria-hidden="true">⚔</span>
       <span class="town-node-body">
         <span class="town-node-kicker">Current mission</span>
@@ -940,32 +1038,36 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
       <span class="town-node-icon" aria-hidden="true">🪖</span>
       <span class="town-node-body"><b>Warband</b><em>${rosterCount} / ${BOSSES_COUNT_TOTAL()} bound</em><small>Roster · Energy · bound bosses</small></span>
     </a>`,
-    buildingNode('forge', 'forge', '⚒', 'fire'),
-    buildingNode('bastion', 'bastion', '🛡', 'iron'),
-    buildingNode('shrine', 'shrine', '✦', 'holy'),
+    buildingNode('forge', 'forge', '⚒', 'fire', 'F'),
+    buildingNode('bastion', 'bastion', '🛡', 'iron', 'B'),
+    buildingNode('shrine', 'shrine', '✦', 'holy', 'S'),
     `<a class="town-node town-node-library town-tone-iron" href="#/codex" aria-label="Open the Boss Codex in the Library">
       <span class="town-node-icon" aria-hidden="true">📖</span>
       <span class="town-node-body"><b>Library</b><em>${Object.keys(BOSSES).length} codex entries</em><small>Stats · skills · relics · lore</small></span>
     </a>`,
-    `<a class="town-node town-node-bazaar town-tone-gold" href="#/market" aria-label="Open the Market at the Bazaar">
+    `<a class="town-node town-node-bazaar town-tone-gold${tourTarget === 'bazaar' ? ' tour-target' : ''}" href="#/bazaar" aria-label="Open the Bazaar shop" aria-keyshortcuts="E">
       <span class="town-node-icon" aria-hidden="true">🛒</span>
       <span class="town-node-body"><b>Bazaar</b><em>${ITEMS.length} items · ${MINION_RECRUITS.length} contracts</em><small>${boundMinions} minions bound · shop</small></span>
+      ${badge('bazaar', 'Shop purchases available')}
     </a>`,
     `<a class="town-node town-node-training town-tone-storm" href="#/training" aria-label="Open Training Grounds">
       <span class="town-node-icon" aria-hidden="true">🎯</span>
       <span class="town-node-body"><b>Training Grounds</b><em>${rosterCount} bosses</em><small>Train with Produce · Rest for Energy</small></span>
+      ${badge('training', 'Training or rest available')}
     </a>`,
     `<a class="town-node town-node-champions town-tone-gold" href="#/champions" aria-label="Open Champions Hall">
       <span class="town-node-icon" aria-hidden="true">★</span>
       <span class="town-node-body"><b>Champions Hall</b><em>${CHAMPIONS.length} champions</em><small>Ranks 1–5 · perfect links</small></span>
     </a>`,
-    `<a class="town-node town-node-farmstead town-tone-green" href="#/market" aria-label="Open the Farmstead in the Market">
+    `<a class="town-node town-node-farmstead town-tone-green" href="#/farmstead" aria-label="Open the Farmstead" aria-keyshortcuts="R">
       <span class="town-node-icon" aria-hidden="true">🌾</span>
       <span class="town-node-body"><b>Farmstead</b><em>${plots} / ${FARM_PLOTS_MAX} plots</em><small>+${plots * PRODUCE_PER_PLOT} Produce per win</small></span>
+      ${badge('farmstead', 'Farm expansion or Produce available')}
     </a>`,
-    `<button type="button" class="town-node town-node-courtyard town-tone-fel${selectedKey === 'facilities' ? ' selected' : ''}" data-town-focus="facilities">
+    `<button type="button" class="town-node town-node-courtyard town-tone-fel${selectedKey === 'facilities' ? ' selected' : ''}" data-town-focus="facilities" aria-keyshortcuts="C">
       <span class="town-node-icon" aria-hidden="true">🏰</span>
       <span class="town-node-body"><b>Realm Courtyard</b><em>${save.cleared.length} / ${STAGES.length} acts</em><small>${facilityCount} facilit${facilityCount === 1 ? 'y' : 'ies'} commissioned</small></span>
+      ${badge('facilities', 'Facility commission available')}
     </button>`,
     `<a class="town-node town-node-medals town-tone-holy" href="#/medals" aria-label="Open the Hall of Medals">
       <span class="town-node-icon" aria-hidden="true">🏅</span>
@@ -980,8 +1082,12 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
     <div class="town-map-head">
       <span class="kicker">Town map</span>
       <span class="muted small">Your War Table holds the current mission — every other building opens a system.</span>
+      <div class="town-view-toggle seg" role="group" aria-label="Town layout">
+        <button type="button" class="seg-btn ${app.townView !== 'list' ? 'active' : ''}" data-town-view="map" aria-pressed="${app.townView !== 'list'}">Map</button>
+        <button type="button" class="seg-btn ${app.townView === 'list' ? 'active' : ''}" data-town-view="list" aria-pressed="${app.townView === 'list'}">List</button>
+      </div>
     </div>
-    <div class="town-map" role="group" aria-label="Town map of your realm">
+    <div class="town-map ${app.townView === 'list' ? 'town-view-list' : 'town-view-map'}" role="group" aria-label="Town map of your realm">
       <svg class="town-map-art" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="townGround" x1="0" y1="0" x2="0" y2="1">
@@ -1060,6 +1166,8 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
         <circle cx="120" cy="85" r="86" fill="url(#townForgeGlow)"/>
         <circle cx="650" cy="75" r="86" fill="url(#townShrineGlow)"/>
         <circle cx="500" cy="510" r="86" fill="url(#townCourtGlow)"/>
+        <!-- visual town evolution (upgrades & cleared acts) -->
+        ${evoSvg}
         <!-- town wall -->
         <path d="M0 508 H1000 V560 H0 Z" fill="#1a1611"/>
         <path d="M0 508 H1000" stroke="#6a5a3a" stroke-width="4"/>
@@ -1094,6 +1202,38 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
 }
 
 const CHALLENGE_TABS = ['daily', 'trials', 'endless', 'worldboss'];
+const CAMPAIGN_BOOKS = [
+  { id: 'book-1', kicker: 'Book I · Acts 1–10', title: 'The First Campaign', from: 1, to: 10 },
+  { id: 'book-2', kicker: 'Book II · Acts 11–21', title: 'Iron, Light & Storm', from: 11, to: 21 },
+  { id: 'book-3', kicker: 'Book III · Acts 22–28', title: 'The Shadow Returns', from: 22, to: 28 },
+];
+function upcomingMission(save) {
+  const nextStage = STAGES.find((st) => Save.isActUnlocked(save, st.id) && !Save.isStageCleared(save, st.id));
+  if (!nextStage) return null;
+  const pfs = prefightsForAct(nextStage.id);
+  const nextPf = pfs.find((p) => !Save.isPrefightCleared(save, p.id));
+  const nextBoss = BOSSES[nextStage.enemies.find((e) => e.isBoss).boss];
+  if (nextPf) {
+    return {
+      stage: nextStage,
+      href: `#/squad/${nextPf.id}`,
+      cta: `Continue · Act ${nextStage.index} · Skirmish ${nextPf.order}`,
+      short: `Act ${nextStage.index} · Skirmish ${nextPf.order}`,
+    };
+  }
+  return {
+    stage: nextStage,
+    href: `#/squad/${nextStage.id}`,
+    cta: `Challenge ${nextBoss.name} · Act ${nextStage.index}`,
+    short: `Act ${nextStage.index} · ${nextBoss.name}`,
+  };
+}
+
+const TOWN_TOUR_STEPS = [
+  { key: 'mission', title: 'Your current mission', text: 'The War Table always shows your next battle. Click it to continue the campaign in one step.' },
+  { key: 'forge', title: 'Upgrade your town', text: 'Spend Renown at the Forge, Bastion and Shrine for permanent bonuses to every boss you field.' },
+  { key: 'bazaar', title: 'Visit the Bazaar', text: 'Hire recruitable minions and buy held items with Gold. New stock unlocks as you clear acts.' },
+];
 
 function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
   const validSections = ['campaign', 'warband', 'challenges', 'realm'];
@@ -1167,6 +1307,41 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
 
   let body = '';
   if (section === 'campaign') {
+    const filter = ['all', 'current', 'cleared', 'locked'].includes(app.campaignFilter) ? app.campaignFilter : 'all';
+    const element = TYPE_ORDER.includes(app.campaignElement) ? app.campaignElement : 'all';
+    const hostType = (st) => {
+      const bossEntry = st.enemies.find((e) => e.isBoss);
+      return bossEntry && BOSSES[bossEntry.boss] ? BOSSES[bossEntry.boss].type : '';
+    };
+    const matches = (st) => {
+      if (element !== 'all' && hostType(st) !== element) return false;
+      if (filter === 'cleared') return Save.isStageCleared(save, st.id);
+      if (filter === 'locked') return !Save.isActUnlocked(save, st.id);
+      if (filter === 'current') return Save.isActUnlocked(save, st.id) && !Save.isStageCleared(save, st.id);
+      return true;
+    };
+    const filterBtn = (id, label) => `<button type="button" class="seg-btn ${filter === id ? 'active' : ''}" data-campaign-filter="${id}" aria-pressed="${filter === id}">${label}</button>`;
+    const elementOptions = [`<option value="all"${element === 'all' ? ' selected' : ''}>All elements</option>`, ...TYPE_ORDER.map((t) => `<option value="${t}"${element === t ? ' selected' : ''}>${esc(TYPES[t].name)}</option>`)].join('');
+    const visibleCount = STAGES.filter(matches).length;
+    const booksHtml = CAMPAIGN_BOOKS.map((book) => {
+      const all = STAGES.filter((st) => st.index >= book.from && st.index <= book.to);
+      const visible = all.filter(matches);
+      if (!visible.length) return '';
+      const bookCleared = all.filter((st) => Save.isStageCleared(save, st.id)).length;
+      return `<section class="act-book" data-book="${book.id}">
+        <div class="act-book-head">
+          <div>
+            <p class="kicker">${book.kicker}</p>
+            <h3>${book.title}</h3>
+          </div>
+          <div class="act-book-meta">
+            <span class="muted small">${visible.length} shown · ${bookCleared}/${all.length} cleared</span>
+            <div class="book-progress" aria-hidden="true"><span style="width:${Math.round((bookCleared / all.length) * 100)}%"></span></div>
+          </div>
+        </div>
+        <div class="stage-grid">${visible.map(stageCard).join('')}</div>
+      </section>`;
+    }).join('');
     body = `
     <div class="tab-toolbar">
       <h2 class="section-title">The campaign</h2>
@@ -1176,7 +1351,12 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
         <span class="muted small">${esc(diff.desc)}</span>
       </div>
     </div>
-    <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>`;
+    <div class="campaign-controls">
+      <div class="seg" role="group" aria-label="Campaign filter">${filterBtn('all', 'All')}${filterBtn('current', 'Current')}${filterBtn('cleared', 'Cleared')}${filterBtn('locked', 'Locked')}</div>
+      <label class="campaign-element"><span class="muted small">Host element</span><select id="campaign-element" aria-label="Filter acts by host element">${elementOptions}</select></label>
+      <span class="muted small campaign-count">${visibleCount} of ${STAGES.length} acts</span>
+    </div>
+    ${booksHtml || '<div class="campaign-empty"><p class="muted">No acts match this filter.</p><button class="btn small" type="button" data-campaign-filter="all">Show all acts</button></div>'}`;
   } else if (section === 'warband') {
     body = `
     <div class="market-res warband-res">
@@ -1186,7 +1366,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
     </div>
     <div class="roster-strip">${rosterIds.map(mapRosterCard).join('')}</div>
     ${rosterIds.length < BOSSES_COUNT_TOTAL()
-      ? `<p class="hint muted small">Defeat an act's master, hire minions in Market, or defeat RECRUIT targets in battle to bind more. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
+      ? `<p class="hint muted small">Defeat an act's master, hire minions at the Bazaar, or defeat RECRUIT targets in battle to bind more. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
       : '<p class="hint muted small">Every recruitable boss is bound to your banner.</p>'}
     <div class="warband-links">
       <a class="hub-link-card" href="#/training">
@@ -1224,8 +1404,18 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
     };
     body = `${tabsHtml}<div class="challenge-tab-panel" role="tabpanel">${panels[challengeTab]}</div>`;
   } else if (section === 'realm') {
-    body = `${townMapHtml(save, app.townBuilding, mission)}
-    <div id="town-panel-host">${townPanelHtml(save, app.townBuilding)}</div>`;
+    const tourActive = !save.townTourSeen;
+    const tourStepInfo = tourActive ? TOWN_TOUR_STEPS[Math.max(0, Math.min(TOWN_TOUR_STEPS.length - 1, app.tourStep || 0))] : null;
+    const tourTarget = tourStepInfo ? tourStepInfo.key : null;
+    const liveText = app.townBuilding === 'facilities'
+      ? 'Realm Courtyard panel open.'
+      : app.townBuilding
+        ? `${(BUILDINGS.find((b) => b.id === app.townBuilding) || {}).name || 'Building'} panel open.`
+        : '';
+    body = `${townMapHtml(save, app.townBuilding, mission, tourTarget)}
+    <div id="town-panel-host">${townPanelHtml(save, app.townBuilding)}</div>
+    <p id="town-live" class="sr-only" aria-live="polite">${esc(liveText)}</p>
+    ${townTourHtml(save)}`;
   }
   const sectionHead = {
     warband: {
@@ -1267,7 +1457,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
         <div class="town-page-title">
           <p class="kicker">Your realm</p>
           <h1>Town</h1>
-          <p class="town-welcome">${clearedCount} of ${STAGES.length} acts cleared · ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound${dailyCleared ? ' · Daily trial cleared' : ''}</p>
+          <p class="town-welcome">${clearedCount} of ${STAGES.length} acts cleared · ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound${dailyCleared ? ' · Daily trial cleared' : ''} · <a class="town-help-link" href="#/help">New here? How to play →</a></p>
         </div>
         <div class="town-head-side">
           <div class="town-resources">
@@ -1304,15 +1494,57 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
         showMap('campaign', true);
       });
     });
+    screen.querySelectorAll('[data-campaign-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        app.campaignFilter = btn.dataset.campaignFilter;
+        showMap('campaign', true);
+      });
+    });
+    const campaignEl = screen.querySelector('#campaign-element');
+    if (campaignEl) campaignEl.addEventListener('change', () => {
+      app.campaignElement = campaignEl.value;
+      showMap('campaign', true);
+    });
     screen.querySelectorAll('[data-town-focus]').forEach((btn) => {
       btn.addEventListener('click', () => {
         app.townBuilding = btn.dataset.townFocus;
         showMap('realm', true);
         const panel = $('#town-panel-host .town-panel');
         if (panel) {
+          panel.setAttribute('tabindex', '-1');
           const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
           panel.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+          const closeBtn = panel.querySelector('[data-town-close]');
+          if (closeBtn) closeBtn.focus({ preventScroll: true });
+          else panel.focus({ preventScroll: true });
         }
+      });
+    });
+    screen.querySelectorAll('[data-town-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        app.townView = btn.dataset.townView === 'list' ? 'list' : 'map';
+        showMap('realm', true);
+      });
+    });
+    screen.querySelectorAll('[data-tour-next]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if ((app.tourStep || 0) < TOWN_TOUR_STEPS.length - 1) {
+          app.tourStep = (app.tourStep || 0) + 1;
+          showMap('realm', true);
+        } else {
+          app.save.townTourSeen = true;
+          app.tourStep = 0;
+          Save.persistSave(app.save);
+          showMap('realm', true);
+        }
+      });
+    });
+    screen.querySelectorAll('[data-tour-skip]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        app.save.townTourSeen = true;
+        app.tourStep = 0;
+        Save.persistSave(app.save);
+        showMap('realm', true);
       });
     });
     screen.querySelectorAll('[data-town-close]').forEach((btn) => {
@@ -1433,7 +1665,7 @@ function pickerCard(bossId) {
       <div class="rc-body">
         <div class="rc-name">${esc(b.name)} <em>${esc(b.epithet)}</em></div>
         <div class="rc-meta">${typeChip(b.type)} <span class="link-tag">Link ${link}%</span> <span class="lvl-tag">Lv ${lvl}</span><span class="energy-tag${energy <= 0 ? ' empty' : ''}">⚡ ${energy}/${ENERGY_MAX}</span>${ascended ? ' <span class="ascend-tag">★ Ascended</span>' : evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${perfect ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}</div>
-        ${resting ? '<div class="rest-note">Resting — restore Energy in Market &amp; Training.</div>' : ''}
+        ${resting ? '<div class="rest-note">Resting — restore Energy at the Training Grounds.</div>' : ''}
         ${linkBar(link)}
         ${xpBar(xp)}
       </div>
@@ -2502,6 +2734,18 @@ function championGainHtml(summary) {
   return `<p class="renown-note champion-up">Champion growth: ${ups.map((u) => `${esc(CHAMPION_BY_ID[u.championId].name)} Rank ${u.rankBefore} → ${u.rankAfter}`).join(', ')}</p>`;
 }
 
+function xpGainHtml(summary) {
+  if (!summary || !Array.isArray(summary.xpGains) || !summary.xpGains.length) return '';
+  const rows = summary.xpGains.map((g) => {
+    const b = BOSSES[g.bossId];
+    if (!b) return '';
+    const info = Save.xpInfo(app.save, g.bossId);
+    const lvUp = g.levelAfter > g.levelBefore ? ` <em class="gain">LEVEL UP · Lv ${g.levelBefore} → ${g.levelAfter}</em>` : '';
+    return `<li style="--tc:${TYPES[b.type].color}">${medallion(g.bossId, 'sm')}<span><b>${esc(b.name)}</b> +${g.xpGain} XP${lvUp}<div class="xpbar" title="XP ${info.xp}${info.next ? ` / ${info.next}` : ' (max)'}"><span style="width:${info.pct}%"></span></div><small class="muted">Lv ${info.level}${info.maxed ? ' · max level' : ` · ${info.xp} / ${info.next} XP`}</small></span></li>`;
+  }).join('');
+  return `<ul class="gain-list xp-gain-list">${rows}</ul>`;
+}
+
 function linkGainHtml(g, summary) {
   const b = BOSSES[g.bossId];
   const justAscended = g.before < LINK_MAX && g.after >= LINK_MAX;
@@ -2547,6 +2791,7 @@ function renderResultInner(result, summary, st) {
         <h2>Victory</h2>
         <p class="result-line">Every act master has fallen in a single relentless run. The arena falls silent.</p>
         ${gains}
+        ${xpGainHtml(s)}
         <p class="renown-note">+${s.goldGain || 0} Gold · +${s.produceGain || 0} Produce · +${s.renownGain || 0} Renown <span class="muted small">${s.firstClear ? '— first full clear bonus' : ''}</span></p>
         ${championGainHtml(s)}
         <div class="result-actions">
@@ -2565,6 +2810,7 @@ function renderResultInner(result, summary, st) {
         <h2>Victory</h2>
         <p class="result-line">The lone colossus crashes into the dust${s.firstClear ? ' — the Hellfire wastes are quiet at last.' : '.'}</p>
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${xpGainHtml(s)}
         ${s.bestRounds ? `<p class="muted small">Fastest solo clear: ${s.bestRounds} round${s.bestRounds === 1 ? '' : 's'}.</p>` : ''}
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first world boss kill' : '— replay reward'}</span></p>` : ''}
         ${championGainHtml(s)}
@@ -2577,16 +2823,19 @@ function renderResultInner(result, summary, st) {
   }
   if (result === 'win' && prefightDef) {
     const gains = (summary && summary.linkGains ? summary.linkGains : []).map((g) => linkGainHtml(g, summary)).join('');
+    const next = upcomingMission(app.save);
     el.innerHTML = `
       <div class="result-inner win">
         <p class="kicker">Act ${STAGE_BY_ID[prefightDef.actId].index} · Skirmish ${prefightDef.order} cleared</p>
         <h2>Victory</h2>
         <p class="result-line">${esc(prefightDef.name)} is taken. The way deeper into ${esc(STAGE_BY_ID[prefightDef.actId].name)} is open.</p>
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${xpGainHtml(summary)}
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
         ${championGainHtml(summary)}
         <div class="result-actions">
-          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
+          ${next ? `<a class="btn primary" href="${next.href}">${esc(next.cta)} →</a>` : ''}
+          <a class="btn${next ? '' : ' primary'}" href="${ret.href}">${esc(ret.returnLabel)}</a>
           <a class="btn" href="#/squad/${prefightDef.id}">Replay skirmish</a>
         </div>
       </div>`;
@@ -2600,6 +2849,7 @@ function renderResultInner(result, summary, st) {
         <h2>Victory</h2>
         <p class="result-line">${esc(trialDef.name)} is complete.</p>
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${xpGainHtml(summary)}
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
         ${championGainHtml(summary)}
         <div class="result-actions">
@@ -2613,6 +2863,7 @@ function renderResultInner(result, summary, st) {
     const complete = Save.isCampaignComplete(app.save);
     const gains = (summary ? summary.linkGains : []).map((g) => linkGainHtml(g, summary)).join('');
     const newBoss = summary && summary.newBoss ? BOSSES[summary.newBoss] : null;
+    const next = upcomingMission(app.save);
     el.innerHTML = `
       <div class="result-inner win">
         <p class="kicker">Act ${stage.index} cleared</p>
@@ -2629,11 +2880,13 @@ function renderResultInner(result, summary, st) {
         </div>` : ''}
         ${summary && summary.recruited && summary.recruited.length ? `<div class="field-recruits">${summary.recruited.map((id) => `<span class="field-recruit">${medallion(id, 'sm')}<span><b>${esc(BOSSES[id].name)}</b> joined from the field at Link ${MINION_RECRUIT_LINK}%</span></span>`).join('')}</div>` : ''}
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
+        ${xpGainHtml(summary)}
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">— spend them on upgrades, farm plots and training</span></p>` : ''}
         ${championGainHtml(summary)}
         ${complete ? `<p class="complete-note">All ${STAGES.length} realms are yours. Replay any act with a stronger warband — or begin New Game+ from the war map to face +15% enemy power per lap while keeping everything you have built.</p>` : ''}
         <div class="result-actions">
-          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
+          ${next ? `<a class="btn primary" href="${next.href}">${esc(next.cta)} →</a>` : ''}
+          <a class="btn${next ? '' : ' primary'}" href="${ret.href}">${esc(ret.returnLabel)}</a>
           <a class="btn" href="#/squad/${stage.id}">Battle again</a>
         </div>
       </div>`;
@@ -3135,7 +3388,30 @@ export function initApp() {
     });
   }
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && modal && modal.classList.contains('open')) closeModal();
+    if (e.key === 'Escape') {
+      if (modal && modal.classList.contains('open')) { closeModal(); return; }
+      const skip = document.querySelector('[data-tour-skip]');
+      if (skip) { skip.click(); return; }
+      const closeTown = document.querySelector('[data-town-close]');
+      if (closeTown) { closeTown.click(); return; }
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag)) return;
+    if (!document.querySelector('.map-realm .town-map')) return;
+    if (document.querySelector('.modal.open') || document.querySelector('[data-tour-skip]')) return;
+    const key = e.key.toLowerCase();
+    const act = (sel) => {
+      const el = document.querySelector(sel);
+      if (el) { e.preventDefault(); el.click(); }
+    };
+    if (key === 'm') act('.map-realm .town-node-primary');
+    else if (key === 'f') act('.map-realm [data-town-focus="forge"]');
+    else if (key === 'b') act('.map-realm [data-town-focus="bastion"]');
+    else if (key === 's') act('.map-realm [data-town-focus="shrine"]');
+    else if (key === 'c') act('.map-realm [data-town-focus="facilities"]');
+    else if (key === 'e') act('.map-realm .town-node-bazaar');
+    else if (key === 'r') act('.map-realm .town-node-farmstead');
   });
 
   router();

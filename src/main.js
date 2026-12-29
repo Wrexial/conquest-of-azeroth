@@ -1,4 +1,5 @@
 import { initApp, getDebugApi, resetSaveForTesting } from './app.js';
+import { GAME_VERSION } from './data.js';
 
 window.__CONQUEST_BOOTED__ = false;
 
@@ -10,7 +11,7 @@ try {
   window.__conquestReset = (opts) => resetSaveForTesting(opts);
   window.__conquestResetAll = () => resetSaveForTesting({ all: true });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('./sw.js').catch(() => { /* offline support is optional */ });
+    navigator.serviceWorker.register(`./sw.js?v=${encodeURIComponent(GAME_VERSION)}`).catch(() => { /* offline support is optional */ });
   }
 } catch (err) {
   console.error('[Conquest] failed to start', err);

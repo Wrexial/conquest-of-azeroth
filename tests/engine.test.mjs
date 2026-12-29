@@ -1849,7 +1849,7 @@ test('save: fresh saves default to Normal difficulty and sanitise guards every f
   const clean = sanitise({
     roster: { patchwerk: 999, sindragosa: -5, nope: 50 },
     cleared: ['molten-core', 'not-a-stage', 'molten-core'],
-    helpSeen: 1, fast: 0, difficulty: 'heroic',
+    helpSeen: 1, townTourSeen: 1, fast: 0, difficulty: 'heroic',
   });
   assert.equal(clean.roster.patchwerk, 100);
   assert.equal(clean.roster.sindragosa, 0);
@@ -1857,6 +1857,7 @@ test('save: fresh saves default to Normal difficulty and sanitise guards every f
   assert.equal(clean.roster.alakir, 0, 'starters are always present');
   assert.deepEqual(clean.cleared, ['molten-core']);
   assert.equal(clean.helpSeen, true);
+  assert.equal(clean.townTourSeen, true);
   assert.equal(clean.fast, false);
   assert.equal(clean.difficulty, 'heroic');
   assert.equal(sanitise({ difficulty: 'nightmare' }).difficulty, 'normal');
@@ -2047,10 +2048,11 @@ test('relics: data is valid, unlock by clearing acts, and sanitise enforces owne
     ids.add(r.id);
     assert.ok(r.name && r.desc, `${r.id}: needs name and desc`);
     assert.ok(STAGE_BY_ID[r.unlockedBy], `${r.id}: unknown unlock stage ${r.unlockedBy}`);
-    const effect = (r.hp || 0) + (r.atk || 0) + (r.def || 0) + (r.move || 0) + (r.range || 0) + (r.cd || 0) + (r.lifesteal || 0);
+    const effect = (r.hp || 0) + (r.atk || 0) + (r.def || 0) + (r.move || 0) + (r.range || 0) + (r.cd || 0) + (r.lifesteal || 0)
+      + (r.startShield || 0) + (r.highGround || 0) + (Array.isArray(r.immune) && r.immune.length ? 1 : 0);
     assert.ok(effect > 0, `${r.id}: has no effect`);
   }
-  assert.equal(RELICS.length, 8);
+  assert.equal(RELICS.length, 16);
 
   const fresh = freshSave();
   assert.deepEqual(fresh.equipment, {});
@@ -2887,13 +2889,13 @@ test('evolution: Link 50–99 grants +8% HP/ATK, Ascension at 100 replaces it wi
 });
 
 test('held items: market purchases, equip/stock rules, consumption and battle effects', () => {
-  assert.equal(ITEMS.length, 6);
+  assert.equal(ITEMS.length, 9);
   for (const it of ITEMS) {
     assert.ok(ITEM_BY_ID[it.id]);
     assert.ok(it.name && it.desc && it.cost > 0);
   }
   const save = freshSave();
-  assert.deepEqual(save.items, { potion: 0, guard: 0, booster: 0, fullheal: 0, revive: 0, horn: 0 });
+  assert.deepEqual(save.items, { potion: 0, guard: 0, booster: 0, fullheal: 0, revive: 0, horn: 0, terrainboots: 0, cleanse: 0, highcharm: 0 });
   assert.deepEqual(save.itemEquip, {});
   assert.equal(buyItem(save, 'potion'), false, 'cannot buy without Gold');
   save.gold = 100;
@@ -3370,6 +3372,58 @@ test('field recruitment: all recruitable minions have recruit targets, kills emi
   assert.deepEqual(res3.recruited, [], 'no recruits unless passed');
 });
 
+
+// ---------------------------------------------------------------------------
+// v0.58: new held items & late-game relics
+// ---------------------------------------------------------------------------
+test('new items & relics: Terrain Boots, Cleansing Tonic, Highland Charm, immunity, shields and high ground', () => {
+  // Terrain Boots: lava costs 1 movement, and standing in lava no longer hurts.
+  const s = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'terrainboots' }] });
+  const p = R.getUnit(s, 'p0');
+  p.x = 1; p.y = 0; p.moved = false;
+  R._debugSetActive(s, 'p0');
+  const reach = R.reachableTiles(s, 'p0');
+  assert.equal(R.terrainAt(s, 2, 0), 'lava');
+  assert.equal(reach.get('2,0'), 1, 'boots cross lava at cost 1');
+  p.x = 2; p.y = 0;
+  R._debugSetActive(s, 'p0');
+  const hpBefore = p.hp;
+  R.endTurn(s);
+  assert.equal(p.hp, hpBefore, 'Terrain Boots ignore lava damage');
+
+  // Cleansing Tonic: auto-triggers at half HP, cleanses and grants a shield.
+  const vr = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'cleanse' }] });
+  const vp = R.getUnit(vr, 'p0');
+  vp.statuses.push({ kind: 'burn', dmg: 6, turns: 2 });
+  vp.statuses.push({ kind: 'slow', turns: 1 });
+  vp.hp = Math.round(vp.maxHp * 0.5);
+  const foe = R.getUnit(vr, 'e0');
+  foe.x = vp.x + 1; foe.y = vp.y;
+  R._debugSetActive(vr, 'e0');
+  R.performAttack(vr, 'e0', 'p0');
+  assert.equal(vp.itemUsed, true, 'Cleansing Tonic consumed');
+  assert.equal(R.hasStatus(vp, 'burn'), false, 'burn cleansed');
+  assert.ok(R.shieldOf(vp) >= 8, 'tonic grants a shield');
+
+  // Highland Charm: +15% damage while standing on high ground.
+  const hg = R.createBattle({ stageId: 'bastion-of-twilight', squad: [{ bossId: 'patchwerk', championId: null, itemId: 'highcharm' }] });
+  const hp = R.getUnit(hg, 'p0');
+  hp.x = 4; hp.y = 4;
+  assert.ok(R.terrainDamageMult(hg, hp) > 1.25, 'Highland Charm adds high-ground damage');
+
+  // Obsidian Scale blocks Burning even from a burning skill.
+  const burnStage = R.createBattle({ stageId: 'blackwing-descent-1', squad: [{ bossId: 'patchwerk', championId: null, relicId: 'obsidian' }] });
+  const bu = R.getUnit(burnStage, 'p0');
+  const bomber = R.getUnit(burnStage, 'e0');
+  bu.x = 4; bu.y = 4; bomber.x = 5; bomber.y = 4;
+  R._debugSetActive(burnStage, 'e0');
+  R.useBossSkill(burnStage, 'e0', { x: 4, y: 4 });
+  assert.equal(R.hasStatus(bu, 'burn'), false, 'Obsidian Scale blocks Burning');
+
+  // Aegis of Dawn starts the battle with a 12-point Shield.
+  const shield = R.createBattle({ stageId: 'molten-core', squad: [{ bossId: 'patchwerk', championId: null, relicId: 'aegis' }] });
+  assert.equal(R.shieldOf(R.getUnit(shield, 'p0')), 12);
+});
 
 // ---------------------------------------------------------------------------
 // v0.25: expanded held items (Full Restore, Revive Sigil, Calling Horn)
@@ -4203,7 +4257,7 @@ test('status metadata: every status label has a description for the inspect pane
 // v0.35: Medals / achievements wall
 // ---------------------------------------------------------------------------
 test('medals: metrics, thresholds, permanent earning, auto-sync on persist and sanitising', () => {
-  assert.equal(MEDALS.length, 17);
+  assert.equal(MEDALS.length, 23);
   const ids = new Set(MEDALS.map(m => m.id));
   assert.equal(ids.size, MEDALS.length);
   for (const m of MEDALS) {
@@ -4260,8 +4314,18 @@ test('medals: metrics, thresholds, permanent earning, auto-sync on persist and s
   }
   assert.ok(!save.medals.includes('gauntlet-legend'));
   save.gauntletBest = 10;
+  // New Book III / town / minion / world-boss / champion medals.
+  save.worldBossCleared = true;
+  save.buildings = { forge: 3, bastion: 3, shrine: 3 };
+  save.realmFacilities = {};
+  for (const st of STAGES.slice(0, 5)) save.realmFacilities[st.id] = 'bank';
+  for (const c of CHAMPIONS) save.championXp[c.id] = CHAMPION_RANK_XP[CHAMPION_MAX_RANK - 1];
   syncMedals(save);
-  assert.ok(save.medals.includes('gauntlet-legend'));
+  for (const id of ['book-three', 'minion-collector', 'town-architect', 'realm-steward', 'champion-legend', 'colossus-breaker']) {
+    assert.ok(save.medals.includes(id), `earned ${id}`);
+  }
+  save.gauntletBest = 10;
+  syncMedals(save);
   assert.equal(save.medals.length, MEDALS.length);
 
   // Medals are permanent even when metrics drop (e.g., New Game+ resetting acts).

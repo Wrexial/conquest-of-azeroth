@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.57';
+export const GAME_VERSION = '0.58';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -624,6 +624,8 @@ export const GUARD_SHIELD = 15;
 export const BOOSTER_ATK = 3;
 export const BOOSTER_DEF = 3;
 export const HORN_MINION = 'ghoul';
+export const CLEANSE_SHIELD = 8;
+export const HIGHLAND_CHARM_BONUS = 0.15;
 // Energy / stamina (Conquest-style deployment fatigue): each boss spends 1
 // Energy to enter a campaign/trial/gauntlet battle; benched bosses recover 1
 // after a victory, and resting in Market & Training restores 2 for 10 Gold.
@@ -639,6 +641,9 @@ export const ITEMS = [
   { id: 'fullheal', name: 'Full Restore', cost: 45, desc: `Held: once at half HP or below, restores ${FULL_RESTORE_HEAL} HP and cleanses Slow/Burn/Silence/Vulnerable.` },
   { id: 'revive', name: 'Revive Sigil', cost: 50, desc: `Held: once per battle, the holder revives with ${Math.round(REVIVE_HP_PCT * 100)}% HP instead of falling.` },
   { id: 'horn', name: 'Calling Horn', cost: 45, desc: 'Held: summons a loyal Ghoul ally (AI-controlled) at the start of battle.' },
+  { id: 'terrainboots', name: 'Terrain Boots', cost: 40, desc: 'Held: rubble and lava cost 1 movement, and the holder ignores lava damage.' },
+  { id: 'cleanse', name: 'Cleansing Tonic', cost: 40, desc: `Held: once at half HP or below, cleanses Slow/Burn/Silence/Vulnerable/Rooted and raises a ${CLEANSE_SHIELD}-point Shield.` },
+  { id: 'highcharm', name: 'Highland Charm', cost: 35, desc: `Held: +${Math.round(HIGHLAND_CHARM_BONUS * 100)}% damage while standing on high ground.` },
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 
@@ -784,6 +789,14 @@ export const RELICS = [
   { id: 'hourglass', name: 'Timeless Hourglass', desc: 'Boss Skill cooldown −1 turn (minimum 1).', cd: 1, unlockedBy: 'ulduar' },
   { id: 'fang', name: 'Vampiric Fang', desc: 'Basic attacks heal for 15% of damage dealt.', lifesteal: 0.15, unlockedBy: 'sunwell' },
   { id: 'worldbreaker', name: 'Worldbreaker Shard', desc: '+20 max HP and +4 ATK.', hp: 20, atk: 4, unlockedBy: 'dragon-soul' },
+  { id: 'obsidian', name: 'Obsidian Scale', desc: '+5 DEF and immune to Burning.', def: 5, immune: ['burn'], unlockedBy: 'ruby-sanctum' },
+  { id: 'dreamleaf', name: 'Dreamleaf Ward', desc: '+12 max HP and immune to Silence.', hp: 12, immune: ['silence'], unlockedBy: 'emerald-nightmare' },
+  { id: 'boneward', name: 'Boneward Charm', desc: '+2 DEF and +1 Move.', def: 2, move: 1, unlockedBy: 'naxxramas' },
+  { id: 'stormcall', name: "Stormcaller's Edge", desc: '+2 ATK and +1 Range.', atk: 2, range: 1, unlockedBy: 'throne-of-thunder' },
+  { id: 'aegis', name: 'Aegis of Dawn', desc: 'Starts each battle with a 12-point Shield.', startShield: 12, unlockedBy: 'sanctum-of-light' },
+  { id: 'titanheart', name: 'Titanforged Heart', desc: '+16 max HP and +20% damage on high ground.', hp: 16, highGround: 0.2, unlockedBy: 'mimiron-workshop' },
+  { id: 'silverhand', name: 'Silver Hand Sigil', desc: '+3 ATK and +3 DEF.', atk: 3, def: 3, unlockedBy: 'silver-hand' },
+  { id: 'sargeras', name: "Sargeras' Ember", desc: '+18 max HP, +4 ATK and +15% damage on high ground.', hp: 18, atk: 4, highGround: 0.15, unlockedBy: 'tomb-of-sargeras' },
 ];
 export const RELIC_BY_ID = Object.fromEntries(RELICS.map(r => [r.id, r]));
 
@@ -3272,6 +3285,12 @@ export const MEDALS = [
   { id: 'gauntlet-legend', name: 'Gauntlet Legend', desc: 'Clear 10 waves in one Endless Gauntlet run.', metric: 'gauntletBest', threshold: 10 },
   { id: 'rush-breaker', name: 'Rush Breaker', desc: 'Clear the Boss Rush.', metric: 'bossRushCleared', threshold: 1 },
   { id: 'new-game-plus', name: 'New Game+', desc: 'Begin New Game+ once.', metric: 'ngPlus', threshold: 1 },
+  { id: 'book-three', name: 'Shadow\'s End', desc: 'Clear all 7 acts of Book III.', metric: 'clearedBookThree', threshold: 7 },
+  { id: 'minion-collector', name: 'Minion Collector', desc: `Bind all ${MINION_RECRUITS.length} recruitable minions.`, metric: 'minions', threshold: MINION_RECRUITS.length },
+  { id: 'town-architect', name: 'Town Architect', desc: 'Raise Forge, Bastion and Shrine to level 3.', metric: 'townLevels', threshold: BUILDINGS.length * MAX_BUILDING_LEVEL },
+  { id: 'realm-steward', name: 'Realm Steward', desc: 'Commission 5 kingdom facilities.', metric: 'facilities', threshold: 5 },
+  { id: 'champion-legend', name: 'Champion Legend', desc: 'Raise every champion to Rank 5.', metric: 'minChampionRank', threshold: CHAMPION_MAX_RANK },
+  { id: 'colossus-breaker', name: 'Colossus Breaker', desc: 'Defeat the Fel Reaver world boss.', metric: 'worldBossCleared', threshold: 1 },
 ];
 export const MEDAL_BY_ID = Object.fromEntries(MEDALS.map(m => [m.id, m]));
 

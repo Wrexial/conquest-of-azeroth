@@ -7,6 +7,7 @@ import {
   TRIAL_BY_ID, LEVEL_STATS, MAX_LEVEL, NEW_GAME_PLUS,
   EVOLUTION, PERFECT_LINK, ITEM_BY_ID, POTION_HEAL, FULL_RESTORE_HEAL, REVIVE_HP_PCT,
   GUARD_SHIELD, BOOSTER_ATK, BOOSTER_DEF, HORN_MINION, PREFIGHT_BY_ID,
+  CLEANSE_SHIELD, HIGHLAND_CHARM_BONUS,
   CHAMPION_MAX_RANK, CHAMPION_RANK_BONUS,
   NG_PLUS_AFFIX_BY_ID, affixesForNgPlus,
 } from './data.js';
@@ -51,10 +52,22 @@ export function obstacleHp(state, x, y) {
   const hp = state.obstacles ? state.obstacles[key(x, y)] : undefined;
   return typeof hp === 'number' ? hp : 0;
 }
+function terrainMoveCost(u, kind) {
+  if (u.itemId === 'terrainboots' && (kind === 'rough' || kind === 'lava')) return 1;
+  return TERRAIN_COST[kind];
+}
+
 // Units standing on high ground deal +25% damage. This multiplies the whole
 // attack (melee or skill), so previews and AI scores include it automatically.
 export const HIGH_GROUND_BONUS = 1.25;
-export const terrainDamageMult = (state, u) => (terrainAt(state, u.x, u.y) === 'high' ? HIGH_GROUND_BONUS : 1);
+export const terrainDamageMult = (state, u) => {
+  if (terrainAt(state, u.x, u.y) !== 'high') return 1;
+  let bonus = HIGH_GROUND_BONUS;
+  const relic = u.team === 'player' && u.relicId ? RELIC_BY_ID[u.relicId] : null;
+  if (relic && relic.highGround) bonus += relic.highGround;
+  if (u.team === 'player' && u.itemId === 'highcharm') bonus += HIGHLAND_CHARM_BONUS;
+  return bonus;
+};
 export const unitAt = (state, x, y) => state.units.find(u => u.alive && u.x === x && u.y === y) || null;
 export const objectiveBoss = (state) => state.units.find(u => u.team === 'enemy' && u.isBoss) || null;
 export const isGateTile = (state, x, y) => (state.gates || []).some(g => g.x === x && g.y === y);
@@ -84,7 +97,14 @@ export function moveRange(u) {
 
 const REFRESHING = new Set(['slow', 'haste', 'silence', 'vulnerable', 'burn', 'root']);
 
+function unitImmune(u, kind) {
+  if (kind === 'burn' && u.type === 'fire') return true;
+  const relic = u.team === 'player' && u.relicId ? RELIC_BY_ID[u.relicId] : null;
+  return !!(relic && Array.isArray(relic.immune) && relic.immune.includes(kind));
+}
+
 function addStatus(u, status) {
+  if (unitImmune(u, status.kind)) return false;
   if (REFRESHING.has(status.kind)) {
     // A fresh application replaces the old one, so these statuses never stack.
     u.statuses = u.statuses.filter(s => s.kind !== status.kind);
@@ -96,6 +116,7 @@ function addStatus(u, status) {
   } else {
     u.statuses.push({ ...status });
   }
+  return true;
 }
 
 function tickStatuses(u) {
@@ -214,6 +235,7 @@ export function makeUnit({ uid, bossId, championId = null, relicId = null, itemI
     alive: true,
   };
   if (item && item.id === 'guard') unit.statuses.push({ kind: 'shield', amount: GUARD_SHIELD });
+  if (relic && relic.startShield) unit.statuses.push({ kind: 'shield', amount: relic.startShield });
   return unit;
 }
 
@@ -611,7 +633,7 @@ export function reachableTiles(state, uid) {
       const t = terrainAt(state, nx, ny);
       const occ = unitAt(state, nx, ny);
       if (occ && occ.team !== u.team) continue; // enemies block movement
-      const nc = cur.cost + TERRAIN_COST[t];
+      const nc = cur.cost + terrainMoveCost(u, t);
       if (nc > max) continue;
       if (nc < (best.get(key(nx, ny)) ?? Infinity)) {
         best.set(key(nx, ny), nc);
@@ -810,7 +832,7 @@ export function threatTiles(state, unit) {
       if (!inBounds(state, nx, ny) || blocksMovement(state, nx, ny)) continue;
       const occ = unitAt(state, nx, ny);
       if (occ && occ.team !== unit.team) continue; // enemies block movement
-      const nc = cur.cost + TERRAIN_COST[terrainAt(state, nx, ny)];
+      const nc = cur.cost + terrainMoveCost(unit, terrainAt(state, nx, ny));
       if (nc > max) continue;
       if (nc < (best.get(key(nx, ny)) ?? Infinity)) {
         best.set(key(nx, ny), nc);
@@ -1045,25 +1067,36 @@ function damageUnit(state, attacker, target, power, events) {
     high: terrainDamageMult(state, attacker) > 1,
     fromUid: attacker.uid, fromType: attacker.type, fromX: attacker.x, fromY: attacker.y,
   });
-  // Held healing items: auto-trigger once when the holder falls to half HP or below.
-  if (target.hp > 0 && target.alive && !target.itemUsed
-      && (target.itemId === 'potion' || target.itemId === 'fullheal')
-      && target.hp <= target.maxHp * 0.5) {
-    const healing = target.itemId === 'fullheal' ? FULL_RESTORE_HEAL : POTION_HEAL;
-    const before = target.hp;
-    target.hp = Math.min(target.maxHp, target.hp + healing);
-    target.itemUsed = true;
-    const healed = target.hp - before;
-    if (target.itemId === 'fullheal') {
+  // Held utility items: auto-trigger once when the holder falls to half HP or below.
+  const autoItem = target.itemId === 'potion' || target.itemId === 'fullheal' || target.itemId === 'cleanse';
+  if (target.hp > 0 && target.alive && !target.itemUsed && autoItem && target.hp <= target.maxHp * 0.5) {
+    if (target.itemId === 'cleanse') {
+      target.itemUsed = true;
       const beforeCount = target.statuses.length;
       target.statuses = target.statuses.filter(s => !['slow', 'burn', 'silence', 'vulnerable', 'root'].includes(s.kind));
       if (target.statuses.length !== beforeCount) {
         events.push({ type: 'cleanse', uid: target.uid, x: target.x, y: target.y });
       }
-    }
-    if (healed > 0) {
-      events.push({ type: 'heal', uid: target.uid, x: target.x, y: target.y, amount: healed });
-      log(state, `${target.name}'s ${target.itemId === 'fullheal' ? 'Full Restore' : 'Potion'} restores ${healed} HP.`);
+      target.statuses.push({ kind: 'shield', amount: CLEANSE_SHIELD });
+      events.push({ type: 'buff', uid: target.uid, x: target.x, y: target.y, text: `Shield ${CLEANSE_SHIELD}` });
+      log(state, `${target.name}'s Cleansing Tonic purges afflictions and raises a ${CLEANSE_SHIELD}-point ward.`);
+    } else {
+      const healing = target.itemId === 'fullheal' ? FULL_RESTORE_HEAL : POTION_HEAL;
+      const before = target.hp;
+      target.hp = Math.min(target.maxHp, target.hp + healing);
+      target.itemUsed = true;
+      const healed = target.hp - before;
+      if (target.itemId === 'fullheal') {
+        const beforeCount = target.statuses.length;
+        target.statuses = target.statuses.filter(s => !['slow', 'burn', 'silence', 'vulnerable', 'root'].includes(s.kind));
+        if (target.statuses.length !== beforeCount) {
+          events.push({ type: 'cleanse', uid: target.uid, x: target.x, y: target.y });
+        }
+      }
+      if (healed > 0) {
+        events.push({ type: 'heal', uid: target.uid, x: target.x, y: target.y, amount: healed });
+        log(state, `${target.name}'s ${target.itemId === 'fullheal' ? 'Full Restore' : 'Potion'} restores ${healed} HP.`);
+      }
     }
   }
   const killed = target.hp === 0 && target.alive ? handleDeath(state, target, events) : false;
@@ -1200,7 +1233,7 @@ export function useBossSkill(state, uid, tile) {
     for (const st of statuses) {
       if (st.kind === 'burn' && t.type === 'fire') continue; // Fire bosses cannot burn
       if (st.kind === 'slow' && hasStatus(t, 'slow')) continue;
-      addStatus(t, st);
+      if (!addStatus(t, st)) continue;
       events.push(st.kind === 'slow'
         ? { type: 'slow', uid: t.uid, x: t.x, y: t.y }
         : { type: 'status', kind: st.kind, uid: t.uid, x: t.x, y: t.y });
@@ -1262,7 +1295,7 @@ export function useChampionSkill(state, uid) {
   if (eff.effect === 'felbrand') {
     for (const enemy of enemiesOf(state, u)) {
       if (dist(enemy, u) > eff.value) continue;
-      addStatus(enemy, { kind: 'vulnerable', pct: eff.pct || 25, turns: eff.turns || 2 });
+      if (!addStatus(enemy, { kind: 'vulnerable', pct: eff.pct || 25, turns: eff.turns || 2 })) continue;
       events.push({ type: 'status', kind: 'vulnerable', uid: enemy.uid, x: enemy.x, y: enemy.y });
     }
     log(state, `${champ.name} invokes ${eff.name}.`);
@@ -1279,7 +1312,7 @@ export function useChampionSkill(state, uid) {
     }
     for (const enemy of enemiesOf(state, u)) {
       if (dist(enemy, u) > (eff.radius || 2)) continue;
-      addStatus(enemy, { kind: 'silence', turns: eff.silence || 1 });
+      if (!addStatus(enemy, { kind: 'silence', turns: eff.silence || 1 })) continue;
       events.push({ type: 'status', kind: 'silence', uid: enemy.uid, x: enemy.x, y: enemy.y });
     }
     log(state, `${champ.name} invokes ${eff.name}.`);
@@ -1344,7 +1377,7 @@ export function endTurn(state) {
       const before = u.hp;
       u.hp = Math.min(u.maxHp, u.hp + 3);
       if (u.hp > before) events.push({ type: 'heal', uid: u.uid, x: u.x, y: u.y, amount: u.hp - before });
-    } else {
+    } else if (u.itemId !== 'terrainboots') {
       u.hp = Math.max(0, u.hp - 5);
       events.push({ type: 'hazard', uid: u.uid, x: u.x, y: u.y, amount: 5 });
       log(state, `${u.name} is seared by lava.`);

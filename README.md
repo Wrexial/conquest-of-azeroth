@@ -9,7 +9,7 @@ learn the cycle and the realms fall in order.
 
 🎮 **Play online:** <https://conquest-of-azeroth.netlify.app>
 
-![War map](docs/screenshots/map.png)
+![Town map](docs/screenshots/map.png)
 
 ## Highlights
 
@@ -87,8 +87,8 @@ learn the cycle and the realms fall in order.
   Daily Trial record; switch slots from **Help → Save data** (slot 1 keeps the
   original storage key). The war map shows which slot is active.
 - **Energy & rest** — bosses have 5 Energy and spend 1 to deploy in campaign, trial or
-  gauntlet battles; benched bosses recover 1 after a victory, and **Rest** in Market &
-  Training costs 10 Gold for +2 Energy. Bosses at 0 Energy show as Resting and can't be
+  gauntlet battles; benched bosses recover 1 after a victory, and **Rest** at the Training Grounds
+  costs 10 Gold for +2 Energy. Bosses at 0 Energy show as Resting and can't be
   picked until rested.
 - **Endless Gauntlet** — after clearing Act 3, enter the Maelstrom Arena for endless
   deterministic waves (boss waves every 3rd, escalating scale). Cleared waves pay Gold,
@@ -102,13 +102,13 @@ learn the cycle and the realms fall in order.
 - **Minimal topbar, Town-led navigation** — the sticky topbar keeps only the brand,
   **Town** (`#/town`, the landing hub) and **Help** (`#/help`, field manual + save data).
   Every other system is a building on the Town map: **War Table** (Campaign), **Challenges**,
-  **Warband**, **Training Grounds**, **Champions Hall**, **Bazaar** / **Farmstead** (Market),
+  **Warband**, **Training Grounds**, **Champions Hall**, **Bazaar** / **Farmstead**,
   **Forge**, **Bastion**, **Shrine**, **Realm Courtyard**, **Library** (Codex),
   **Chronicler** (Chronicle) and **Hall of Medals** — no redundant navbar links. Every
   page has its own header with a `← Town` link, active nav state only highlights Town/Help,
   every page is deep-linkable, and Help stays available as an in-battle modal for the
-  first-time prompt. The Campaign page is now a clean act grid with a **← Town** button
-  and no leftover challenge shortcuts.
+  first-time prompt. The Campaign page groups acts by Book I/II/III with filters and has a **← Town**
+  button (no leftover challenge shortcuts).
 - **Scrollable combat inspection** — hovering a unit opens a rich **Inspecting**
   tooltip card (stats, terrain, matchups, skill breakdown, enemy intent) with its own
   scrollable body and sticky header. It stays open when the pointer leaves the board
@@ -119,10 +119,11 @@ learn the cycle and the realms fall in order.
   Netlify `_headers` with a strict Content-Security-Policy and security headers, plus an
   accessibility pass (skip link, visible `:focus-visible` outlines, live result/banner
   regions and `prefers-reduced-motion` support).
-- **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
-  completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
-  Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
-- **Boss Codex** — open it from the top navbar to browse all 64 units (43 recruitable + 21
+- **Medals** — 23 permanent achievements (First Blood → Realm Unifier, Book III, minion
+  collector, Town Architect, Realm Steward, Champion Legend, Colossus Breaker, relics,
+  Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves, Boss Rush,
+  Daily, New Game+), shown in a war-map Medals modal with progress bars.
+- **Boss Codex** — open it from the Town map's Library to browse all 64 units (43 recruitable + 21
   enemy-only commanders including the Fel Reaver world boss): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
@@ -140,45 +141,57 @@ learn the cycle and the realms fall in order.
   Windstep/Mend). Bosses **evolve at Link 50** (+8% HP/ATK) before **Ascension at Link 100**.
 - **Recruit minions** — cleared acts make their lesser minions (Flamewaker, Ghoul, Cultist,
   Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination,
-  Frost Wyrm, Val’kyr, Felguard) hireable for Gold in Market, joining at Link 10%; they gain
+  Frost Wyrm, Val’kyr, Felguard) hireable for Gold at the Bazaar, joining at Link 10%; they gain
   Link, XP, levels, relics and training like any other boss. Minions marked **RECRUIT** can
   also be won for free by defeating them during a victorious campaign battle (Act 1
   Flamewaker, Act 2 Ghoul, Act 3 Cultist, Act 5 Stormcaller, Act 11 Blackwing Whelp, Act 12
   Scarlet Crusader, Act 13 Nerubian Ambusher, Act 16 Mana Wyrm, Act 22 Abomination, Act 25
   Frost Wyrm, Act 27 Val’kyr, Act 28 Felguard).
-- **Held items** — buy six items with Gold in **Market**, equip one per boss on
+- **Held items** — buy nine items with Gold at the **Bazaar**, equip one per boss on
   the warband picker, and they are consumed at battle start: **Potion** (auto-heal 25),
   **Guard Charm** (15 Shield), **Omni Booster** (+3 ATK/DEF), **Full Restore** (heal 40
-  + cleanse at low HP), **Revive Sigil** (auto-revive once at 30% HP) and **Calling Horn**
-  (summons an AI-controlled Ghoul ally at battle start).
+  + cleanse at low HP), **Revive Sigil** (auto-revive once at 30% HP), **Calling Horn**
+  (summons an AI-controlled Ghoul ally at battle start), **Terrain Boots** (rubble/lava
+  cost 1, ignores lava damage), **Cleansing Tonic** (auto-cleanse + 8 Shield at low HP)
+  and **Highland Charm** (+15% damage on high ground).
 - **New Game+** — clear all 28 acts to unlock a fresh campaign lap: acts lock again,
   enemies gain **+15% power per NG+ level** (up to NG+10, stacking with Heroic), and you
   keep every boss, Link, level, relic, building, resource and trial clear; extra Gold per lap.
   NG+ also unlocks cumulative enemy **affixes**: NG+1 **Swift** (+1 Move), NG+2 **Warded**
   (+3 DEF), NG+3 **Vampiric** (15% attack lifesteal) and NG+5 **Frenzied** (+10% ATK).
-- **Economy, farming & levelling** — victories pay **Gold** and grant **XP** to every
-  participating boss (levels 1–5 give +2 HP / +1 ATK each). Open the **Bazaar** on the Town map
-  to buy **farm plots** with Gold (each plot yields **Produce** after every campaign or
-  trial victory), buy Produce directly, and hire minions/items. The **Training Grounds**
-  (`#/training`) is its own page for spending Produce to train bosses and Gold to Rest
-  for Energy; the **Champions Hall** (`#/champions`) is a separate page for champion
-  ranks, XP bars and affinities. The **Warband** page keeps the roster and shortcuts to
-  both.
-- **Town map is the landing page** — the very first screen (`#/town`) is an illustrated
-  map of your realm and the hub for every system. The **War Table** is big, central and
+- **Economy, farming & levelling** — victories pay **Gold**, **Renown** and **XP** to
+  every participating boss (levels 1–5 give +2 HP / +1 ATK each); victory overlays now
+  show per-boss XP bars and level-ups plus a **Continue to next mission →** CTA.
+  **Bazaar** (`#/bazaar`) is its own page for held items and minion contracts, while
+  **Farmstead** (`#/farmstead`) handles farm plots and Produce purchases; **Training
+  Grounds** (`#/training`) spends Produce on XP and Gold on Rest, and **Champions Hall**
+  (`#/champions`) tracks champion ranks/affinities. The **Warband** page keeps the roster
+  and shortcuts to both.
+- **Town map is the landing page** — the very first screen (`#/town`) is an illustrated,
+  living map of your realm and the hub for every system. A fresh save gets a **3-step
+  coach tour** spotlighting the War Table → Forge → Bazaar (persisted as seen, Esc skips),
+  a **Start here** ribbon on the mission, and a **New here? How to play** link under the
+  title. Buildings show **action badges** when something is ready (upgrade affordable,
+  shop/farm/training available, facility unassigned), and the painted town visibly
+  evolves as Forge/Bastion/Shrine level up and acts are cleared (glows, towers, shrine
+  halo, wall pennants). The **War Table** is big, central and
   unmissable: it shows your current mission (`Act 2 · Icecrown Citadel — Continue ·
   Skirmish 1`) and starts it on click, with a link to browse all 28 acts on the campaign
-  map. Surrounding buildings open **Challenges**, **Warband**, **Bazaar** (Market),
+  map. Surrounding buildings open **Challenges**, **Warband**, **Bazaar**,
   **Farmstead**, **Training Grounds**, **Champions Hall**, **Forge**, **Bastion**,
   **Shrine**, **Realm Courtyard**, **Library** (Codex), **Chronicler** and **Hall of
   Medals**, and every page header links back to Town. Clicking an upgrade or facility
   building opens its panel beneath the map; upgrade cards and facility selectors stay
   hidden until chosen (the Courtyard lists only acts you have actually cleared).
+  **Campaign** (`#/map`) groups acts by Book I/II/III with All/Current/Cleared/Locked
+  and host-element filters, keeps the ← Town button, and has no challenge shortcuts.
   The landing view is alive: a welcome line and gold campaign-progress bar sit beside
   your Renown/Gold/Produce, the War Table shows three step pips for the current act and
   a soft breathing glow, and the painted map animates drifting clouds, a flowing river
   highlight, forge/shrine sparks and floating fireflies (all disabled under reduced
-  motion). Victories earn **Renown** (first clears, replays, +bonus on Heroic); spend it on a
+  motion). On phones a **Map / List** toggle switches between a horizontally pannable
+  map and a compact card grid; Town also has keyboard shortcuts (M/F/B/S/C/E/R) and Esc
+  closes an open panel. Victories earn **Renown** (first clears, replays, +bonus on Heroic); spend it on a
   **Forge** (+1 ATK/level to every boss), **Bastion** (+4 max HP/level) and **Shrine**
   (+2 Link per win/level), each up to level 3.
 - **Ascension** — a boss at **Link 100** awakens: +10% HP/ATK, +15% Boss Skill power,
@@ -187,10 +200,12 @@ learn the cycle and the realms fall in order.
   **Bank** (+3 Gold per victory), **Granary** (+1 Produce), **Dojo** (+2 XP per
   participating boss) or **Shrine** (+1 Link per participating boss); bonuses stack across
   cleared acts.
-- **Relics** — each act's first clear unlocks a relic (Warsong Banner, Titanic Plating,
-  Bastion Sigil, Windrider Feather, Keen Eye Lens, Timeless Hourglass, Vampiric Fang,
-  Worldbreaker Shard). Equip one relic per boss on the warband picker; relics add stats,
-  cut a Boss Skill cooldown or add a passive effect (Vampiric Fang heals on basic attacks).
+- **Relics** — 16 relics now span all three Books: the original 8 plus **Obsidian Scale**
+  (DEF + Burning immunity), **Dreamleaf Ward** (HP + Silence immunity), **Boneward Charm**,
+  **Stormcaller's Edge**, **Aegis of Dawn** (starting Shield), **Titanforged Heart**
+  (high-ground damage), **Silver Hand Sigil** and **Sargeras' Ember**. Equip one relic
+  per boss on the warband picker; effects stack stats, cooldowns, high-ground damage,
+  immunity and shields.
 - **No RNG in combat** — damage previews are exact and shown before you commit.
 - **Instant play** — static site, no build step, no accounts; progress saves in your browser.
   Works on desktop and phones.
@@ -215,7 +230,7 @@ learn the cycle and the realms fall in order.
    rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on
    it blocks it. If your warband falls, the act is lost (nothing is lost but time; your
    squad selection is kept).
-4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown in **Market**, the **Training Grounds**, the **Champions Hall** and the **Town** map.
+4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown at the **Bazaar**, **Farmstead**, **Training Grounds**, **Champions Hall** and **Town** map.
 
 **Selected / inspected unit panels:** active and hovered/clicked units show a full
 breakdown — HP + shield, statuses with plain-language explanations, effective stats,
@@ -276,7 +291,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 129 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 130 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays all three Act 1 battles (two new pre-fights + Ragnaros) with real mouse clicks (including Undo, Speed, keyboard cursor, Threat overlay, enemy intent and Sound), then seeds a full roster and checks Ulduar, relics, items, trials/gauntlet pickers, Yogg's cone targeting, and finally exercises `__conquestReset()`. Verifies saves, unlocks, deep links, mobile layout and every portrait; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -309,7 +324,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    129 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    130 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -320,7 +335,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.57 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.58 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

@@ -48,7 +48,7 @@ export function freshSave() {
   const roster = {};
   for (const id of STARTER_BOSSES) roster[id] = 0;
   return {
-    roster, cleared: [], helpSeen: false, fast: false, sound: false, difficulty: DEFAULT_DIFFICULTY,
+    roster, cleared: [], helpSeen: false, townTourSeen: false, fast: false, sound: false, difficulty: DEFAULT_DIFFICULTY,
     medals: [],
     equipment: {}, renown: 0, buildings: freshBuildings(),
     gold: 0, produce: 0, farm: 0, xp: {},
@@ -204,7 +204,7 @@ export function sanitise(data) {
     }
   }
   return {
-    roster, cleared, helpSeen: !!data.helpSeen, fast: !!data.fast, sound: !!data.sound,
+    roster, cleared, helpSeen: !!data.helpSeen, townTourSeen: !!data.townTourSeen, fast: !!data.fast, sound: !!data.sound,
     difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
     equipment,
     renown,
@@ -282,6 +282,10 @@ export function medalMetrics(save) {
   const links = Object.values(save.roster || {}).map(Number);
   const levels = roster.map((id) => levelOf(save, id));
   const championRanks = Object.keys(CHAMPION_BY_ID).map((id) => championRankOf(save, id));
+  const rosterSet = new Set(roster);
+  const minions = MINION_RECRUITS.filter((m) => rosterSet.has(m.id)).length;
+  const townLevels = BUILDINGS.reduce((n, b) => n + ((save.buildings && save.buildings[b.id]) || 0), 0);
+  const clearedBookThree = (save.cleared || []).filter((id) => STAGE_BY_ID[id] && STAGE_BY_ID[id].index >= 22).length;
   return {
     cleared: (save.cleared || []).length,
     prefights: (save.prefights || []).length,
@@ -295,6 +299,11 @@ export function medalMetrics(save) {
     gauntletBest: save.gauntletBest || 0,
     bossRushCleared: save.bossRushCleared ? 1 : 0,
     ngPlus: save.ngPlus || 0,
+    clearedBookThree,
+    minions,
+    townLevels,
+    facilities: Object.keys(save.realmFacilities || {}).length,
+    worldBossCleared: save.worldBossCleared ? 1 : 0,
   };
 }
 
