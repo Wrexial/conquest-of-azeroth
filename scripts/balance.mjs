@@ -37,6 +37,13 @@ const PROGRESSION = {
   'sanctum-of-light': ['patchwerk', 'blackhand', 'oregorger', 'steelbreaker'],
   'halls-of-lightning': ['sindragosa', 'lichking', 'malygos', 'sapphiron'],
   'hellfire-citadel': ['tirion', 'odyn', 'whitemane', 'sapphiron'],
+  'bastion-of-twilight': ['archimonde', 'kiljaeden', 'illidan', 'cthun'],
+  'blackwing-descent': ['cthun', 'yogg', 'xavius', 'kiljaeden'],
+  'mimiron-workshop': ['sindragosa', 'lichking', 'sapphiron', 'malygos'],
+  'frozen-necropolis': ['ragnaros', 'deathwing', 'halion', 'nefarian'],
+  'the-underhold': ['mimiron', 'leishen', 'loken', 'thunderaan'],
+  'silver-hand': ['garrosh', 'blackhand', 'oregorger', 'steelbreaker'],
+  'tomb-of-sargeras': ['uther', 'tirion', 'odyn', 'whitemane'],
 };
 
 const W = (s, n) => String(s).padEnd(n);

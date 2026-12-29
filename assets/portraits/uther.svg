@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Uther the Lightbringer">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#a88a4a"/>
+      <stop offset="1" stop-color="#2c220c"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6cf"/>
+      <stop offset=".55" stop-color="#f2c85a"/>
+      <stop offset="1" stop-color="#9a6c1e"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2d2b0"/>
+      <stop offset=".6" stop-color="#cf9a74"/>
+      <stop offset="1" stop-color="#8a5a42"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff2b0" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#fff2b0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <circle cx="50" cy="40" r="34" fill="url(#halo)"/>
+  <!-- hammer behind -->
+  <g stroke="#2a1c08" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M14 98 L 22 46" fill="none" stroke="#6a4a20" stroke-width="4"/>
+    <rect x="10" y="26" width="24" height="14" rx="3" transform="rotate(-14 22 33)" fill="url(#gold)"/>
+  </g>
+  <g stroke="#251708" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- shoulder plate -->
+    <path d="M0 110 C 6 86 22 78 36 76 L 64 76 C 78 78 94 86 100 110 Z" fill="#6a5a3a"/>
+    <path d="M10 94 C 18 82 28 78 38 77 L 62 77 C 72 78 82 82 90 94" fill="none" stroke="#f2c85a" stroke-width="2"/>
+    <path d="M50 78 L 44 92 L 50 104 L 56 92 Z" fill="url(#gold)"/>
+    <!-- pauldrons -->
+    <path d="M8 84 C 14 74 22 70 30 72 L 30 82 Z" fill="url(#gold)"/>
+    <path d="M92 84 C 86 74 78 70 70 72 L 70 82 Z" fill="url(#gold)"/>
+    <!-- head -->
+    <path d="M32 48 C 30 28 38 16 50 16 C 62 16 70 28 68 48 L 65 62 C 58 70 42 70 35 62 Z" fill="url(#skin)"/>
+    <!-- silver-white hair -->
+    <path d="M30 44 C 26 28 32 12 50 10 C 68 12 74 28 70 44 C 66 34 60 28 52 26 C 46 32 38 36 34 46 Z" fill="#e8e4d8"/>
+    <path d="M36 30 C 42 24 48 22 54 24 M 60 28 C 64 32 66 36 67 42" fill="none" stroke="#b8b2a2" stroke-width="1.2"/>
+    <!-- beard -->
+    <path d="M34 54 C 36 62 42 66 50 72 C 58 66 64 62 66 54 C 62 60 58 62 50 64 C 42 62 38 60 34 54 Z" fill="#e8e4d8"/>
+    <!-- eyes -->
+    <path d="M38 44 L 47 46 L 40 48 Z" fill="#5a3a1a" stroke="none"/>
+    <path d="M62 44 L 53 46 L 60 48 Z" fill="#5a3a1a" stroke="none"/>
+    <!-- nose and mouth -->
+    <path d="M50 46 L 47 54 L 53 54" fill="none" stroke="#a87652" stroke-width="1.3"/>
+    <path d="M42 58 C 46 61 54 61 58 58" fill="none" stroke="#7a4a34" stroke-width="1.5"/>
+    <!-- light rays -->
+    <path d="M50 6 L 50 14 M 32 10 L 36 16 M 68 10 L 64 16" fill="none" stroke="#fff6cf" stroke-width="1.4"/>
+  </g>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

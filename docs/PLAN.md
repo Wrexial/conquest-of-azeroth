@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **21 Acts / 63 battles** in v0.47 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.50 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -208,14 +208,14 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.47 — shipped)
+## 5. Scope (v0.50 — shipped)
 
 **In**
-- 21 acts / 63 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
+- 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
   distinct enemy compositions, escalating power and all objectives (rout, assassinate,
   survive, capture, plus trial escape/protect). Every element appears on the enemy side,
   and every act after the first ships with an owned counter to its host (enforced by tests).
-- 28 recruitable bosses (3 starters + 21 act rewards + 4 minions) plus enemy-only
+- 35 recruitable bosses (3 starters + 28 act rewards + 4 minions) plus enemy-only
   commanders (including the solo World Boss Fel Reaver), 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
   self, line, cone), 7 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
   Brand, Dawn), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
@@ -241,7 +241,7 @@ reproducible and testable.
 - War map, warband picker (boss + champion, unique champions), battle screen with
   canvas board, targeting overlays, AoE preview, damage floaties, hover inspection,
   turn-order queue and battle log, victory/defeat overlays with rewards.
-- **Original SVG portraits for all 49 units**, used in every medallion across the UI and
+- **Original SVG portraits for all 56 units**, used in every medallion across the UI and
   as clipped circular tokens on the battle canvas (with an initial-letter fallback).
 - **Undo move** before acting, and a persistent **Speed (2.5×)** toggle for enemy turns.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
@@ -336,6 +336,23 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.50 — Book III: 28 acts, 56 units**
+- **Acts 22-28** continue the campaign with one new act per element: **The Bastion of
+  Twilight** (Cho'gall — Shadow), **Blackwing Descent** (Nefarian — Fire), **Mimiron's
+  Workshop** (Mimiron — Storm, assassinate), **The Frozen Necropolis** (Kel'Thuzad — Frost,
+  survive 7 rounds with reinforcement waves), **The Underhold** (Garrosh Hellscream — Iron),
+  **The Silver Hand** (Uther the Lightbringer — Holy) and the finale **The Tomb of
+  Sargeras** (Gul'dan — Fel, assassinate).
+- 7 new bosses with 7 original SVG portraits, 7 new themes (`twilight`, `blackwing`,
+  `workshop`, `necropolis`, `underhold`, `enclave`, `tomb`), 14 new pre-fight skirmishes
+  led by returning enemy commanders, new boss skills (Twilight Nova, Shadowflame Breath,
+  Plasma Barrage, Frost Blast, Gorehowl Cleave, Hammer of Light, Fel Eruption) and
+  mid-fight events. Campaign reaches **28 acts / 84 battles**, **35 recruitable bosses**,
+  **56 units** and **4 acts of each element**.
+- Balance: AI campaign wins **28/28** acts sequentially; every skirmish and act is winnable
+  with the intended lineups. Tests stay **129/129**; smoke and docs updated to 28 acts /
+  56 codex entries / 28 kingdom facilities.
 
 **Shipped in v0.49 — Visible build version**
 - `GAME_VERSION` in `src/data.js` is the single in-game source for the build number; the
@@ -891,12 +908,16 @@ netlify.toml            publish = "." + security/cache headers
   first — so it underestimates human performance but reliably flags unwinnable acts
   and stalemates. Act 1 is set to 85% enemy power after the AI player lost 10 of 16 test
   lineups at 100%; at 85% it wins 15 of 16.
+- **v0.50 balance**: Book III scales climb from 1.42 to 1.55 while the sequential AI
+  campaign still wins **28/28** acts; the fresh-roster probe still loses only Sunwell at
+  Link 0 and wins the new acts.
 - **v0.46 balance**: with HP_MULT (+15% creatures, +40% bosses) and softened type swings
   (+35% / −25%), the sequential campaign still wins **21/21 acts**, with most fights now
   lasting 5–8 rounds instead of 3–6. The fresh-roster probe wins every act except Sunwell
   at Link 0 (intended — it assumes Link levels). Heroic multiplies enemy scale by 1.15 and
   is not used by the campaign test. Enemy power by act: 0.85, 1.0, 1.05, 1.1, 1.1, 1.15,
-  1.2, 0.95, 1.25, 1.3, 1.15, 1.18, 1.2, 1.22, 1.25, 1.28, 1.3, 1.32, 1.35, 1.38, 1.4.
+  1.2, 0.95, 1.25, 1.3, 1.15, 1.18, 1.2, 1.22, 1.25, 1.28, 1.3, 1.32, 1.35, 1.38, 1.4,
+  1.42, 1.44, 1.46, 1.48, 1.5, 1.52, 1.55.
   World Boss (solo Fel Reaver, scale 1.35) is winnable with a Link-50 endgame warband.
 - **New-mechanic coverage**: cone targeting/hits, knockback (incl. blockers and diagonal
   targets), pull, drain, cleanse, Burn (tick timing, expiry, Fire immunity), Silence
@@ -906,8 +927,8 @@ netlify.toml            publish = "." + security/cache headers
   timing), reinforcement waves (timing, once-only, occupancy fallback, unique uids), AI
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
-  least one enemy. A balance test fails if the AI campaign ever stops being 21/21 winnable.
-- **Known limitations of v0.47**: leaving/refreshing a battle is guarded but a fight in
+  least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
+- **Known limitations of v0.50**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
@@ -925,7 +946,7 @@ netlify.toml            publish = "." + security/cache headers
   units face their last move/attack direction; rear attacks get a bonus; front-facing
   units may spend a limited **Guard/Parry** charge to reduce the next hit; **Dodge** as
   deterministic evade tokens or speed thresholds rather than RNG accuracy, with all
-  outcomes shown in the preview. Deferred by request; revisit after the 21-act campaign.
+  outcomes shown in the preview. Deferred by request; revisit after the 28-act campaign.
 - World Boss variants / leaderboards, more side trials, additional act-specific terrain
   (frost zones, consecrated ground), and a PWA share card are also candidates.
 

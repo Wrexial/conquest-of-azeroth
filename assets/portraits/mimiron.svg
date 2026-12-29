@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Mimiron">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="80%">
+      <stop offset="0" stop-color="#2a4a6a"/>
+      <stop offset="1" stop-color="#0a1420"/>
+    </radialGradient>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset=".55" stop-color="#c98a34"/>
+      <stop offset="1" stop-color="#6a4318"/>
+    </linearGradient>
+    <radialGradient id="lens" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#e8fbff"/>
+      <stop offset=".5" stop-color="#6ad4ff"/>
+      <stop offset="1" stop-color="#1a5a8a"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#6ad4ff" stop-opacity=".6"/>
+      <stop offset="1" stop-color="#6ad4ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <ellipse cx="50" cy="94" rx="48" ry="24" fill="url(#glow)"/>
+  <!-- gear silhouette behind -->
+  <g fill="#203448" stroke="#12202e" stroke-width="1.4">
+    <path d="M50 4 L 56 12 L 66 10 L 68 20 L 78 22 L 76 32 L 86 38 L 80 46 L 84 56 L 74 60 L 72 70 L 62 70 L 56 80 L 50 76 L 44 80 L 38 70 L 28 70 L 26 60 L 16 56 L 20 46 L 14 38 L 24 32 L 22 22 L 32 20 L 34 10 L 44 12 Z"/>
+  </g>
+  <g stroke="#20140a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- shoulders -->
+    <path d="M0 110 C 6 86 22 78 36 76 L 64 76 C 78 78 94 86 100 110 Z" fill="#2e4256"/>
+    <path d="M12 96 L 20 88 L 26 94 M 74 94 L 80 88 L 88 96" fill="none" stroke="#c98a34" stroke-width="1.6"/>
+    <!-- brass helmet -->
+    <path d="M28 46 C 26 28 34 16 50 16 C 66 16 74 28 72 46 L 69 62 L 31 62 Z" fill="url(#brass)"/>
+    <!-- crest bolt -->
+    <path d="M50 8 L 54 16 L 46 16 Z" fill="#ffe08a"/>
+    <path d="M32 30 L 50 36 L 68 30" fill="none" stroke="#6a4318" stroke-width="1.4"/>
+    <!-- goggle rims -->
+    <circle cx="38" cy="44" r="11" fill="#1a2632"/>
+    <circle cx="62" cy="44" r="11" fill="#1a2632"/>
+    <circle cx="38" cy="44" r="8" fill="url(#lens)" stroke="#ffe08a" stroke-width="1.2"/>
+    <circle cx="62" cy="44" r="8" fill="url(#lens)" stroke="#ffe08a" stroke-width="1.2"/>
+    <circle cx="36" cy="42" r="2" fill="#ffffff" stroke="none"/>
+    <circle cx="60" cy="42" r="2" fill="#ffffff" stroke="none"/>
+    <!-- nose plate and mustache vents -->
+    <path d="M50 48 L 46 56 L 54 56 Z" fill="#8a5a22"/>
+    <path d="M38 60 C 42 64 46 64 50 60 C 54 64 58 64 62 60" fill="none" stroke="#ffe08a" stroke-width="1.6"/>
+    <path d="M36 68 L 42 72 M 64 68 L 58 72" fill="none" stroke="#c98a34" stroke-width="1.6"/>
+  </g>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

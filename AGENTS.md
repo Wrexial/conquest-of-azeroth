@@ -24,10 +24,10 @@ node scripts/smoke.mjs   # headless-browser end-to-end playthrough
 
 ## Versioning
 
-- Releases follow the `v0.XX` convention in the git log; the latest shipped version is **v0.49**.
-- `GAME_VERSION` in `src/data.js` is the single in-game source of truth. It renders the footer badge (`#app-version` as `v0.49`) and is exposed on the console debug API as `__conquest.version`.
-- Keep the version in sync across `GAME_VERSION` (`src/data.js`), `package.json` (`0.49.0`), the "current build" line in `README.md`, and the changelog in `docs/PLAN.md`.
-- When shipping a user-visible change, bump to the next `v0.XX` (e.g. 0.49 → 0.50), update those files, and prefix the commit message with `v0.XX — ...`.
+- Releases follow the `v0.XX` convention in the git log; the latest shipped version is **v0.50**.
+- `GAME_VERSION` in `src/data.js` is the single in-game source of truth. It renders the footer badge (`#app-version` as `v0.50`) and is exposed on the console debug API as `__conquest.version`.
+- Keep the version in sync across `GAME_VERSION` (`src/data.js`), `package.json` (`0.50.0`), the "current build" line in `README.md`, and the changelog in `docs/PLAN.md`.
+- When shipping a user-visible change, bump to the next `v0.XX` (e.g. 0.50 → 0.51), update those files, and prefix the commit message with `v0.XX — ...`.
 - Don't hard-code a second version string in the UI; import `GAME_VERSION` instead. The smoke test verifies the footer badge and debug version match the `v0.XX` format.
 
 ## Auto-commit & push to GitHub

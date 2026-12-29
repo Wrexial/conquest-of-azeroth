@@ -5,7 +5,7 @@
 You are a commander who has learned to bind raid bosses to your banner. Defeat each
 realm's master in turn-based grid combat, break their bond, and press them into your
 own warband. Every boss has **one element, one signature skill and one weakness** —
-learn the cycle and the eight realms fall in order.
+learn the cycle and the realms fall in order.
 
 🎮 **Play online:** <https://conquest-of-azeroth.netlify.app>
 
@@ -17,7 +17,7 @@ learn the cycle and the eight realms fall in order.
   once and act once per turn (attack, Boss Skill on cooldown, or a champion's one-use skill).
 - **A readable seven-element cycle** — Fire → Frost → Storm → Iron → Holy → Fel → Shadow
   → Fire. Hit the element you beat for **+35%**; the one that beats you deals **−25%**.
-- **28 bosses you can field** (3 starters, all 21 act masters and 4 recruitable minions),
+- **35 bosses you can field** (3 starters, all 28 act masters and 4 recruitable minions),
   plus 21 enemy-only commanders including the solo **Fel Reaver** world boss — each with
   its own stats and signature skill: plus-shape blasts, piercing beams and lines, **cone**
   sweeps, self-centred auras, **knockback**, **pull**, and **drain** (Illidan's Shear
@@ -25,7 +25,7 @@ learn the cycle and the eight realms fall in order.
 - **Deep status play** — Slowed, **Burning** (damage over time; Fire bosses are immune),
   **Silenced** (no skills), **Vulnerable** (+25% damage taken), Shields, Rally and Windstep,
   all shown with remaining turns on the unit cards.
-- **Hand-drawn portraits for every unit** — 37 original SVG illustrations (bosses,
+- **Hand-drawn portraits for every unit** — 56 original SVG illustrations (bosses,
   pre-fight commanders and minions), drawn as element-tinted circular tokens on the war
   map, in the warband picker, on the battle board and in the turn order.
 - **Visual themes & effects** — each act has its own battlefield palette and ambient
@@ -66,7 +66,7 @@ learn the cycle and the eight realms fall in order.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
-- **21 acts, 63 battles** — every act has **two pre-fight skirmishes** against enemy
+- **28 acts, 84 battles** — every act has **two pre-fight skirmishes** against enemy
   commanders before its boss (clear both to unlock the boss), then the act's hand-built boss
   battle; escalating power, a two-phase "slay Deathwing" finale (the Destroyer rises as
   **Deathwing, the Worldbreaker** with summoned brood), **The Ruby Sanctum** (Halion, Fire),
@@ -75,7 +75,12 @@ learn the cycle and the eight realms fall in order.
   Crucible** (Oregorger — Iron), **Halls of Valor** (Odyn — Holy), **The Nexus** (Malygos —
   Frost), **Throne of Thunder** (Lei Shen — Storm), **Assembly of Iron** (Steelbreaker —
   Iron), **Sanctum of Light** (Tirion Fordring — Holy), **Halls of Lightning** (Loken —
-  Storm) and **Hellfire Citadel** (Archimonde — Fel). Every element has **three acts**.
+  Storm) and **Hellfire Citadel** (Archimonde — Fel). Book III continues the campaign:
+  **The Bastion of Twilight** (Cho'gall — Shadow), **Blackwing Descent** (Nefarian — Fire),
+  **Mimiron's Workshop** (Mimiron — Storm, assassinate), **The Frozen Necropolis**
+  (Kel'Thuzad — Frost, survive 7 rounds with waves), **The Underhold** (Garrosh Hellscream —
+  Iron), **The Silver Hand** (Uther the Lightbringer — Holy) and the finale **The Tomb of
+  Sargeras** (Gul'dan — Fel, assassinate). Every element has **four acts**.
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
 - **3 save slots** — each slot keeps its own bosses, Link, Renown, relics, upgrades and
@@ -92,7 +97,7 @@ learn the cycle and the eight realms fall in order.
   map, four bosses at Link 80 with fixed champions; the first daily win awards +2 Renown
   and your relics/realm upgrades apply.
 - **Chronicle & story prologues** — every act opens with a short character vignette
-  (visible on the warband picker) and the war-map **Chronicle** archives all 8 chapters,
+  (visible on the warband picker) and the war-map **Chronicle** archives all 28 chapters,
   revealing cleared outcomes as you progress.
 - **Navbar pages, no map popups** — the sticky topbar is now the single navigation:
   **Campaign** (`#/map`), **Warband** (`#/warband`), **Challenges** (`#/challenges`, split into
@@ -117,7 +122,7 @@ learn the cycle and the eight realms fall in order.
 - **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
   completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
   Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
-- **Boss Codex** — open it from the top navbar to browse all 49 units (28 recruitable + 21
+- **Boss Codex** — open it from the top navbar to browse all 56 units (35 recruitable + 21
   enemy-only commanders including the Fel Reaver world boss): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
@@ -143,7 +148,7 @@ learn the cycle and the eight realms fall in order.
   **Guard Charm** (15 Shield), **Omni Booster** (+3 ATK/DEF), **Full Restore** (heal 40
   + cleanse at low HP), **Revive Sigil** (auto-revive once at 30% HP) and **Calling Horn**
   (summons an AI-controlled Ghoul ally at battle start).
-- **New Game+** — clear all 21 acts to unlock a fresh campaign lap: acts lock again,
+- **New Game+** — clear all 28 acts to unlock a fresh campaign lap: acts lock again,
   enemies gain **+15% power per NG+ level** (up to NG+10, stacking with Heroic), and you
   keep every boss, Link, level, relic, building, resource and trial clear; extra Gold per lap.
   NG+ also unlocks cumulative enemy **affixes**: NG+1 **Swift** (+1 Move), NG+2 **Warded**
@@ -228,7 +233,7 @@ rules refresher lives behind the **How to play** button.
 |---|---|---|
 | ![Warband](docs/screenshots/warband.png) | ![Ulduar](docs/screenshots/ulduar.png) | ![Victory](docs/screenshots/victory.png) |
 
-The whole unit roster (37 original SVG portraits):
+The whole unit roster (56 original SVG portraits):
 
 ![Portraits](docs/screenshots/portraits.png)
 
@@ -275,7 +280,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        49 original SVG portraits (bosses, pre-fight commanders, minions)
+assets/portraits/        56 original SVG portraits (bosses, pre-fight commanders, minions)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -296,7 +301,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.49 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.50 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic
