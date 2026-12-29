@@ -11,7 +11,7 @@ import {
   EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK,
   ENERGY_MAX, ENERGY_BATTLE_COST, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, PREFIGHT_BY_ID, prefightsForAct,
-  NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, HP_MULT,
+  NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, HP_MULT, GAME_VERSION,
 } from './data.js';
 import * as R from './rules.js';
 import * as AI from './ai.js';
@@ -2746,6 +2746,8 @@ export function initApp() {
   app.save = Save.loadSave();
   setSoundEnabled(app.save.sound);
   preloadPortraits();
+  const versionEl = $('#app-version');
+  if (versionEl) versionEl.textContent = `v${GAME_VERSION}`;
   window.addEventListener('hashchange', router);
 
   // Guard navbar navigation during a fight so a stray click cannot abandon it.
@@ -2803,5 +2805,5 @@ export function getApp() {
   return app;
 }
 export function getDebugApi() {
-  return { app, rules: R, ai: AI, resetProgress: resetSaveForTesting };
+  return { app, rules: R, ai: AI, resetProgress: resetSaveForTesting, version: GAME_VERSION };
 }

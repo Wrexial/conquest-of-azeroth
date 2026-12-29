@@ -296,7 +296,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.47. The full design document — pillars, systems spec,
+The current build is v0.49 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

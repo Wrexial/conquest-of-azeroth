@@ -337,6 +337,17 @@ netlify.toml            publish = "." + security/cache headers
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
 
+**Shipped in v0.49 — Visible build version**
+- `GAME_VERSION` in `src/data.js` is the single in-game source for the build number; the
+  footer now shows a `v0.49` badge on every screen, and the version is also exposed on the
+  console debug API (`__conquest.version`). `package.json` and README follow the same
+  0.49 version (the GitHub commit history uses the `v0.XX` convention).
+
+**Shipped in v0.48 — Challenges sub-tabs**
+- The Challenges page is split into **Daily**, **Side trials**, **Endless** (Gauntlet +
+  Boss Rush) and **World Boss** sub-tabs with deep links (`#/challenges/<tab>`), progress
+  badges, remembered selection and campaign glance shortcuts.
+
 **Shipped in v0.47 — New scenarios: Capture the Flag, King of the Hill & Survive**
 - **Three new side trials** (total 6): **The Twin Banners** (`trial-flag`, Warsong Gulch,
   unlocked by Black Temple) — capture the enemy banner and carry it home; **The Highmaul

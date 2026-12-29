@@ -1,6 +1,9 @@
 // Static game data: element chart, bosses, champions and the campaign.
 // Everything here is plain data so the rules engine stays pure and testable.
 
+/** In-game build version — keep in sync with package.json and the README. */
+export const GAME_VERSION = '0.49';
+
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
   frost:  { name: 'Frost',  color: '#7fd8ff', glyph: 'frost',  beats: 'storm',  losesTo: 'fire',   blurb: 'Freezes Storm. Melted by Fire.' },

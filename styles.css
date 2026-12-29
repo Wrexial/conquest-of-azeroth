@@ -279,6 +279,17 @@ code {
   font-size: 11.5px;
   line-height: 1.6;
 }
+.foot-version {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line-2);
+  color: var(--gold-2);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
 
 /* --- medallions & chips ------------------------------------------------------ */
 /* Circular portrait token: SVG portrait inside a ring tinted by the boss's element.

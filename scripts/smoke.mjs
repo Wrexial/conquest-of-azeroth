@@ -225,11 +225,12 @@ async function main() {
     await cdp.send('Page.navigate', { url: `${BASE}/#/map` });
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 8000, 'map screen');
     await sleep(600);
-    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link') })`);
+    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link'), version: document.querySelector('#app-version')?.textContent || '', debugVersion: window.__conquest?.version || '' })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.cards !== 21 || booted.locked !== 20 || booted.nav !== 9 || booted.activeNav !== 'map' || booted.roster !== 0 || !booted.manifest || !booted.skip) {
+    if (!booted.booted || booted.cards !== 21 || booted.locked !== 20 || booted.nav !== 9 || booted.activeNav !== 'map' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '')) {
       throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
     }
+    log('   version badge: ' + booted.version);
     await checkPortraits('map', 21); // campaign tab shows only the 21 stage cards
     const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
     if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t))) {
