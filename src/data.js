@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.63';
+export const GAME_VERSION = '0.64';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -887,6 +887,7 @@ export const STAGES = [
       { boss: 'ghoul', x: 7, y: 0 },
       { boss: 'ghoul', x: 9, y: 3, recruit: true },
       { boss: 'cultist', x: 9, y: 5 },
+      { boss: 'ghoul', x: 9, y: 0 },
     ],
   },
   {
@@ -919,6 +920,7 @@ export const STAGES = [
       { boss: 'cultist', x: 7, y: 2, recruit: true },
       { boss: 'cultist', x: 7, y: 6 },
       { boss: 'ghoul', x: 8, y: 3 },
+      { boss: 'cultist', x: 8, y: 0 },
     ],
   },
   {
@@ -1197,11 +1199,13 @@ export const STAGES = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'flamewaker', x: 8, y: 5 },
       { boss: 'blackwhelp', x: 7, y: 6, recruit: true },
+      { boss: 'ghoul', x: 9, y: 0 },
     ],
     events: [
       { round: 3, type: 'terrain', tiles: [[3, 4], [6, 4]], to: 'lava',
         text: 'The forge vents burst — molten slag floods the center.' },
     ],
+    waves: [{ round: 3, enemies: [{ boss: 'flamewaker', x: 9, y: 1 }] }],
   },
   {
     id: 'scarlet-monastery', index: 12, name: 'Scarlet Monastery', region: 'Tirisfal Glades',
@@ -1232,6 +1236,7 @@ export const STAGES = [
       { boss: 'cultist', x: 7, y: 4 },
       { boss: 'ghoul', x: 8, y: 6 },
       { boss: 'crusader', x: 6, y: 2, recruit: true },
+      { boss: 'flamewaker', x: 8, y: 0 },
     ],
   },
   {
@@ -1264,6 +1269,7 @@ export const STAGES = [
       { boss: 'ghoul', x: 7, y: 4 },
       { boss: 'nerubian', x: 8, y: 6, recruit: true },
       { boss: 'cultist', x: 6, y: 1 },
+      { boss: 'ghoul', x: 9, y: 0 },
     ],
   },
   {
@@ -1296,6 +1302,7 @@ export const STAGES = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
       { boss: 'flamewaker', x: 6, y: 1 },
+      { boss: 'ghoul', x: 9, y: 0 },
     ],
   },
   {
@@ -1328,6 +1335,7 @@ export const STAGES = [
       { boss: 'stormcaller', x: 7, y: 4 },
       { boss: 'stormcaller', x: 8, y: 6 },
       { boss: 'ghoul', x: 6, y: 1 },
+      { boss: 'cultist', x: 9, y: 0 },
     ],
   },
   {
@@ -1359,7 +1367,9 @@ export const STAGES = [
       { boss: 'cultist', x: 5, y: 1 },
       { boss: 'manawyrm', x: 7, y: 6, recruit: true },
       { boss: 'cultist', x: 6, y: 4 },
+      { boss: 'manawyrm', x: 8, y: 0 },
     ],
+    waves: [{ round: 3, enemies: [{ boss: 'manawyrm', x: 8, y: 1 }] }],
   },
   {
     id: 'throne-of-thunder', index: 17, name: 'Throne of Thunder', region: 'Isle of Thunder',
@@ -1391,11 +1401,13 @@ export const STAGES = [
       { boss: 'stormcaller', x: 7, y: 4 },
       { boss: 'stormcaller', x: 8, y: 6 },
       { boss: 'ghoul', x: 6, y: 1 },
+      { boss: 'stormcaller', x: 9, y: 0 },
     ],
     events: [
       { round: 3, type: 'status', effect: 'silence', side: 'all', turns: 1,
         text: 'Thunder cracks — the storm drowns out every skill.' },
     ],
+    waves: [{ round: 3, enemies: [{ boss: 'stormcaller', x: 9, y: 1 }] }],
   },
   {
     id: 'assembly-of-iron', index: 18, name: 'Assembly of Iron', region: 'Ulduar',
@@ -1427,6 +1439,7 @@ export const STAGES = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
       { boss: 'flamewaker', x: 5, y: 1 },
+      { boss: 'flamewaker', x: 9, y: 0 },
     ],
   },
   {
@@ -1458,6 +1471,7 @@ export const STAGES = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
       { boss: 'ghoul', x: 6, y: 4 },
+      { boss: 'cultist', x: 9, y: 0 },
     ],
   },
   {
@@ -1489,6 +1503,7 @@ export const STAGES = [
       { boss: 'stormcaller', x: 8, y: 2 },
       { boss: 'cultist', x: 8, y: 6 },
       { boss: 'stormcaller', x: 6, y: 2 },
+      { boss: 'stormcaller', x: 9, y: 0 },
     ],
   },
   {
@@ -1521,11 +1536,13 @@ export const STAGES = [
       { boss: 'flamewaker', x: 9, y: 2 },
       { boss: 'cultist', x: 9, y: 6 },
       { boss: 'ghoul', x: 8, y: 2 },
+      { boss: 'cultist', x: 11, y: 0 },
     ],
     events: [
       { round: 3, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava',
         text: 'The fel gate erupts — Hellfire floods the center of the citadel.' },
     ],
+    waves: [{ round: 3, enemies: [{ boss: 'flamewaker', x: 11, y: 1 }] }],
   },
   // --- Book III (Acts 22-28) ------------------------------------------------
   {
@@ -1558,11 +1575,13 @@ export const STAGES = [
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
       { boss: 'abomination', x: 6, y: 4, recruit: true },
+      { boss: 'cultist', x: 9, y: 0 },
     ],
     events: [
       { round: 4, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava',
         text: 'The Twilight rift splits the dais — violet fire floods the centre.' },
     ],
+    waves: [{ round: 4, enemies: [{ boss: 'cultist', x: 9, y: 1 }] }],
   },
   {
     id: 'blackwing-descent', index: 23, name: 'Blackwing Descent', region: 'Blackrock Mountain',
@@ -1593,6 +1612,7 @@ export const STAGES = [
       { boss: 'flamewaker', x: 7, y: 2 },
       { boss: 'flamewaker', x: 7, y: 6 },
       { boss: 'ghoul', x: 9, y: 3 },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
     events: [
       { round: 4, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'floor',
@@ -1628,6 +1648,7 @@ export const STAGES = [
       { boss: 'stormcaller', x: 7, y: 2 },
       { boss: 'stormcaller', x: 7, y: 6 },
       { boss: 'ghoul', x: 9, y: 4 },
+      { boss: 'manawyrm', x: 9, y: 0 },
     ],
     events: [
       { round: 3, type: 'status', effect: 'slow', side: 'player', turns: 1,
@@ -1664,6 +1685,7 @@ export const STAGES = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
       { boss: 'frostwyrm', x: 9, y: 4, recruit: true },
+      { boss: 'cultist', x: 10, y: 0 },
     ],
     waves: [
       { round: 3, enemies: [{ boss: 'ghoul', x: 9, y: 1 }, { boss: 'ghoul', x: 9, y: 7 }] },
@@ -1701,6 +1723,7 @@ export const STAGES = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
       { boss: 'ghoul', x: 6, y: 4 },
+      { boss: 'ghoul', x: 9, y: 0 },
     ],
     events: [
       { round: 4, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava',
@@ -1737,6 +1760,7 @@ export const STAGES = [
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
       { boss: 'valkyr', x: 9, y: 4, recruit: true },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
     events: [
       { round: 4, type: 'status', effect: 'vulnerable', side: 'enemy', turns: 2,
@@ -1773,6 +1797,7 @@ export const STAGES = [
       { boss: 'cultist', x: 9, y: 2 },
       { boss: 'cultist', x: 9, y: 6 },
       { boss: 'felguard', x: 7, y: 1, recruit: true },
+      { boss: 'felguard', x: 11, y: 0 },
     ],
     events: [
       { round: 3, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava',
@@ -2099,6 +2124,7 @@ export const PREFIGHTS = [
       { boss: 'gorefiend', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'cultist', x: 7, y: 5 },
+      { boss: 'ghoul', x: 9, y: 8 },
     ],
 
     zones: [[4,1],[5,4],[5,7]],
@@ -2124,6 +2150,7 @@ export const PREFIGHTS = [
       { boss: 'ossirian', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 6, y: 2 },
       { boss: 'cultist', x: 6, y: 6 },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
 
     waves: [{"round":2,"enemies":[{"boss":"cultist","x":8,"y":0},{"boss":"cultist","x":9,"y":0}]}],
@@ -2195,6 +2222,7 @@ export const PREFIGHTS = [
       { boss: 'nezir', x: 8, y: 3, isBoss: true },
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'stormcaller', x: 8, y: 5 },
+      { boss: 'ghoul', x: 9, y: 0 },
     ],
   },
   {
@@ -2242,6 +2270,7 @@ export const PREFIGHTS = [
       { boss: 'vezax', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 6 },
       { boss: 'cultist', x: 7, y: 2, championId: 'brenna' },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
 
     zones: [[3,1],[5,4],[6,7]],
@@ -2289,6 +2318,7 @@ export const PREFIGHTS = [
       { boss: 'felmyst', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 3, championId: 'vexis' },
       { boss: 'flamewaker', x: 7, y: 5 },
+      { boss: 'flamewaker', x: 9, y: 8 },
     ],
   },
   {
@@ -2335,6 +2365,7 @@ export const PREFIGHTS = [
       { boss: 'ultraxion', x: 8, y: 4, isBoss: true },
       { boss: 'flamewaker', x: 7, y: 3 },
       { boss: 'cultist', x: 7, y: 5, championId: 'oren' },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
 
     zones: [[3,1],[5,4],[6,7]],
@@ -2433,6 +2464,7 @@ export const PREFIGHTS = [
       { boss: 'ilgynoth', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 3 },
       { boss: 'flamewaker', x: 7, y: 5 },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
   },
   {
@@ -2456,6 +2488,7 @@ export const PREFIGHTS = [
       { boss: 'garr', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'flamewaker', x: 7, y: 6 },
+      { boss: 'ghoul', x: 9, y: 8 },
     ],
 
     zones: [[3,1],[5,4],[7,7]],
@@ -2529,6 +2562,7 @@ export const PREFIGHTS = [
       { boss: 'gorefiend', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 3 },
       { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'ghoul', x: 9, y: 8 },
     ],
   },
   {
@@ -2574,6 +2608,7 @@ export const PREFIGHTS = [
       { boss: 'nezir', x: 6, y: 3, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'ghoul', x: 7, y: 0 },
     ],
 
     waves: [{"round":2,"enemies":[{"boss":"ghoul","x":6,"y":0},{"boss":"ghoul","x":7,"y":0}]}],
@@ -2622,6 +2657,7 @@ export const PREFIGHTS = [
       { boss: 'ossirian', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'ghoul', x: 7, y: 6 },
+      { boss: 'flamewaker', x: 9, y: 8 },
     ],
 
     runes: [[2,1],[4,4],[7,7]],
@@ -2672,6 +2708,7 @@ export const PREFIGHTS = [
       { boss: 'algalon', x: 8, y: 4, isBoss: true },
       { boss: 'stormcaller', x: 8, y: 3 },
       { boss: 'cultist', x: 6, y: 6 },
+      { boss: 'ghoul', x: 9, y: 8 },
     ],
   },
   {
@@ -2769,6 +2806,7 @@ export const PREFIGHTS = [
       { boss: 'saviana', x: 8, y: 4, isBoss: true },
       { boss: 'stormcaller', x: 7, y: 3 },
       { boss: 'ghoul', x: 7, y: 6 },
+      { boss: 'stormcaller', x: 9, y: 8 },
     ],
 
     zones: [[4,1],[5,4],[5,7]],
@@ -2817,6 +2855,7 @@ export const PREFIGHTS = [
       { boss: 'brutallus', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'ghoul', x: 9, y: 8 },
     ],
 
     waves: [{"round":2,"enemies":[{"boss":"ghoul","x":8,"y":0},{"boss":"ghoul","x":9,"y":0}]}],
@@ -2867,6 +2906,7 @@ export const PREFIGHTS = [
       { boss: 'geddon', x: 8, y: 4, isBoss: true },
       { boss: 'flamewaker', x: 8, y: 3 },
       { boss: 'ghoul', x: 8, y: 6 },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
   },
   {
@@ -2915,6 +2955,7 @@ export const PREFIGHTS = [
       { boss: 'hagara', x: 8, y: 4, isBoss: true },
       { boss: 'stormcaller', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'stormcaller', x: 9, y: 8 },
     ],
 
     zones: [[2,1],[5,4],[7,7]],
@@ -2963,6 +3004,7 @@ export const PREFIGHTS = [
       { boss: 'viscidus', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 8, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
 
     runes: [[3,1],[4,4],[6,7]],
@@ -3014,6 +3056,7 @@ export const PREFIGHTS = [
       { boss: 'nythendra', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', championId: 'mira', x: 7, y: 2 },
       { boss: 'abomination', x: 8, y: 6 },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
 
     zones: [[2,1],[5,4],[7,7]],
@@ -3064,6 +3107,7 @@ export const PREFIGHTS = [
       { boss: 'saviana', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'flamewaker', x: 7, y: 6 },
+      { boss: 'flamewaker', x: 9, y: 8 },
     ],
   },
   {
@@ -3112,6 +3156,7 @@ export const PREFIGHTS = [
       { boss: 'hagara', x: 8, y: 4, isBoss: true },
       { boss: 'stormcaller', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
+      { boss: 'stormcaller', x: 9, y: 8 },
     ],
   },
   {
@@ -3207,6 +3252,7 @@ export const PREFIGHTS = [
       { boss: 'baltharus', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'flamewaker', x: 7, y: 6 },
+      { boss: 'ghoul', x: 9, y: 8 },
     ],
 
     zones: [[2,1],[5,4],[7,7]],
@@ -3255,6 +3301,7 @@ export const PREFIGHTS = [
       { boss: 'vezax', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
+      { boss: 'ghoul', x: 9, y: 8 },
     ],
     waves: [{ round: 2, enemies: [{ boss: 'cultist', x: 9, y: 4 }, { boss: 'ghoul', x: 9, y: 5 }] }],
   },
@@ -3302,6 +3349,7 @@ export const PREFIGHTS = [
       { boss: 'ilgynoth', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 3 },
       { boss: 'flamewaker', x: 7, y: 6 },
+      { boss: 'cultist', x: 9, y: 8 },
     ],
 
     waves: [{"round":2,"enemies":[{"boss":"cultist","x":8,"y":0},{"boss":"cultist","x":9,"y":0}]}],

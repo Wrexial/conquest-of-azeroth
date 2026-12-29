@@ -4234,8 +4234,8 @@ test('domination: majority of shrines scores each round; first side to the targe
   p0.x = s.zones[0].x; p0.y = s.zones[0].y;
   p1.x = s.zones[1].x; p1.y = s.zones[1].y;
   // Park all enemies away from every shrine.
-  const off = [[8, 0], [9, 0], [8, 4], [9, 4], [8, 6]];
-  s.units.filter(u => u.team === 'enemy').forEach((e, i) => { e.x = off[i][0]; e.y = off[i][1]; });
+  const off = [[8, 0], [9, 0], [8, 4], [9, 4], [8, 6], [9, 6], [8, 7], [9, 7]];
+  s.units.filter(u => u.team === 'enemy').forEach((e, i) => { e.x = off[i % off.length][0]; e.y = off[i % off.length][1]; });
   endRound(s);
   assert.equal(s.progress, 1, 'holding 2 of 3 shrines scores a point');
   assert.equal(s.enemyProgress, 0);

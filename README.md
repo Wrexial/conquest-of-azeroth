@@ -70,6 +70,11 @@ learn the cycle and the realms fall in order.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
+- **Bigger hosts & reinforcements** — 20 main acts now field an extra defender
+  (5–6 enemies in late fights), 23 skirmishes grew to four enemies, and five acts gain
+  mid-fight reinforcement waves (Blackrock Foundry, The Nexus, Throne of Thunder,
+  Hellfire Citadel and Bastion of Twilight) using varied minions and the new Book III
+  units.
 - **Varied pre-boss skirmishes** — the 56 pre-fight skirmishes spread across five
   objectives: **rout** (10), **assassinate** (12), **survive with reinforcement waves**
   (16), **capture runes** (10) and **dominate shrines** (8). Skirmishes also feature
@@ -350,7 +355,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.63 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.64 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic
