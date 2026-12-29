@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.56 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.57 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.56 — shipped)
+## 5. Scope (v0.57 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,23 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.57 — Clean Campaign map & living Town landing**
+- **Campaign (`#/map`) cleanup**: removed the **Challenges at a glance** strip (and its
+  path to `#/challenges`, plus the now-unused `.map-glance`/`.glance-item` CSS) so the
+  page is a focused act grid with difficulty toggle; added a visible **← Town** button in
+  the campaign hero (`#/town`) as an explicit way home.
+- **Town landing polish**: the first screen now greets the player with a welcome/progress
+  line (`N of 28 acts cleared · N of 43 bosses bound · Daily cleared`), a gold campaign
+  progress bar beside Renown/Gold/Produce, three mission step pips on the central War
+  Table (done/current/todo for Skirmish 1, Skirmish 2, Boss), and a breathing glow ring
+  around the primary mission. The painted map also gained ambient motion: drifting
+  clouds, a flowing river shimmer, rising forge/shrine sparks and floating fireflies,
+  with a subtle vignette/centre glow overlay — all animation disabled under
+  `prefers-reduced-motion`.
+- Tests **129/129**, smoke green (asserts clean campaign: 0 glance strip, ← Town button
+  returns to Town; Town landing: welcome line, progress 0/28, 3 mission pips with 1
+  current; updated landing/hub counts). Docs updated to v0.57.
 
 **Shipped in v0.56 — Minimal topbar navigation**
 - **Removed redundant navbar links**: the topbar now contains only the brand, **Town**
@@ -1030,7 +1047,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.56**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.57**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

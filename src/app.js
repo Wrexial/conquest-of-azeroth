@@ -927,6 +927,7 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
         <b>${esc(mission.title || 'The campaign')}</b>
         <em>${esc(mission.cta || 'Open campaign')} →</em>
         <small>${esc(mission.detail || '')}</small>
+        ${Array.isArray(mission.steps) && mission.steps.length ? `<span class="mission-steps" aria-hidden="true">${mission.steps.map((st) => `<i class="${st.state}" title="${esc(st.label)}"></i>`).join('')}</span>` : ''}
       </span>
     </${missionTag}>`;
   const nodes = [
@@ -1013,9 +1014,17 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
         <!-- distant mountains -->
         <path d="M0 158 L 112 74 L 214 138 L 322 52 L 438 146 L 548 86 L 670 156 L 792 62 L 908 134 L 1000 92 L 1000 238 L 0 238 Z" fill="#101c18" opacity=".85"/>
         <path d="M112 74 L 132 118 L 112 112 L 94 120 Z M 322 52 L 346 104 L 322 96 L 300 106 Z M 792 62 L 814 110 L 792 102 L 770 112 Z" fill="#2a3a34" opacity=".8"/>
+        <!-- drifting clouds -->
+        <g class="town-clouds" fill="#cfe8ff" opacity=".12">
+          <ellipse cx="210" cy="54" rx="82" ry="15"/>
+          <ellipse cx="262" cy="66" rx="58" ry="12"/>
+          <ellipse cx="760" cy="44" rx="92" ry="14"/>
+          <ellipse cx="812" cy="58" rx="58" ry="11"/>
+        </g>
         <!-- river -->
         <path d="M706 0 C 664 96 782 174 724 276 C 682 348 762 438 742 560 L 806 560 C 828 448 736 360 796 278 C 844 198 724 102 764 0 Z" fill="url(#townRiver)" opacity=".72"/>
         <path d="M736 28 C 706 104 792 172 750 270 C 716 342 776 434 762 540" fill="none" stroke="#9fe4ff" stroke-width="2" opacity=".3"/>
+        <path class="river-shimmer" d="M742 20 C 706 100 776 170 740 260 C 700 340 770 430 758 540" fill="none" stroke="#d8f6ff" stroke-width="3" stroke-linecap="round" stroke-dasharray="18 120" opacity=".45"/>
         <!-- fields -->
         <g transform="translate(680 350)" opacity=".5">
           <rect width="200" height="118" rx="12" fill="#3c5a2a"/>
@@ -1063,6 +1072,15 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
         </g>
         <path d="M444 508 H556 V548 H444 Z" fill="#241d14" stroke="#d8b878" stroke-width="2" opacity=".8"/>
         <path d="M470 548 V520 Q500 500 530 520 V548 Z" fill="#0c0a07" opacity=".8"/>
+        <!-- fireflies & forge sparks -->
+        <g class="town-motes" fill="#ffe08a">
+          <circle cx="90" cy="200" r="2"/><circle cx="300" cy="130" r="1.6"/><circle cx="705" cy="210" r="2"/><circle cx="880" cy="310" r="1.7"/>
+          <circle cx="530" cy="420" r="2"/><circle cx="255" cy="390" r="1.5"/><circle cx="665" cy="500" r="1.8"/><circle cx="410" cy="95" r="1.5"/>
+        </g>
+        <g class="town-sparks" fill="#ffb86a">
+          <circle cx="92" cy="82" r="2"/><circle cx="112" cy="66" r="1.5"/><circle cx="138" cy="78" r="1.8"/>
+          <circle cx="650" cy="60" r="1.6"/><circle cx="686" cy="76" r="2"/>
+        </g>
         <!-- compass rose -->
         <g transform="translate(928 60)" opacity=".55" stroke="#f0d68a" stroke-width="1.5" fill="none">
           <circle r="24"/><path d="M0 -30 L 6 -6 L 0 0 L -6 -6 Z" fill="#f0d68a"/>
@@ -1118,6 +1136,15 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
   const bossrushCleared = !!save.bossRushCleared;
   const trialsClearedCount = TRIALS.filter((t) => Save.isTrialCleared(save, t.id)).length;
   const canNgPlus = Save.canBeginNewGamePlus(save);
+  const missionSteps = nextStage
+    ? [
+        ...prefightsForAct(nextStage.id).map((p) => {
+          const done = Save.isPrefightCleared(save, p.id);
+          return { label: `Skirmish ${p.order}`, state: done ? 'done' : (nextPfInfo && nextPfInfo.id === p.id ? 'now' : 'todo') };
+        }),
+        { label: 'Boss', state: nextPfInfo ? 'todo' : 'now' },
+      ]
+    : [];
   const mission = nextStage
     ? {
         title: `Act ${nextStage.index} · ${nextStage.name}`,
@@ -1125,6 +1152,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
         detail: nextPfInfo ? `${nextPfInfo.name} · ${objectiveShort(nextStage.objective)}` : `Boss fight · ${objectiveShort(nextStage.objective)}`,
         href: nextHref,
         aria: nextLabel ? `${nextLabel} →` : 'Continue campaign',
+        steps: missionSteps,
       }
     : complete
       ? {
@@ -1148,15 +1176,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
         <span class="muted small">${esc(diff.desc)}</span>
       </div>
     </div>
-    <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>
-    <section class="map-glance" aria-label="Challenges at a glance">
-      <a class="glance-item" href="#/challenges/daily"><span class="kicker">Daily Trial</span><b>${esc(dailyStage.name)}</b><span class="muted small">${dailyCleared ? 'Cleared today' : 'Fresh challenge'}</span></a>
-      <a class="glance-item" href="#/challenges/trials"><span class="kicker">Side trials</span><b>${trialsClearedCount} / ${TRIALS.length} cleared</b><span class="muted small">Escape · Protect · Bind runes</span></a>
-      <a class="glance-item" href="#/challenges/endless"><span class="kicker">Endless Gauntlet</span><b>Best ${gauntletBest} wave${gauntletBest === 1 ? '' : 's'}</b><span class="muted small">${gauntletUnlocked ? 'Open' : 'Locked'}</span></a>
-      <a class="glance-item" href="#/challenges/worldboss"><span class="kicker">World Boss</span><b>${save.worldBossCleared ? 'Fel Reaver down' : 'Fel Reaver'}</b><span class="muted small">${Save.isWorldBossUnlocked(save) ? (save.worldBossBestRounds ? `Best ${save.worldBossBestRounds} rounds` : 'Open duel') : 'Locked'}</span></a>
-      <a class="glance-item" href="#/challenges/endless"><span class="kicker">Boss Rush</span><b>Best ${bossrushBest} / ${BOSSRUSH_TOTAL} bosses</b><span class="muted small">${bossrushCleared ? 'Cleared' : bossrushUnlocked ? 'Open' : 'Locked'}</span></a>
-      <a class="btn small primary" href="#/challenges/daily">Open challenges →</a>
-    </section>`;
+    <div class="stage-grid">${STAGES.map(stageCard).join('')}</div>`;
   } else if (section === 'warband') {
     body = `
     <div class="market-res warband-res">
@@ -1232,6 +1252,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
           <h1>Conquest of Azeroth</h1>
         </div>
         <div class="map-hero-actions">
+          <a class="btn ghost small" href="#/town">← Town</a>
           ${nextStage
             ? `<a class="btn primary" href="${nextHref}">${esc(nextLabel)} →</a>`
             : (Save.canBeginNewGamePlus(save)
@@ -1246,11 +1267,15 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
         <div class="town-page-title">
           <p class="kicker">Your realm</p>
           <h1>Town</h1>
+          <p class="town-welcome">${clearedCount} of ${STAGES.length} acts cleared · ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound${dailyCleared ? ' · Daily trial cleared' : ''}</p>
         </div>
-        <div class="town-resources">
-          <span class="renown-tag">Renown ${save.renown || 0}</span>
-          <span class="gold-tag">Gold ${save.gold || 0}</span>
-          <span class="produce-tag">Produce ${save.produce || 0}</span>
+        <div class="town-head-side">
+          <div class="town-resources">
+            <span class="renown-tag">Renown ${save.renown || 0}</span>
+            <span class="gold-tag">Gold ${save.gold || 0}</span>
+            <span class="produce-tag">Produce ${save.produce || 0}</span>
+          </div>
+          <div class="town-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${STAGES.length}" aria-valuenow="${clearedCount}" aria-label="Campaign progress"><span style="width:${Math.round((clearedCount / STAGES.length) * 100)}%"></span></div>
         </div>
       </div>`
       : `<div class="page-head">

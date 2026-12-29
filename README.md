@@ -107,7 +107,8 @@ learn the cycle and the realms fall in order.
   **Chronicler** (Chronicle) and **Hall of Medals** — no redundant navbar links. Every
   page has its own header with a `← Town` link, active nav state only highlights Town/Help,
   every page is deep-linkable, and Help stays available as an in-battle modal for the
-  first-time prompt.
+  first-time prompt. The Campaign page is now a clean act grid with a **← Town** button
+  and no leftover challenge shortcuts.
 - **Scrollable combat inspection** — hovering a unit opens a rich **Inspecting**
   tooltip card (stats, terrain, matchups, skill breakdown, enemy intent) with its own
   scrollable body and sticky header. It stays open when the pointer leaves the board
@@ -173,7 +174,11 @@ learn the cycle and the realms fall in order.
   Medals**, and every page header links back to Town. Clicking an upgrade or facility
   building opens its panel beneath the map; upgrade cards and facility selectors stay
   hidden until chosen (the Courtyard lists only acts you have actually cleared).
-  Victories earn **Renown** (first clears, replays, +bonus on Heroic); spend it on a
+  The landing view is alive: a welcome line and gold campaign-progress bar sit beside
+  your Renown/Gold/Produce, the War Table shows three step pips for the current act and
+  a soft breathing glow, and the painted map animates drifting clouds, a flowing river
+  highlight, forge/shrine sparks and floating fireflies (all disabled under reduced
+  motion). Victories earn **Renown** (first clears, replays, +bonus on Heroic); spend it on a
   **Forge** (+1 ATK/level to every boss), **Bastion** (+4 max HP/level) and **Shrine**
   (+2 Link per win/level), each up to level 3.
 - **Ascension** — a boss at **Link 100** awakens: +10% HP/ATK, +15% Boss Skill power,
@@ -315,7 +320,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.56 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.57 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic
