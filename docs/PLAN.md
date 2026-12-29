@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.71 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.72 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,14 +212,14 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.71 — shipped)
+## 5. Scope (v0.72 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
   distinct enemy compositions, escalating power and all objectives (rout, assassinate,
   survive, capture, plus trial escape/protect). Every element appears on the enemy side,
   and every act after the first ships with an owned counter to its host (enforced by tests).
-- 43 recruitable bosses (3 starters + 28 act rewards + 12 minions), 20 relics, 11 held items, 24 medals, 8 side trials, plus enemy-only
+- 43 recruitable bosses (3 starters + 28 act rewards + 12 minions), 20 relics, 11 held items, 27 medals, 8 side trials, plus enemy-only
   commanders (including the solo World Boss Fel Reaver), 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
   self, line, cone), 7 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
   Brand, Dawn), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
@@ -307,7 +307,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 134 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 135 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -340,6 +340,23 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.72 — Act mastery stars & Weekly Bounty Board**
+- **Act mastery**: every campaign act awards 3 stars — **Clear**, **Swift** (within the
+  act's `parRounds`, derived from objective type + rounds/need + book) and **Unscathed**
+  (no warband boss lost). Stars persist in `save.mastery` (survive NG+), appear on act
+  cards and in a victory mastery row with par-round feedback, and contribute to three
+  new medals (Star Seeker 5, Master Tactician 25, Grandmaster 60; 27 medals total).
+- **Weekly Bounty Board** (`src/bounty.js`): unlocks after Act 2 (Icecrown), lives in a
+  new Bounties sub-tab in Challenges, and offers three deterministic weekly contracts —
+  element hunt (defeat N matching enemies in wins), objective wins, flawless wins,
+  champion-skill drills, or swift wins. Progress records automatically on every
+  victorious battle across all modes via `recordBountyProgress`, pays Gold/Produce/
+  Renown once on completion, resets each ISO week, and is surfaced on the result overlay
+  and seed-sanitised in saves.
+- **Tests/tooling**: 1 new engine test (mastery + bounty progression/sanitising/rewards)
+  → 135/135; smoke verifies fresh lock, seeded board, Act 1 mastery result row and
+  updated 27-medal/5-tab counts; balance 28/28, prefights 56/56, gear probe 5/5.
 
 **Shipped in v0.71 — Stable sidebar scrollbars (no flicker)**
 - **Reserved scrollbar gutters**: `.battle-side` uses `scrollbar-gutter: stable
@@ -1293,7 +1310,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.71**: enemy champions cover several late-act and
+- **Known limitations of v0.72**: enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
   but no exclusive cosmetic/reward track; line-of-sight sampling can be blocked by walls

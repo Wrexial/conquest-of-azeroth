@@ -15,6 +15,7 @@ import {
 } from './data.js';
 import { DAILY_RENOWN } from './daily.js';
 import { WEEKLY_RENOWN } from './weekly.js';
+import { weeklyBounties, bountyDelta } from './bounty.js';
 import { GAUNTLET_UNLOCK_STAGE } from './gauntlet.js';
 import { BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
 import { WORLDBOSS_UNLOCK_STAGE, WORLDBOSS_REWARDS } from './worldboss.js';
@@ -66,7 +67,7 @@ export function freshSave() {
     worldBossCleared: false,
     worldBossBestRounds: null,
     ngPlus: 0,
-    daily: freshDaily(), weekly: freshWeekly(), trials: [], version: 1,
+    daily: freshDaily(), weekly: freshWeekly(), trials: [], mastery: {}, bounties: freshBounties(), version: 1,
   };
 }
 
@@ -81,6 +82,9 @@ function freshDaily() {
 }
 function freshWeekly() {
   return { week: null, cleared: false, rounds: null, survivors: null };
+}
+function freshBounties() {
+  return { week: null, progress: {}, claimed: [] };
 }
 
 function freshItems() {
@@ -216,6 +220,35 @@ export function sanitise(data) {
       if (Number.isFinite(n) && n > 0) xp[bossId] = Math.min(LEVEL_XP[MAX_LEVEL - 1], Math.floor(n));
     }
   }
+  const mastery = {};
+  if (data.mastery && typeof data.mastery === 'object') {
+    for (const st of STAGES) {
+      const raw = data.mastery[st.id];
+      if (!raw || typeof raw !== 'object') continue;
+      mastery[st.id] = {
+        cleared: !!raw.cleared || cleared.includes(st.id),
+        quick: !!raw.quick,
+        unscathed: !!raw.unscathed,
+        bestRounds: toPosInt(raw.bestRounds),
+        bestSurvivors: toPosInt(raw.bestSurvivors),
+      };
+    }
+  }
+  const rawBounties = data.bounties && typeof data.bounties === 'object' ? data.bounties : {};
+  const bounties = {
+    week: typeof rawBounties.week === 'string' ? rawBounties.week : null,
+    progress: {},
+    claimed: [],
+  };
+  if (rawBounties.progress && typeof rawBounties.progress === 'object') {
+    for (const [id, raw] of Object.entries(rawBounties.progress)) {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n > 0) bounties.progress[String(id)] = Math.min(999, Math.floor(n));
+    }
+  }
+  if (Array.isArray(rawBounties.claimed)) {
+    bounties.claimed = [...new Set(rawBounties.claimed.filter((id) => typeof id === 'string'))];
+  }
   return {
     roster, cleared, helpSeen: !!data.helpSeen, townTourSeen: !!data.townTourSeen, fast: !!data.fast, sound: !!data.sound, autoRepeat: !!data.autoRepeat,
     difficulty: data.difficulty in DIFFICULTIES ? data.difficulty : DEFAULT_DIFFICULTY,
@@ -243,6 +276,8 @@ export function sanitise(data) {
     mythicCleared: Array.isArray(data.mythicCleared) ? [...new Set(data.mythicCleared.filter(id => STAGES.some(s => s.id === id)))] : [],
     medals: Array.isArray(data.medals) ? [...new Set(data.medals.filter(id => MEDAL_BY_ID[id]))] : [],
     trials: Array.isArray(data.trials) ? [...new Set(data.trials.filter(id => TRIAL_BY_ID[id]))] : [],
+    mastery,
+    bounties,
     version: 1,
   };
 }
@@ -346,6 +381,7 @@ export function medalMetrics(save) {
     facilities: Object.keys(save.realmFacilities || {}).length,
     worldBossCleared: save.worldBossCleared ? 1 : 0,
     mythicClears: (save.mythicCleared || []).length,
+    masteryStars: masteryTotals(save).stars,
   };
 }
 
@@ -566,6 +602,148 @@ export function nextSystemUnlock(save) {
   }
   candidates.sort((a, b) => a.actIndex - b.actIndex);
   return candidates[0] || null;
+}
+
+// ---------------------------------------------------------------------------
+// Act mastery stars: Clear / Swift (within par rounds) / Unscathed (no boss lost)
+// ---------------------------------------------------------------------------
+export function actMastery(save, stageId) {
+  const stage = STAGE_BY_ID[stageId];
+  if (!stage) {
+    return { stageId, cleared: false, quick: false, unscathed: false, stars: 0, parRounds: 0, bestRounds: null, bestSurvivors: null };
+  }
+  const entry = save.mastery && save.mastery[stageId] ? save.mastery[stageId] : null;
+  const cleared = !!(entry && entry.cleared) || (Array.isArray(save.cleared) && save.cleared.includes(stageId));
+  const quick = !!(entry && entry.quick);
+  const unscathed = !!(entry && entry.unscathed);
+  return {
+    stageId,
+    cleared,
+    quick,
+    unscathed,
+    stars: (cleared ? 1 : 0) + (quick ? 1 : 0) + (unscathed ? 1 : 0),
+    parRounds: stage.parRounds,
+    bestRounds: entry && Number.isFinite(entry.bestRounds) ? entry.bestRounds : null,
+    bestSurvivors: entry && Number.isFinite(entry.bestSurvivors) ? entry.bestSurvivors : null,
+  };
+}
+
+export function recordActMastery(save, stageId, { rounds = null, deployed = 0, survivors = 0 } = {}) {
+  const stage = STAGE_BY_ID[stageId];
+  if (!stage) return null;
+  if (!save.mastery || typeof save.mastery !== 'object') save.mastery = {};
+  const entryBefore = save.mastery[stageId] || null;
+  const prev = actMastery(save, stageId);
+  const prevStars = entryBefore ? prev.stars : 0;
+  const prevCleared = !!(entryBefore && entryBefore.cleared);
+  const r = rounds === null || rounds === undefined ? null : Math.max(1, Math.floor(Number(rounds) || 0));
+  const dep = Math.max(0, Math.floor(Number(deployed) || 0));
+  const surv = Math.max(0, Math.floor(Number(survivors) || 0));
+  const swift = r !== null && r <= stage.parRounds;
+  const unscathed = dep > 0 && surv >= dep;
+  const bestRounds = r === null ? prev.bestRounds : (prev.bestRounds === null ? r : Math.min(prev.bestRounds, r));
+  const bestSurvivors = Math.max(prev.bestSurvivors === null ? 0 : prev.bestSurvivors, surv);
+  save.mastery[stageId] = {
+    cleared: true,
+    quick: prev.quick || swift,
+    unscathed: prev.unscathed || unscathed,
+    bestRounds,
+    bestSurvivors,
+  };
+  persistSave(save);
+  const stars = 1 + (save.mastery[stageId].quick ? 1 : 0) + (save.mastery[stageId].unscathed ? 1 : 0);
+  return {
+    stageId,
+    stageName: stage.name,
+    parRounds: stage.parRounds,
+    rounds: r,
+    deployed: dep,
+    survivors: surv,
+    swift: save.mastery[stageId].quick,
+    unscathed: save.mastery[stageId].unscathed,
+    stars,
+    previousStars: prevStars,
+    newStars: Math.max(0, stars - prevStars),
+    newlyEarned: {
+      clear: !prevCleared,
+      swift: swift && !prev.quick,
+      unscathed: unscathed && !prev.unscathed,
+    },
+  };
+}
+
+export function masteryTotals(save) {
+  let stars = 0, quick = 0, unscathed = 0, cleared = 0;
+  for (const st of STAGES) {
+    const m = actMastery(save, st.id);
+    stars += m.stars;
+    if (m.cleared) cleared += 1;
+    if (m.quick) quick += 1;
+    if (m.unscathed) unscathed += 1;
+  }
+  return { stars, max: STAGES.length * 3, quick, unscathed, cleared };
+}
+
+// ---------------------------------------------------------------------------
+// Weekly Bounty Board
+// ---------------------------------------------------------------------------
+export function bountiesInfo(save, weekKey) {
+  const key = String(weekKey || '');
+  const state = save.bounties && save.bounties.week === key
+    ? save.bounties : { week: key, progress: {}, claimed: [] };
+  const claimed = new Set(Array.isArray(state.claimed) ? state.claimed : []);
+  return weeklyBounties(key).map((b) => {
+    const raw = state.progress && state.progress[b.id] ? Number(state.progress[b.id]) : 0;
+    const progress = Math.max(0, Math.min(b.target, Math.floor(raw) || 0));
+    const done = claimed.has(b.id);
+    return { ...b, progress: done ? b.target : progress, claimed: done, complete: done || progress >= b.target };
+  });
+}
+
+// Records one battle (only victories advance contracts) against this week's board.
+// Newly completed contracts pay out immediately and are marked claimed once.
+export function recordBountyProgress(save, weekKey, ctx = {}) {
+  const key = String(weekKey || '');
+  const empty = { weekKey: key, advanced: [], completed: [], rewards: { gold: 0, produce: 0, renown: 0 } };
+  if (!systemUnlocked(save, 'bounties')) return empty;
+  if (!save.bounties || typeof save.bounties !== 'object') save.bounties = freshBounties();
+  let changed = false;
+  if (save.bounties.week !== key) {
+    save.bounties = { week: key, progress: {}, claimed: [] };
+    changed = true;
+  }
+  if (!ctx || !ctx.won) {
+    if (changed) persistSave(save);
+    return empty;
+  }
+  const claimed = new Set(Array.isArray(save.bounties.claimed) ? save.bounties.claimed : []);
+  for (const b of weeklyBounties(key)) {
+    if (claimed.has(b.id)) continue;
+    const delta = bountyDelta(b, ctx);
+    if (!delta) continue;
+    const prev = Math.max(0, Number(save.bounties.progress[b.id] || 0));
+    const progress = Math.min(b.target, prev + delta);
+    save.bounties.progress[b.id] = progress;
+    const completed = progress >= b.target;
+    const entry = { id: b.id, label: b.label, delta, progress, target: b.target, completed };
+    empty.advanced.push(entry);
+    changed = true;
+    if (completed) {
+      claimed.add(b.id);
+      save.gold = (save.gold || 0) + (b.reward.gold || 0);
+      save.produce = (save.produce || 0) + (b.reward.produce || 0);
+      save.renown = (save.renown || 0) + (b.reward.renown || 0);
+      empty.rewards.gold += b.reward.gold || 0;
+      empty.rewards.produce += b.reward.produce || 0;
+      empty.rewards.renown += b.reward.renown || 0;
+      empty.completed.push(entry);
+    }
+  }
+  if (changed) {
+    save.bounties.claimed = [...claimed];
+    persistSave(save);
+  }
+  return empty;
 }
 
 // World Boss victory: Link for the squad (Perfect Link and shrine/realm bonuses

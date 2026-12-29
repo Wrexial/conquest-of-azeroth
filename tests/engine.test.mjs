@@ -38,10 +38,12 @@ import {
   allPrefightsCleared, applyPrefightVictory,
   championXpOf, championRankInfo, championRankOf, grantChampionXP,
   recordWeekly, applyDraftResult, systemUnlocked, systemUnlockInfo, unlocksForAct, nextSystemUnlock,
+  actMastery, recordActMastery, masteryTotals, bountiesInfo, recordBountyProgress,
 } from '../src/save.js';
 import { dailyChallenge, todayKey, DAILY_LINK, DAILY_RENOWN } from '../src/daily.js';
 import { weeklyChallenge, thisWeekKey, WEEKLY_RENOWN } from '../src/weekly.js';
 import { makeDraftChallenge } from '../src/draft.js';
+import { weeklyBounties, bountyDelta } from '../src/bounty.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
 import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_TOTAL, bossrushEncounter, bossrushEncounters } from '../src/bossrush.js';
 import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_REWARDS, WORLDBOSS_UNLOCK_STAGE } from '../src/worldboss.js';
@@ -4424,7 +4426,7 @@ test('status metadata: every status label has a description for the inspect pane
 // v0.35: Medals / achievements wall
 // ---------------------------------------------------------------------------
 test('medals: metrics, thresholds, permanent earning, auto-sync on persist and sanitising', () => {
-  assert.equal(MEDALS.length, 24);
+  assert.equal(MEDALS.length, 27);
   const ids = new Set(MEDALS.map(m => m.id));
   assert.equal(ids.size, MEDALS.length);
   for (const m of MEDALS) {
@@ -4488,8 +4490,9 @@ test('medals: metrics, thresholds, permanent earning, auto-sync on persist and s
   save.realmFacilities = {};
   for (const st of STAGES.slice(0, 5)) save.realmFacilities[st.id] = 'bank';
   for (const c of CHAMPIONS) save.championXp[c.id] = CHAMPION_RANK_XP[CHAMPION_MAX_RANK - 1];
+  for (const st of STAGES.slice(0, 20)) save.mastery[st.id] = { cleared: true, quick: true, unscathed: true, bestRounds: 5, bestSurvivors: 4 };
   syncMedals(save);
-  for (const id of ['book-three', 'minion-collector', 'town-architect', 'realm-steward', 'champion-legend', 'colossus-breaker', 'mythic-slayer']) {
+  for (const id of ['book-three', 'minion-collector', 'town-architect', 'realm-steward', 'champion-legend', 'colossus-breaker', 'mythic-slayer', 'star-seeker', 'master-tactician', 'grandmaster']) {
     assert.ok(save.medals.includes(id), `earned ${id}`);
   }
   save.gauntletBest = 10;
@@ -4682,10 +4685,11 @@ test('progressive unlocks: side systems and challenge modes open as their gate a
   for (const key of ['bazaar', 'farmstead', 'forge', 'facilities']) assert.equal(systemUnlocked(s, key), true, key);
   for (const key of ['training', 'champions', 'daily', 'bastion', 'shrine', 'weekly', 'draft', 'gauntlet']) assert.equal(systemUnlocked(s, key), false, key);
   assert.equal(nextSystemUnlock(s).actIndex, 2);
-  // Act 2 opens Training Grounds + Champions Hall.
+  // Act 2 opens Training Grounds + Champions Hall + Bounty Board.
   s.cleared.push('icecrown');
   assert.equal(systemUnlocked(s, 'training'), true);
   assert.equal(systemUnlocked(s, 'champions'), true);
+  assert.equal(systemUnlocked(s, 'bounties'), true);
   assert.equal(systemUnlocked(s, 'daily'), false);
   // Act 3 opens Daily Trial + the existing Endless Gauntlet.
   s.cleared.push('black-temple');
@@ -4773,4 +4777,95 @@ test('victory resolves immediately when the last enemy falls, without waiting fo
     assert.equal(only.alive, false);
     assert.equal(s2.result, 'win');
   }
+});
+
+test('v0.72: act mastery stars, weekly bounty board progression and rewards', () => {
+  // Every act has a par round target for the Swift star.
+  for (const st of STAGES) assert.ok(st.parRounds >= 5 && st.parRounds <= 20, `${st.id} parRounds`);
+  const s = freshSave();
+  // Bounty progress is ignored while the board is locked (pre-Icecrown).
+  const earlyCtx = { won: true, objectiveType: 'rout', rounds: 4, swift: true, unscathed: true, enemyTypes: ['fire', 'fire', 'fire', 'fire', 'fire', 'fire'], championUses: 5 };
+  const locked = recordBountyProgress(s, '2026-W01', earlyCtx);
+  assert.equal(locked.advanced.length, 0);
+  s.cleared.push('molten-core', 'icecrown');
+  assert.equal(systemUnlocked(s, 'bounties'), true);
+
+  // Weekly bounties are deterministic, 3 distinct contracts.
+  const list = weeklyBounties('2026-W01');
+  assert.equal(list.length, 3);
+  assert.equal(new Set(list.map((b) => b.id)).size, 3);
+  assert.equal(new Set(list.map((b) => b.kind)).size, 3);
+  assert.deepEqual(weeklyBounties('2026-W01'), list);
+  for (const b of list) {
+    assert.ok(b.label && b.desc && b.target > 0 && b.reward);
+    assert.ok(['gold', 'produce', 'renown'].some((k) => b.reward[k] > 0));
+  }
+  // Bounty delta only advances on victories.
+  assert.equal(bountyDelta(list[0], { ...earlyCtx, won: false }), 0);
+
+  // Mastery: 3 stars for a swift, unscathed clear; 1 star for a slow, costly clear.
+  const m1 = recordActMastery(s, 'molten-core', { rounds: 4, deployed: 4, survivors: 4 });
+  assert.equal(m1.stars, 3);
+  assert.equal(m1.swift, true);
+  assert.equal(m1.unscathed, true);
+  assert.equal(m1.newStars, 3);
+  assert.equal(m1.newlyEarned.clear, true);
+  const m2 = recordActMastery(s, 'icecrown', { rounds: 99, deployed: 4, survivors: 2 });
+  assert.equal(m2.stars, 1);
+  assert.equal(m2.swift, false);
+  assert.equal(m2.unscathed, false);
+  assert.equal(m2.newStars, 1);
+  // Replaying an act preserves the best stars (never downgrades).
+  const replay = recordActMastery(s, 'icecrown', { rounds: 5, deployed: 4, survivors: 4 });
+  assert.equal(replay.stars, 3);
+  assert.equal(replay.newStars, 2);
+  assert.equal(actMastery(s, 'icecrown').stars, 3);
+  assert.equal(masteryTotals(s).stars, 6);
+  assert.equal(masteryTotals(s).max, STAGES.length * 3);
+
+  // Bounty loop: fill each contract by winning appropriate battles.
+  for (let round = 0; round < 8; round++) {
+    for (const b of list) {
+      const ctx = {
+        won: true,
+        objectiveType: b.metric === 'objectiveWins' ? b.objectiveType : 'rout',
+        rounds: 5,
+        swift: true,
+        unscathed: true,
+        championUses: 5,
+        enemyTypes: b.metric === 'elementKills' ? Array(6).fill(b.element) : ['fire'],
+      };
+      recordBountyProgress(s, '2026-W01', ctx);
+    }
+  }
+  const info = bountiesInfo(s, '2026-W01');
+  assert.equal(info.length, 3);
+  assert.ok(info.every((b) => b.claimed && b.complete && b.progress === b.target));
+  const goldBefore = s.gold;
+  const produceBefore = s.produce;
+  const renownBefore = s.renown;
+  const again = recordBountyProgress(s, '2026-W01', earlyCtx);
+  assert.equal(again.advanced.length, 0, 'claimed bounties never re-advance');
+  assert.equal(again.rewards.gold, 0);
+  assert.equal(s.gold, goldBefore);
+  assert.equal(s.produce, produceBefore);
+  assert.equal(s.renown, renownBefore);
+  // New ISO week resets contract state (even before any battle advances it).
+  recordBountyProgress(s, '2026-W02', { won: false });
+  assert.equal(s.bounties.week, '2026-W02');
+  const nextWeek = bountiesInfo(s, '2026-W02');
+  assert.ok(nextWeek.every((b) => !b.claimed && b.progress === 0));
+
+  // Sanitising keeps valid mastery/bounty state and drops bogus keys.
+  const raw = freshSave();
+  raw.mastery = { 'molten-core': { cleared: true, quick: true, unscathed: true, bestRounds: 4, bestSurvivors: 4 }, bogus: { quick: true } };
+  raw.bounties = { week: '2026-W05', progress: { keep: 2, bad: -3 }, claimed: ['keep', 'keep', 5] };
+  const clean = sanitise(raw);
+  assert.equal(clean.mastery['molten-core'].stars, undefined);
+  assert.equal(clean.mastery['molten-core'].quick, true);
+  assert.equal(clean.mastery.bogus, undefined);
+  assert.equal(clean.bounties.week, '2026-W05');
+  assert.equal(clean.bounties.progress.keep, 2);
+  assert.equal(clean.bounties.progress.bad, undefined);
+  assert.deepEqual(clean.bounties.claimed, ['keep']);
 });

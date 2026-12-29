@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.71';
+export const GAME_VERSION = '0.72';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -598,6 +598,7 @@ export const SYSTEM_UNLOCKS = {
   training: { actId: 'icecrown', label: 'Training Grounds', desc: 'Spend Produce on boss XP and Gold on Energy rest.' },
   champions: { actId: 'icecrown', label: 'Champions Hall', desc: 'Champion ranks, XP bars, affinities and Perfect Links.' },
   daily: { actId: 'black-temple', label: 'Daily Trial', desc: 'A rotating deterministic daily challenge.' },
+  bounties: { actId: 'icecrown', label: 'Bounty Board', desc: 'Three weekly contracts for bonus Gold, Produce and Renown.' },
   bastion: { actId: 'ahnqiraj', label: 'Bastion upgrade', desc: 'Spend Renown on permanent +max HP upgrades.' },
   shrine: { actId: 'four-winds', label: 'Shrine upgrade', desc: 'Spend Renown on permanent +Link per victory.' },
   weekly: { actId: 'ulduar', label: 'Weekly Challenge', desc: 'A fixed four-boss weekly run with rotating mutators.' },
@@ -1841,12 +1842,17 @@ export const STAGES = [
 
 export const STAGE_BY_ID = Object.fromEntries(STAGES.map(s => [s.id, s]));
 const STAGE_THEME_SEQUENCE = ['molten', 'icecrown', 'blacktemple', 'ahnqiraj', 'fourwinds', 'ulduar', 'sunwell', 'dragonsoul', 'ruby', 'emerald', 'blackrock', 'scarlet', 'naxx', 'nerub', 'valhalla', 'nexus', 'thunder', 'assembly', 'sanctum', 'lightning', 'hellfire', 'twilight', 'blackwing', 'workshop', 'necropolis', 'underhold', 'enclave', 'tomb'];
+const STAGE_PAR_BASE = { rout: 5, assassinate: 6, capture: 8, flag: 8, hill: 8, domination: 8, escape: 7, survive: 7, protect: 7 };
 STAGES.forEach((stage, i) => {
   stage.theme = STAGE_THEME_SEQUENCE[i] || 'arena';
   const rewardBoss = BOSSES[stage.reward];
   stage.epilogue = rewardBoss
     ? `${rewardBoss.name} yields, and the echoes of ${stage.name} fade. Their strength now marches under your banner.`
     : `The echoes of ${stage.name} fade, and the road deeper into ${stage.region} lies open.`;
+  let par = STAGE_PAR_BASE[stage.objective.type] || 7;
+  if (stage.objective.rounds) par = Math.max(par, stage.objective.rounds + 1);
+  if (stage.objective.need) par = Math.max(par, stage.objective.need + 2);
+  stage.parRounds = par + Math.floor((stage.index - 1) / 7);
 });
 
 // ---------------------------------------------------------------------------
@@ -3520,6 +3526,9 @@ export const MEDALS = [
   { id: 'champion-legend', name: 'Champion Legend', desc: 'Raise every champion to Rank 5.', metric: 'minChampionRank', threshold: CHAMPION_MAX_RANK },
   { id: 'colossus-breaker', name: 'Colossus Breaker', desc: 'Defeat the Fel Reaver world boss.', metric: 'worldBossCleared', threshold: 1 },
   { id: 'mythic-slayer', name: 'Mythic Slayer', desc: 'Clear any act on Mythic difficulty.', metric: 'mythicClears', threshold: 1 },
+  { id: 'star-seeker', name: 'Star Seeker', desc: 'Earn 5 mastery stars across campaign acts.', metric: 'masteryStars', threshold: 5 },
+  { id: 'master-tactician', name: 'Master Tactician', desc: 'Earn 25 mastery stars across campaign acts.', metric: 'masteryStars', threshold: 25 },
+  { id: 'grandmaster', name: 'Grandmaster', desc: 'Earn 60 mastery stars across campaign acts.', metric: 'masteryStars', threshold: 60 },
 ];
 export const MEDAL_BY_ID = Object.fromEntries(MEDALS.map(m => [m.id, m]));
 

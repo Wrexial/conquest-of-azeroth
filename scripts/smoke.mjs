@@ -323,12 +323,12 @@ async function main() {
     if (champsUi.title !== 'Champions Hall' || champsUi.train !== 0 || champsUi.champs !== 0 || !/Icecrown Citadel/.test(champsUi.lock) || champsUi.back !== '#/town') throw new Error(`locked champions page wrong: ${JSON.stringify(champsUi)}`);
     log('   warband: 3 roster cards + 2 shortcuts; Training Grounds and Champions Hall show locked pages until Act 2 (Icecrown Citadel)');
 
-    log('1c. Challenges tab (sub-tabs: Daily / Side trials / Endless / World Boss)');
+    log('1c. Challenges tab (sub-tabs: Daily / Bounties / Side trials / Endless / World Boss)');
     await cdp.eval(`location.hash = '#/challenges'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .daily-banner')`), 3000, 'challenges tab');
     await sleep(200);
     const tabsInfo = await cdp.eval(`({ tabs: document.querySelectorAll('.challenge-tabs .map-tab').length, active: document.querySelector('.challenge-tabs .map-tab.active')?.innerText || '', daily: !!document.querySelector('.map-challenges .daily-banner') })`);
-    if (tabsInfo.tabs !== 4 || !/daily/i.test(tabsInfo.active) || !tabsInfo.daily) {
+    if (tabsInfo.tabs !== 5 || !/daily/i.test(tabsInfo.active) || !tabsInfo.daily) {
       throw new Error(`challenges sub-tabs wrong: ${JSON.stringify(tabsInfo)}`);
     }
     const dailyInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .daily-banner'), units: document.querySelectorAll('.map-challenges .daily-banner:not(.weekly-banner):not(.draft-banner) .daily-unit').length, btn: !!document.querySelector('.map-challenges [data-daily]'), title: document.querySelector('.map-challenges .daily-banner h3')?.innerText || '', stages: document.querySelectorAll('.map-challenges .stage-card').length, trials: document.querySelectorAll('.map-challenges .trial-card').length })`);
@@ -370,6 +370,14 @@ async function main() {
     }
     log('   world boss: solo Fel Reaver duel banner shown, locked until Emerald Nightmare');
     await shot('01c-challenges-worldboss');
+    await cdp.eval(`document.querySelector('.challenge-tabs a[href="#/challenges/bounties"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.bounty-board')`), 3000, 'bounty board sub-tab');
+    await sleep(150);
+    const freshBounties = await cdp.eval(`({ locked: !!document.querySelector('.bounty-board .locked-banner'), text: document.querySelector('.bounty-board')?.innerText || '', cards: document.querySelectorAll('.bounty-card').length })`);
+    if (!freshBounties.locked || !/Icecrown Citadel/.test(freshBounties.text) || freshBounties.cards !== 0) {
+      throw new Error(`fresh bounty board should be locked until Icecrown: ${JSON.stringify(freshBounties)}`);
+    }
+    log('   bounty board: locked on a fresh save until Act 2 (Icecrown Citadel)');
 
     log('1d. Town tab (map-first hub)');
     await cdp.eval(`document.querySelector('.top-nav a[href="#/town"]').click()`);
@@ -449,16 +457,16 @@ async function main() {
     await cdp.eval(`location.hash = '#/town'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-node-medals')`), 3000, 'town for medals');
     const medalLabel = await cdp.eval(`document.querySelector('.map-realm .town-node-medals em')?.innerText || ''`);
-    if (!/0 \/ 24/.test(medalLabel)) throw new Error(`Town Hall of Medals count wrong on fresh save: ${medalLabel}`);
+    if (!/0 \/ 27/.test(medalLabel)) throw new Error(`Town Hall of Medals count wrong on fresh save: ${medalLabel}`);
     await cdp.eval(`location.hash = '#/medals'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.medals-page')`), 3000, 'medals page');
     await sleep(220);
     const medalsInfo = await cdp.eval(`({ cards: document.querySelectorAll('.medal-card').length, earned: document.querySelectorAll('.medal-card.earned').length, title: document.querySelector('.medals-page h1')?.textContent || '', lede: document.querySelector('.medals-page .lede')?.innerText || '' })`);
-    if (medalsInfo.cards !== 24 || medalsInfo.earned !== 0 || medalsInfo.title !== 'Medals' || !/0 of 24 earned/.test(medalsInfo.lede)) {
+    if (medalsInfo.cards !== 27 || medalsInfo.earned !== 0 || medalsInfo.title !== 'Medals' || !/0 of 27 earned/.test(medalsInfo.lede)) {
       throw new Error(`medals page wrong: ${JSON.stringify(medalsInfo)}`);
     }
     await shot('02d-medals');
-    log('   medals: 24 cards, 0 earned on a fresh save (Town node shows 0 / 24)');
+    log('   medals: 27 cards, 0 earned on a fresh save (Town node shows 0 / 27)');
     await cdp.eval(`location.hash = '#/map'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 3000, 'campaign before picker');
     await sleep(160);
@@ -780,6 +788,11 @@ async function main() {
             }
             const xpBars = await cdp.eval(`document.querySelectorAll('#result .xp-gain-list .xpbar').length`);
             if (xpBars < 3) throw new Error(`final victory should show XP bars for the squad (got ${xpBars})`);
+            const masteryUi = await cdp.eval(`({ row: !!document.querySelector('#result .mastery-result'), stars: document.querySelectorAll('#result .mastery-stars.lg i.on').length, meta: document.querySelector('#result .mastery-result .mastery-meta')?.innerText || '' })`);
+            if (!masteryUi.row || masteryUi.stars < 1 || !/Clear/i.test(masteryUi.meta) || !/Swift/i.test(masteryUi.meta) || !/Unscathed/i.test(masteryUi.meta)) {
+              throw new Error(`act mastery result row missing: ${JSON.stringify(masteryUi)}`);
+            }
+            log(`   act mastery: ${masteryUi.stars} star(s) earned — ${masteryUi.meta}`);
             log('   victory CTA: Continue · Act 2 · Skirmish 1 (' + finalCta.href + ') + XP progress bars');
           }
         } else {
@@ -820,8 +833,8 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 3000, 'town tab after win');
       await sleep(180);
       const medalTown = await cdp.eval(`document.querySelector('.map-realm .town-node-medals em')?.innerText || ''`);
-      if (!/1 \/ 24/.test(medalTown)) throw new Error(`expected 1 medal after Act 1 in Town: ${medalTown}`);
-      log('   medals: First Blood earned (Town Hall of Medals shows 1/24)');
+      if (!/1 \/ 27/.test(medalTown)) throw new Error(`expected 1 medal after Act 1 in Town: ${medalTown}`);
+      log('   medals: First Blood earned (Town Hall of Medals shows 1/27)');
       const mapFirst = await cdp.eval(`({ panel: !!document.querySelector('.map-realm .town-panel'), tour: !!document.querySelector('.town-tour'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, badges: document.querySelectorAll('.map-realm .town-badge').length, lockedNodes: document.querySelectorAll('.map-realm .town-node-locked').length, forgeBadge: !!document.querySelector('.map-realm .town-node-forge .town-badge'), bazaarBadge: !!document.querySelector('.map-realm .town-node-bazaar .town-badge'), farmBadge: !!document.querySelector('.map-realm .town-node-farmstead .town-badge'), courtBadge: !!document.querySelector('.map-realm .town-node-courtyard .town-badge'), trainingBadge: !!document.querySelector('.map-realm .town-node-training .town-badge') })`);
       if (mapFirst.panel || mapFirst.tour || mapFirst.upgrades !== 0 || mapFirst.selects !== 0 || mapFirst.badges < 4 || mapFirst.lockedNodes < 3 || !mapFirst.forgeBadge || !mapFirst.bazaarBadge || !mapFirst.farmBadge || !mapFirst.courtBadge || mapFirst.trainingBadge) throw new Error(`town should open map-first with actionable badges and still-locked later systems: ${JSON.stringify(mapFirst)}`);
       log('   town badges: Act 1 opened Forge / Bazaar / Farmstead / Courtyard; Training Grounds & Champions Hall stay locked');
@@ -973,7 +986,12 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges [data-weekly]')`), 4000, 'daily tab in seeded save');
       const lateChallenges = await cdp.eval(`({ daily: !document.querySelector('[data-daily]')?.disabled, weekly: !document.querySelector('[data-weekly]')?.disabled, draft: !!document.querySelector('.draft-banner a[href="#/draft"]'), lockedBanners: document.querySelectorAll('.locked-banner').length })`);
       if (!lateChallenges.daily || !lateChallenges.weekly || !lateChallenges.draft || lateChallenges.lockedBanners !== 0) throw new Error(`seeded challenge unlocks wrong: ${JSON.stringify(lateChallenges)}`);
-      log('   progression unlocks: seeded acts open Training Grounds, Champions Hall, Draft Trial and Weekly Challenge');
+      await cdp.eval(`location.hash = '#/challenges/bounties'`);
+      await waitFor(() => cdp.eval(`document.querySelectorAll('.bounty-card').length === 3`), 4000, 'bounty board unlocked in seeded save');
+      const seededBounties = await cdp.eval(`({ cards: document.querySelectorAll('.bounty-card').length, locked: !!document.querySelector('.bounty-board .locked-banner'), labels: [...document.querySelectorAll('.bounty-card .bounty-title b')].map(e => e.innerText) })`);
+      if (seededBounties.cards !== 3 || seededBounties.locked || seededBounties.labels.some((x) => !x)) throw new Error(`seeded bounty board wrong: ${JSON.stringify(seededBounties)}`);
+      log('   progression unlocks: seeded acts open Training Grounds, Champions Hall, Draft Trial, Weekly Challenge and 3 Bounty contracts');
+      await shot('12a-bounties');
       // Side trials unlocked by the seeded clears should open in the shared warband picker.
       await cdp.eval(`location.hash = '#/squad/trial-escape'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Frozen Escape'`), 5000, 'escape trial picker');

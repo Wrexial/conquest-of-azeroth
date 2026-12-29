@@ -21,6 +21,7 @@ import * as Save from './save.js';
 import { dailyChallenge, todayKey } from './daily.js';
 import { weeklyChallenge, thisWeekKey } from './weekly.js';
 import { makeDraftChallenge } from './draft.js';
+import { bountyRewardText } from './bounty.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, GAUNTLET_UNLOCK_STAGE, gauntletWave } from './gauntlet.js';
 import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
 import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_UNLOCK_STAGE } from './worldboss.js';
@@ -365,6 +366,7 @@ function helpBodyHtml() {
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — 20 relics now span all three Books, adding stats, cooldowns, terrain damage, status immunity, on-hit Slow/Burn, end-of-turn regen, execute damage and starting Shields.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open the <b>Training Grounds</b> from Town to spend Produce on boss XP or Gold to Rest for Energy; open the <b>Farmstead</b> from Town to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory) or buy Produce directly; open the <b>Bazaar</b> from Town to buy held items and minion contracts (equip one held item per boss on the warband picker; consumed when a battle starts).</li>
       <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP) in the <b>Champions Hall</b>; every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination, Frost Wyrm, Val'kyr, Felguard) at the Bazaar for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
+      <li><b>Mastery &amp; bounties.</b> Campaign acts award up to three <b>★ mastery stars</b>: Clear (defeat the act), Swift (win within the act's par round count) and Unscathed (no warband boss falls). Stars are shown on act cards and count toward Star Seeker / Master Tactician / Grandmaster medals. After Icecrown Citadel, the Challenges page opens a <b>Weekly Bounty Board</b> with three deterministic contracts — defeat elemental enemies, win objective battles, stay flawless, drill champion skills or finish quickly — tracked automatically across all victorious battles and paying bonus Gold, Produce or Renown on completion each ISO week.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on your town map's upgrades (Town in the top bar): the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> in the town's Realm Courtyard: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
@@ -918,9 +920,10 @@ function stageCard(stage) {
   else if (cleared) cta = `<a class="btn primary stretch" href="#/squad/${stage.id}">Battle again</a>`;
   else if (allDone) cta = `<a class="btn primary stretch" href="#/squad/${stage.id}">Challenge ${esc(bossDef.name)} →</a>`;
   else cta = `<a class="btn primary stretch" href="#/squad/${nextPf ? nextPf.id : stage.id}">Skirmish ${nextPf ? nextPf.order : ''}: ${esc(nextPf ? nextPf.name : bossDef.name)} →</a>`;
+  const mastery = Save.actMastery(save, stage.id);
   return `
   <article class="stage-card ${actUnlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}" style="--tc:${tc}">
-    <div class="stage-top"><span class="stage-num">Act ${stage.index}</span>${status}</div>
+    <div class="stage-top"><span class="stage-top-left"><span class="stage-num">Act ${stage.index}</span>${masteryStarsHtml(mastery.stars, 'stage-mastery')}</span>${status}</div>
     <h3>${esc(stage.name)}</h3>
     <p class="region">${esc(stage.region)}</p>
     <div class="stage-boss">
@@ -943,6 +946,93 @@ function stageCard(stage) {
 // ---------------------------------------------------------------------------
 // War map section builders (shared by the map and its modal hubs)
 // ---------------------------------------------------------------------------
+function masteryStarsHtml(stars, cls = '') {
+  const n = Math.max(0, Math.min(3, Number(stars) || 0));
+  return `<span class="mastery-stars ${cls}" aria-label="${n} of 3 mastery stars">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</span>`;
+}
+
+function masteryResultHtml(m) {
+  if (!m) return '';
+  const bits = [
+    `Clear ${m.newlyEarned && m.newlyEarned.clear ? '✓ new' : '✓'}`,
+    `Swift ${m.swift ? `✓ ${m.rounds}/${m.parRounds} rounds` : `— ${m.rounds}/${m.parRounds} rounds`}`,
+    `Unscathed ${m.unscathed ? '✓ no boss lost' : '— boss lost'}`,
+  ];
+  return `<div class="mastery-result" role="status">
+    <b>Act mastery</b> ${masteryStarsHtml(m.stars, 'lg')}
+    <span class="mastery-meta">${esc(bits.join(' · '))}</span>
+    ${m.newStars > 0 ? `<span class="mastery-new">+${m.newStars} new star${m.newStars === 1 ? '' : 's'}</span>` : ''}
+    <span class="muted small">Par ${m.parRounds} rounds · replay to improve stars</span>
+  </div>`;
+}
+
+function bountyRewardChips(reward) {
+  const bits = [];
+  if (reward && reward.gold) bits.push(`<span class="reward-chip gold">+${reward.gold} Gold</span>`);
+  if (reward && reward.produce) bits.push(`<span class="reward-chip produce">+${reward.produce} Produce</span>`);
+  if (reward && reward.renown) bits.push(`<span class="reward-chip renown">+${reward.renown} Renown</span>`);
+  return bits.join('');
+}
+
+function bountyBoardHtml(save) {
+  const info = Save.systemUnlockInfo(save, 'bounties');
+  if (!info.unlocked) {
+    return `<section class="bounty-board locked-board">
+      <div class="daily-banner locked-banner">
+        <div class="daily-info">
+          <p class="kicker">Weekly Bounty Board · Locked</p>
+          <h3>Three weekly contracts for bonus Gold, Produce and Renown</h3>
+          <p class="muted small">Contracts track automatically from victorious battles across campaign acts, skirmishes, trials and challenge modes. Completed contracts pay out immediately; the board refreshes each ISO week.</p>
+        </div>
+        <div class="daily-action">
+          <span class="badge locked">Locked</span>
+          <p class="muted small">Unlocks after <b>Act ${info.actIndex} · ${esc(info.actName)}</b>.</p>
+        </div>
+      </div>
+    </section>`;
+  }
+  const key = thisWeekKey();
+  const list = Save.bountiesInfo(save, key);
+  const done = list.filter((b) => b.claimed).length;
+  return `<section class="bounty-board">
+    <div class="bounty-head">
+      <div>
+        <p class="kicker">Weekly Bounty Board · ${esc(key)}</p>
+        <h3>${done} of ${list.length} contracts completed</h3>
+      </div>
+      <p class="muted small">Contracts track automatically from victorious battles in any mode. Completed contracts pay out immediately and reset each ISO week.</p>
+    </div>
+    <div class="bounty-grid">${list.map((b) => {
+      const pct = Math.min(100, Math.round((b.progress / b.target) * 100));
+      return `<article class="bounty-card ${b.claimed ? 'done' : ''}">
+        <div class="bounty-top">
+          <span class="bounty-icon" aria-hidden="true">${b.icon}</span>
+          <div class="bounty-title"><b>${esc(b.label)}</b><span class="badge ${b.claimed ? 'done' : 'open'}">${b.claimed ? 'Completed' : 'Active'}</span></div>
+        </div>
+        <p class="muted small">${esc(b.desc)}</p>
+        <div class="bounty-progress" role="progressbar" aria-label="${esc(b.label)} progress" aria-valuemin="0" aria-valuemax="${b.target}" aria-valuenow="${b.progress}"><span style="width:${pct}%"></span></div>
+        <div class="bounty-foot">
+          <span class="bounty-count">${b.progress} / ${b.target}</span>
+          <span class="bounty-rewards">${bountyRewardChips(b.reward)}</span>
+        </div>
+      </article>`;
+    }).join('')}</div>
+  </section>`;
+}
+
+function bountyResultHtml(b) {
+  if (!b || !Array.isArray(b.advanced) || !b.advanced.length) return '';
+  const rewards = [];
+  if (b.rewards && b.rewards.gold) rewards.push(`+${b.rewards.gold} Gold`);
+  if (b.rewards && b.rewards.produce) rewards.push(`+${b.rewards.produce} Produce`);
+  if (b.rewards && b.rewards.renown) rewards.push(`+${b.rewards.renown} Renown`);
+  const pills = b.advanced.map((a) => `<span class="bounty-result-pill ${a.completed ? 'done' : ''}">${esc(a.label)} ${a.progress}/${a.target}${a.completed ? ' ✓' : ''}</span>`).join('');
+  return `<div class="bounty-result" role="status">
+    <b>Weekly bounties</b>${pills}
+    ${rewards.length ? `<span class="bounty-reward-claimed">${esc(rewards.join(' · '))} claimed</span>` : ''}
+  </div>`;
+}
+
 function dailyBannerHtml(save) {
   const daily = dailyChallenge(todayKey());
   const dailyStage = STAGE_BY_ID[daily.stageId];
@@ -1463,7 +1553,7 @@ function draftCardHtml(save) {
     </section>`;
 }
 
-const CHALLENGE_TABS = ['daily', 'trials', 'endless', 'worldboss'];
+const CHALLENGE_TABS = ['daily', 'bounties', 'trials', 'endless', 'worldboss'];
 const CAMPAIGN_BOOKS = [
   { id: 'book-1', kicker: 'Book I · Acts 1–10', title: 'The First Campaign', from: 1, to: 10 },
   { id: 'book-2', kicker: 'Book II · Acts 11–21', title: 'Iron, Light & Storm', from: 11, to: 21 },
@@ -1617,6 +1707,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
       <div class="seg" role="group" aria-label="Campaign filter">${filterBtn('all', 'All')}${filterBtn('current', 'Current')}${filterBtn('cleared', 'Cleared')}${filterBtn('locked', 'Locked')}</div>
       <label class="campaign-element"><span class="muted small">Host element</span><select id="campaign-element" aria-label="Filter acts by host element">${elementOptions}</select></label>
       <span class="muted small campaign-count">${visibleCount} of ${STAGES.length} acts</span>
+      <span class="muted small campaign-mastery" title="Mastery stars: Clear / Swift / Unscathed">★ ${Save.masteryTotals(save).stars} / ${Save.masteryTotals(save).max}</span>
     </div>
     ${booksHtml || '<div class="campaign-empty"><p class="muted">No acts match this filter.</p><button class="btn small" type="button" data-campaign-filter="all">Show all acts</button></div>'}`;
   } else if (section === 'warband') {
@@ -1670,14 +1761,18 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
     </div>`;
   } else if (section === 'challenges') {
     const tabLink = (id, label, badge = '') => `<a class="map-tab ${challengeTab === id ? 'active' : ''}" href="#/challenges/${id}"${challengeTab === id ? ' aria-current="page"' : ''}>${label}${badge}</a>`;
+    const bountyList = Save.bountiesInfo(save, thisWeekKey());
+    const bountiesDone = bountyList.filter((b) => b.claimed).length;
     const tabsHtml = `<nav class="map-tabs challenge-tabs" aria-label="Challenge modes">
       ${tabLink('daily', 'Daily', dailyCleared ? '<span class="tab-check" title="Cleared today">✓</span>' : '')}
+      ${tabLink('bounties', 'Bounties', `<span class="tab-count">${bountiesDone}/${bountyList.length}</span>`)}
       ${tabLink('trials', 'Side trials', `<span class="tab-count">${trialsClearedCount}/${TRIALS.length}</span>`)}
       ${tabLink('endless', 'Endless')}
       ${tabLink('worldboss', 'World Boss', save.worldBossCleared ? '<span class="tab-check" title="Cleared">✓</span>' : '')}
     </nav>`;
     const panels = {
       daily: `${dailyBannerHtml(save)}${weeklyBannerHtml(save)}${draftCardHtml(save)}`,
+      bounties: bountyBoardHtml(save),
       trials: `<p class="muted small challenge-tab-lede">${trialsClearedCount} of ${TRIALS.length} cleared · special objectives unlocked by campaign acts.</p>${trialsGridHtml(save)}`,
       endless: `${gauntletBannerHtml(save)}${bossrushBannerHtml(save)}`,
       worldboss: `${worldBossBannerHtml(save)}`,
@@ -3376,13 +3471,34 @@ function finishBattle() {
       recruited,
     });
   }
+  const campaignAct = !st.isTrial && !st.isPrefight && !st.isGauntlet && !st.isBossRush && !st.isWorldBoss && !st.isDaily && !st.isWeekly && !st.isDraft && STAGE_BY_ID[st.stageId];
+  if (result === 'win') {
+    const squadUnits = st.units.filter((u) => u.team === 'player' && !u.npc);
+    const deployed = squadUnits.length;
+    const survivors = squadUnits.filter((u) => u.alive).length;
+    if (summary && campaignAct) {
+      summary.mastery = Save.recordActMastery(app.save, st.stageId, { rounds: st.round, deployed, survivors });
+    }
+    if (summary) {
+      const par = (STAGE_BY_ID[st.stageId] && STAGE_BY_ID[st.stageId].parRounds) || 7;
+      const ctx = {
+        won: true,
+        objectiveType: st.objective.type,
+        rounds: st.round,
+        swift: st.round <= par,
+        unscathed: deployed > 0 && survivors >= deployed,
+        enemyTypes: st.units.filter((u) => u.team === 'enemy' && !u.alive).map((u) => u.type),
+        championUses: st.units.filter((u) => u.team === 'player' && u.championUsed).length,
+      };
+      summary.bounties = Save.recordBountyProgress(app.save, thisWeekKey(), ctx);
+    }
+  }
   if (app.view) app.view.stop();
   const el = app.battleEls.banner;
   if (el) el.classList.remove('show');
   computeHighlights();
   renderResult(result, summary, st);
   refresh();
-  const campaignAct = !st.isTrial && !st.isPrefight && !st.isGauntlet && !st.isBossRush && !st.isWorldBoss && !st.isDaily && !st.isWeekly && !st.isDraft && STAGE_BY_ID[st.stageId];
   if (result === 'win' && app.save.autoRepeat && campaignAct) {
     const ref = st;
     const timer = setTimeout(() => {
@@ -3568,6 +3684,7 @@ function renderResultInner(result, summary, st) {
         <p class="kicker">Act ${stage.index} cleared</p>
         <h2>Victory</h2>
         <p class="result-line">${esc(stage.rewardLine)}</p>
+        ${summary && summary.mastery ? masteryResultHtml(summary.mastery) : ''}
         ${newBoss ? `<div class="unlock-card" style="--tc:${TYPES[newBoss.type].color}">
           ${medallion(newBoss.id, 'lg')}
           <div>
@@ -3795,6 +3912,14 @@ function renderResult(result, summary, st) {
   const el = app.battleEls && app.battleEls.result;
   if (!el) return;
   const inner = el.querySelector('.result-inner');
+  if (result === 'win' && summary && inner) {
+    const bountyHtml = bountyResultHtml(summary.bounties);
+    if (bountyHtml) {
+      const actions = inner.querySelector('.result-actions');
+      if (actions) actions.insertAdjacentHTML('beforebegin', bountyHtml);
+      else inner.insertAdjacentHTML('beforeend', bountyHtml);
+    }
+  }
   const actions = inner ? inner.querySelector('.result-actions') : null;
   if (!actions) return;
   const btn = document.createElement('button');
