@@ -2483,8 +2483,8 @@ function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
           <div id="log-card" class="card log-card"><h3>Battle log</h3><ul id="log-list"></ul></div>
         </div>
         <div class="side-col side-col-aux">
-          <div id="queue-card" class="card queue-card"></div>
           <div id="inspect-card" class="card inspect-card"></div>
+          <div id="queue-card" class="card queue-card"></div>
         </div>
       </aside>
     </div>
