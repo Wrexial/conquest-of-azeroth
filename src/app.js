@@ -8,7 +8,7 @@ import {
   DIFFICULTIES, difficultyDef, RELIC_BY_ID, ASCENSION, LINK_MAX, BUILDINGS, STARTER_BOSSES,
   TRIALS, TRIAL_BY_ID, TRIAL_REWARDS,
   MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
-  EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK,
+  EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK, MINION_RECRUITS,
   ENERGY_MAX, ENERGY_BATTLE_COST, REST_COST, REST_AMOUNT,
   REALM_FACILITIES, PREFIGHT_BY_ID, prefightsForAct,
   NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, HP_MULT, GAME_VERSION,
@@ -203,7 +203,7 @@ function helpBodyHtml() {
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market</b> in the top bar to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP on the <b>Warband</b> page.</li>
-      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Abomination, Frost Wyrm, Val'kyr, Felguard) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on the war map's Realm upgrades: the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> on the war map: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
@@ -519,9 +519,13 @@ function navigate(hash) {
   else window.location.hash = hash;
 }
 
-function markNav(route) {
+function markNav(route, arg = null) {
   const alias = { squad: 'map', battle: 'map' };
-  const active = alias[route] || route || 'map';
+  let active = alias[route] || route || 'map';
+  if (route === 'squad' || route === 'battle') {
+    const challengeStage = arg && (TRIAL_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID);
+    if (challengeStage || (app.battle && app.battle.isDaily)) active = 'challenges';
+  }
   document.querySelectorAll('.top-nav .top-link').forEach((a) => {
     const is = a.dataset.nav === active;
     a.classList.toggle('active', is);
@@ -542,7 +546,7 @@ function router() {
   }
   closeModal();
   const { route, arg } = parseHash();
-  markNav(route);
+  markNav(route, arg);
 
   if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID)) {
     let unlocked;
@@ -552,7 +556,13 @@ function router() {
     else if (arg === BOSSRUSH_ID) unlocked = Save.isBossRushUnlocked(app.save);
     else if (arg === WORLDBOSS_ID) unlocked = Save.isWorldBossUnlocked(app.save);
     else unlocked = Save.isGauntletUnlocked(app.save);
-    if (!unlocked) { navigate('#/map'); return; }
+    if (!unlocked) {
+      if (arg === WORLDBOSS_ID) navigate('#/challenges/worldboss');
+      else if (arg === BOSSRUSH_ID || arg === GAUNTLET_ID) navigate('#/challenges/endless');
+      else if (TRIAL_BY_ID[arg]) navigate('#/challenges/trials');
+      else navigate('#/map');
+      return;
+    }
     app.teardown = showSquad(arg);
     return;
   }
@@ -988,7 +998,16 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
   return null;
 }
 
-const BOSSES_COUNT_TOTAL = () => STARTER_BOSSES.length + STAGES.length + 4; // 3 starters + 8 act rewards + 4 recruitable minions
+const BOSSES_COUNT_TOTAL = () => STARTER_BOSSES.length + STAGES.length + MINION_RECRUITS.length;
+
+// Challenge modes return to their own Challenges sub-tab instead of the campaign.
+function challengeReturnTarget(stageId, isDaily = false) {
+  if (isDaily) return { href: '#/challenges/daily', returnLabel: 'Return to Daily Trial', backLabel: '← Daily Trial' };
+  if (TRIAL_BY_ID[stageId]) return { href: '#/challenges/trials', returnLabel: 'Return to Side trials', backLabel: '← Side trials' };
+  if (stageId === GAUNTLET_ID || stageId === BOSSRUSH_ID) return { href: '#/challenges/endless', returnLabel: 'Return to Endless', backLabel: '← Endless' };
+  if (stageId === WORLDBOSS_ID) return { href: '#/challenges/worldboss', returnLabel: 'Return to World Boss', backLabel: '← World Boss' };
+  return { href: '#/map', returnLabel: 'Return to the war map', backLabel: '← War map' };
+}
 const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || PREFIGHT_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null) || (id === BOSSRUSH_ID ? BOSSRUSH_STAGE : null) || (id === WORLDBOSS_ID ? WORLDBOSS_STAGE : null);
 const levelMapFor = () => {
   const out = {};
@@ -1180,6 +1199,7 @@ function showSquad(stageId) {
   }
 
   const stage = stageFor(stageId);
+  const back = challengeReturnTarget(stageId);
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const bossDef = bossEntry ? BOSSES[bossEntry.boss] : null;
   const diff = difficultyDef(app.save.difficulty);
@@ -1210,7 +1230,7 @@ function showSquad(stageId) {
 
   $('#screen').innerHTML = `
   <section class="screen squad-screen">
-    <a class="back" href="#/map">← War map</a>
+    <a class="back" href="${back.href}">${esc(back.backLabel)}</a>
     <div class="stage-head">
       <div class="stage-head-main">
         <p class="kicker">${modeLabel} · ${esc(stage.region)}${diff.id !== 'normal' ? ` · ${esc(diff.name)}` : ''}${ngPlus > 0 ? ` · NG+${ngPlus}` : ''}</p>
@@ -1333,6 +1353,7 @@ function startBattle(stageId) {
 // Screen: battle
 // ---------------------------------------------------------------------------
 function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
+  const back = challengeReturnTarget(stage && stage.id, isDaily);
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const objective = stage.objective.type === 'assassinate'
     ? `Slay ${esc(BOSSES[bossEntry.boss].name)}`
@@ -1344,7 +1365,7 @@ function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
   return `
   <section class="screen battle-screen">
     <div class="battle-top">
-      <a class="back" href="#/map" title="Abandon this battle">← Retreat</a>
+      <a class="back" href="${back.href}" title="Abandon this battle">← Retreat</a>
       <div class="battle-title">
         <h1>${esc(stage.name)}</h1>
         <span class="obj-tag">${objective}</span>
@@ -2154,6 +2175,7 @@ function renderResultInner(result, summary, st) {
   const dailyRun = !!(summary && summary.daily);
   const trialDef = st.isTrial ? TRIAL_BY_ID[st.trialId] : null;
   const prefightDef = st.isPrefight ? PREFIGHT_BY_ID[st.prefightId] : null;
+  const ret = challengeReturnTarget(stage && stage.id, dailyRun || !!st.isDaily);
   el.classList.remove('hidden');
   if (result === 'win' && dailyRun) {
     el.innerHTML = `
@@ -2165,7 +2187,7 @@ function renderResultInner(result, summary, st) {
           ? `<p class="renown-note">+${summary.renownGain} Renown <span class="muted small">— first daily clear today</span></p>`
           : '<p class="muted small">Today\'s daily Renown was already claimed.</p>'}
         <div class="result-actions">
-          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
         </div>
       </div>`;
     return;
@@ -2182,7 +2204,7 @@ function renderResultInner(result, summary, st) {
         <p class="renown-note">+${s.goldGain || 0} Gold · +${s.produceGain || 0} Produce · +${s.renownGain || 0} Renown <span class="muted small">${s.firstClear ? '— first full clear bonus' : ''}</span></p>
         ${championGainHtml(s)}
         <div class="result-actions">
-          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
           <a class="btn" href="#/squad/${BOSSRUSH_ID}">Run Boss Rush again</a>
         </div>
       </div>`;
@@ -2201,7 +2223,7 @@ function renderResultInner(result, summary, st) {
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first world boss kill' : '— replay reward'}</span></p>` : ''}
         ${championGainHtml(s)}
         <div class="result-actions">
-          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
           <a class="btn" href="#/squad/${WORLDBOSS_ID}">Fight the Fel Reaver again</a>
         </div>
       </div>`;
@@ -2218,7 +2240,7 @@ function renderResultInner(result, summary, st) {
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
         ${championGainHtml(summary)}
         <div class="result-actions">
-          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
           <a class="btn" href="#/squad/${prefightDef.id}">Replay skirmish</a>
         </div>
       </div>`;
@@ -2235,7 +2257,7 @@ function renderResultInner(result, summary, st) {
         ${summary ? `<p class="renown-note">+${summary.goldGain || 0} Gold · +${summary.produceGain || 0} Produce · +${summary.renownGain || 0} Renown <span class="muted small">${summary.firstClear ? '— first clear bonus' : '— replay reward'}</span></p>` : ''}
         ${championGainHtml(summary)}
         <div class="result-actions">
-          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
           <a class="btn" href="#/squad/${trialDef.id}">Run the trial again</a>
         </div>
       </div>`;
@@ -2265,7 +2287,7 @@ function renderResultInner(result, summary, st) {
         ${championGainHtml(summary)}
         ${complete ? `<p class="complete-note">All ${STAGES.length} realms are yours. Replay any act with a stronger warband — or begin New Game+ from the war map to face +15% enemy power per lap while keeping everything you have built.</p>` : ''}
         <div class="result-actions">
-          <a class="btn primary" href="#/map">Return to the war map</a>
+          <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
           <a class="btn" href="#/squad/${stage.id}">Battle again</a>
         </div>
       </div>`;
@@ -2286,7 +2308,7 @@ function renderResultInner(result, summary, st) {
           ${rewardBits.length ? `<p class="renown-note">${rewardBits.join(' · ')}</p>` : '<p class="muted small">Clear at least one wave to earn rewards.</p>'}
           ${championGainHtml(summary)}
           <div class="result-actions">
-            <a class="btn primary" href="#/map">Return to the war map</a>
+            <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
             <a class="btn" href="#/squad/${GAUNTLET_ID}">Enter the gauntlet again</a>
           </div>
         </div>`;
@@ -2306,7 +2328,7 @@ function renderResultInner(result, summary, st) {
           ${bits.length ? `<p class="renown-note">${bits.join(' · ')}</p>` : '<p class="muted small">Defeat at least one act master to earn rewards.</p>'}
           ${championGainHtml(s)}
           <div class="result-actions">
-            <a class="btn primary" href="#/map">Return to the war map</a>
+            <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
             <a class="btn" href="#/squad/${BOSSRUSH_ID}">Try Boss Rush again</a>
           </div>
         </div>`;
@@ -2320,7 +2342,7 @@ function renderResultInner(result, summary, st) {
           <p class="result-line">The lone Fel Reaver still stalks the wastes. Bring more Link, better counters and a plan for its Fel Inferno.</p>
           <div class="result-actions">
             <a class="btn primary" href="#/squad/${WORLDBOSS_ID}">Reform the warband</a>
-            <a class="btn" href="#/map">Return to the war map</a>
+            <a class="btn" href="${ret.href}">${esc(ret.returnLabel)}</a>
           </div>
         </div>`;
       return;
@@ -2333,7 +2355,7 @@ function renderResultInner(result, summary, st) {
           <p class="result-line">${esc(prefightDef.name)} still bars the way. Reform the warband and try again.</p>
           <div class="result-actions">
             <a class="btn primary" href="#/squad/${prefightDef.id}">Reform the warband</a>
-            <a class="btn" href="#/map">Return to the war map</a>
+            <a class="btn" href="${ret.href}">${esc(ret.returnLabel)}</a>
           </div>
         </div>`;
       return;
@@ -2345,7 +2367,7 @@ function renderResultInner(result, summary, st) {
           <h2>${stalemate ? 'The trial stalls' : 'The trial slips away'}</h2>
           <p class="result-line">Try again — the daily warband and map are fixed for the whole day.</p>
           <div class="result-actions">
-            <a class="btn primary" href="#/map">Return to the war map</a>
+            <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
           </div>
         </div>`;
       return;
@@ -2358,7 +2380,7 @@ function renderResultInner(result, summary, st) {
           <p class="result-line">${esc(trialDef.name)} remains open. Reform the warband and try again.</p>
           <div class="result-actions">
             <a class="btn primary" href="#/squad/${trialDef.id}">Reform the warband</a>
-            <a class="btn" href="#/map">Return to the war map</a>
+            <a class="btn" href="${ret.href}">${esc(ret.returnLabel)}</a>
           </div>
         </div>`;
       return;
@@ -2372,7 +2394,7 @@ function renderResultInner(result, summary, st) {
           : `The enemy still holds ${esc(stage.name)}. Regroup, fix your matchups, and march again.`}</p>
         <div class="result-actions">
           <a class="btn primary" href="#/squad/${stage.id}">Reform the warband</a>
-          <a class="btn" href="#/map">Return to the war map</a>
+          <a class="btn" href="${ret.href}">${esc(ret.returnLabel)}</a>
         </div>
       </div>`;
   }

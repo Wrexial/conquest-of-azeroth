@@ -17,7 +17,7 @@ learn the cycle and the realms fall in order.
   once and act once per turn (attack, Boss Skill on cooldown, or a champion's one-use skill).
 - **A readable seven-element cycle** — Fire → Frost → Storm → Iron → Holy → Fel → Shadow
   → Fire. Hit the element you beat for **+35%**; the one that beats you deals **−25%**.
-- **35 bosses you can field** (3 starters, all 28 act masters and 4 recruitable minions),
+- **39 bosses you can field** (3 starters, all 28 act masters and 8 recruitable minions),
   plus 21 enemy-only commanders including the solo **Fel Reaver** world boss — each with
   its own stats and signature skill: plus-shape blasts, piercing beams and lines, **cone**
   sweeps, self-centred auras, **knockback**, **pull**, and **drain** (Illidan's Shear
@@ -25,7 +25,7 @@ learn the cycle and the realms fall in order.
 - **Deep status play** — Slowed, **Burning** (damage over time; Fire bosses are immune),
   **Silenced** (no skills), **Vulnerable** (+25% damage taken), Shields, Rally and Windstep,
   all shown with remaining turns on the unit cards.
-- **Hand-drawn portraits for every unit** — 56 original SVG illustrations (bosses,
+- **Hand-drawn portraits for every unit** — 60 original SVG illustrations (bosses,
   pre-fight commanders and minions), drawn as element-tinted circular tokens on the war
   map, in the warband picker, on the battle board and in the turn order.
 - **Visual themes & effects** — each act has its own battlefield palette and ambient
@@ -37,7 +37,7 @@ learn the cycle and the realms fall in order.
   makes enemy turns and animations 2.5× faster (remembered between sessions), an enemy
   **Threat** overlay shows every tile foes can hit next turn, full **keyboard play**
   (arrows move a gold cursor, Enter confirms, A/S/C/U/E/T for actions), and an optional
-  **Sound** toggle (original synthesized WebAudio battle effects plus a subtle procedural ambient loop, off by default and saved).
+  **Sound** toggle (original synthesized WebAudio battle effects plus a subtle procedural ambient loop, off by default and saved). Challenge modes now return to their own **Challenges** sub-tab (with the navbar keeping Challenges highlighted) instead of dropping you back on Campaign.
 - **7 champions** covering all seven elements, each with a one-use warband skill: **Kaelen · Rally**, **Brenna · Bulwark**, **Sable · Windstep**, **Oren · Mend** (heals and cleanses Slow/Burn/Silence/Vulnerable/Rooted), **Mira · Void Pull**, **Vexis · Fel Brand** (marks nearby enemies Vulnerable) and **Aurelia · Dawn** (heals the warband and Silences nearby enemies). The type cycle is Fire → Frost → Storm → Iron → Holy → Fel → Shadow → Fire. Late acts and skirmishes field **enemy champions** too — silence or kill them before their skills land.
 - **Terrain that matters** — walls block line of sight, lava burns (Fire units heal on it),
   rubble slows you down, deep **water** blocks movement and knockback while beams and
@@ -122,7 +122,7 @@ learn the cycle and the realms fall in order.
 - **Medals** — 17 permanent achievements (First Blood → Realm Unifier, roster/relic
   completion, Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves,
   Boss Rush, Daily, New Game+), shown in a war-map Medals modal with progress bars.
-- **Boss Codex** — open it from the top navbar to browse all 56 units (35 recruitable + 21
+- **Boss Codex** — open it from the top navbar to browse all 60 units (39 recruitable + 21
   enemy-only commanders including the Fel Reaver world boss): stats (with Link,
   Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
   where each recruitable boss is claimed.
@@ -139,10 +139,11 @@ learn the cycle and the realms fall in order.
   champion has a **perfect boss** they evolve with at Link 100 (stronger Rally/Bulwark/
   Windstep/Mend). Bosses **evolve at Link 50** (+8% HP/ATK) before **Ascension at Link 100**.
 - **Recruit minions** — cleared acts make their lesser minions (Flamewaker, Ghoul, Cultist,
-  Stormcaller) hireable for Gold in Market, joining at Link 10%; they gain Link,
-  XP, levels, relics and training like any other boss. Minions marked **RECRUIT** can also
-  be won for free by defeating them during a victorious campaign battle (Act 1 Flamewaker,
-  Act 2 Ghoul, Act 3 Cultist, Act 5 Stormcaller).
+  Stormcaller, Abomination, Frost Wyrm, Val’kyr, Felguard) hireable for Gold in Market,
+  joining at Link 10%; they gain Link, XP, levels, relics and training like any other boss.
+  Minions marked **RECRUIT** can also be won for free by defeating them during a victorious
+  campaign battle (Act 1 Flamewaker, Act 2 Ghoul, Act 3 Cultist, Act 5 Stormcaller, Act 22
+  Abomination, Act 25 Frost Wyrm, Act 27 Val’kyr, Act 28 Felguard).
 - **Held items** — buy six items with Gold in **Market**, equip one per boss on
   the warband picker, and they are consumed at battle start: **Potion** (auto-heal 25),
   **Guard Charm** (15 Shield), **Omni Booster** (+3 ATK/DEF), **Full Restore** (heal 40
@@ -233,7 +234,7 @@ rules refresher lives behind the **How to play** button.
 |---|---|---|
 | ![Warband](docs/screenshots/warband.png) | ![Ulduar](docs/screenshots/ulduar.png) | ![Victory](docs/screenshots/victory.png) |
 
-The whole unit roster (56 original SVG portraits):
+The whole unit roster (60 original SVG portraits):
 
 ![Portraits](docs/screenshots/portraits.png)
 
@@ -280,7 +281,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        56 original SVG portraits (bosses, pre-fight commanders, minions)
+assets/portraits/        60 original SVG portraits (bosses, pre-fight commanders, minions)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -301,7 +302,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.50 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.51 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

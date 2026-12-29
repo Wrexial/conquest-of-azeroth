@@ -1399,7 +1399,7 @@ test('new campaign coverage: 28 acts with 4 per element, and each act has an own
     assert.ok(new Set(owned).size === owned.length, 'rewards are all distinct');
   });
   // Every non-minion boss is either a starter or a campaign reward.
-  const minions = ['flamewaker', 'cultist', 'ghoul', 'stormcaller'];
+  const minions = MINION_RECRUITS.map((m) => m.id);
   for (const id of Object.keys(BOSSES)) {
     if (minions.includes(id) || BOSSES[id].enemyOnly) continue;
     assert.ok(owned.includes(id), `${id} is never obtainable`);
@@ -3025,7 +3025,7 @@ test('champion evolution: perfect boss at Link 100 upgrades the champion skill; 
 });
 
 test('minion recruitment: cleared acts unlock minions for Gold; each can be hired once at Link 10', () => {
-  assert.equal(MINION_RECRUITS.length, 4);
+  assert.equal(MINION_RECRUITS.length, 8);
   for (const m of MINION_RECRUITS) {
     assert.ok(BOSSES[m.id], `${m.id}: valid minion`);
     assert.ok(STAGE_BY_ID[m.unlockedBy], `${m.id}: unlock stage`);
@@ -3041,7 +3041,7 @@ test('minion recruitment: cleared acts unlock minions for Gold; each can be hire
   assert.equal(canRecruitMinion(save, 'ghoul'), false, 'needs icecrown');
 
   const info = minionRecruitInfo(save);
-  assert.equal(info.length, 4);
+  assert.equal(info.length, 8);
   assert.equal(info.find(r => r.id === 'flamewaker').unlocked, true);
   assert.equal(info.find(r => r.id === 'ghoul').unlocked, false);
 
@@ -3058,6 +3058,15 @@ test('minion recruitment: cleared acts unlock minions for Gold; each can be hire
   assert.equal(recruitMinion(save, 'ghoul'), true);
   assert.equal(save.gold, 0);
   assert.ok('ghoul' in save.roster);
+
+  // Late-game minion contracts unlock from their own acts.
+  save.cleared.push('bastion-of-twilight');
+  save.gold = MINION_RECRUIT_BY_ID.abomination.cost;
+  assert.equal(canRecruitMinion(save, 'abomination'), true);
+  assert.equal(recruitMinion(save, 'abomination'), true);
+  assert.equal(save.gold, 0);
+  assert.equal(save.roster.abomination, MINION_RECRUIT_LINK);
+  assert.equal(canRecruitMinion(save, 'frostwyrm'), false, 'needs frozen-necropolis');
 
   const clean = sanitise({ roster: { flamewaker: 10, patchwerk: 5 }, gold: 50 });
   assert.equal(clean.roster.flamewaker, 10);
@@ -3315,7 +3324,7 @@ test('story: every campaign act has a prologue with valid speakers and text', ()
 // ---------------------------------------------------------------------------
 // v0.24: field recruitment
 // ---------------------------------------------------------------------------
-test('field recruitment: all four minions have recruit targets, kills emit a recruit event, and victories add them', () => {
+test('field recruitment: all recruitable minions have recruit targets, kills emit a recruit event, and victories add them', () => {
   const recruitBosses = new Set();
   for (const s of STAGES) {
     for (const e of s.enemies) {

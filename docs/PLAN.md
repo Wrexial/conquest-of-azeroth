@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.50 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.51 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -160,9 +160,11 @@ Fire → Frost → Storm → Iron → Holy → Fel → Shadow → Fire
 | Yogg-Saron | Shadow | 40 | 17 | 7 | 9 | 2 | 3 | Gaze of Madness (3) — cone length 3, 130%, Silences for 1 turn |
 | Kil'jaeden | Fel | 50 | 19 | 10 | 8 | 2 | 3 | Doomfire (4) — plus-shape within 3, 155%, Burning 6 × 2 turns |
 
-**Lesser bosses (enemy-only):** Flamewaker (Fire, ranged caster), Cultist (Shadow, ranged),
-Ghoul (Iron, fast melee), Stormcaller (Storm, ranged; Chain Lightning — line 3, 125%,
-applies Vulnerable +25% for 2 turns).
+**Lesser bosses (recruitable minions):** Flamewaker (Fire, ranged caster), Cultist
+(Shadow, ranged), Ghoul (Iron, fast melee), Stormcaller (Storm, ranged; Chain Lightning —
+line 3, 125%, applies Vulnerable +25% for 2 turns), Abomination (Shadow, Flesh Hook pull),
+Frost Wyrm (Frost, Rimefire slow), Val'kyr (Holy, Radiant Lance silence) and Felguard
+(Fel, melee bruiser).
 
 **Champions** (assigned per battle, one boss each): Kaelen *Rally* (+30% ATK, 2 turns),
 Brenna *Bulwark* (10-point shield), Sable *Windstep* (+2 Move, 1 turn), Oren *Mend*
@@ -208,14 +210,14 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.50 — shipped)
+## 5. Scope (v0.51 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
   distinct enemy compositions, escalating power and all objectives (rout, assassinate,
   survive, capture, plus trial escape/protect). Every element appears on the enemy side,
   and every act after the first ships with an owned counter to its host (enforced by tests).
-- 35 recruitable bosses (3 starters + 28 act rewards + 4 minions) plus enemy-only
+- 39 recruitable bosses (3 starters + 28 act rewards + 8 minions) plus enemy-only
   commanders (including the solo World Boss Fel Reaver), 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
   self, line, cone), 7 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
   Brand, Dawn), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
@@ -241,7 +243,7 @@ reproducible and testable.
 - War map, warband picker (boss + champion, unique champions), battle screen with
   canvas board, targeting overlays, AoE preview, damage floaties, hover inspection,
   turn-order queue and battle log, victory/defeat overlays with rewards.
-- **Original SVG portraits for all 56 units**, used in every medallion across the UI and
+- **Original SVG portraits for all 60 units**, used in every medallion across the UI and
   as clipped circular tokens on the battle canvas (with an initial-letter fallback).
 - **Undo move** before acting, and a persistent **Speed (2.5×)** toggle for enemy turns.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
@@ -336,6 +338,23 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.51 — Challenge navigation fix & 4 more recruitable minions**
+- **Challenge modes now return to their own Challenges sub-tab**: side-trial battles
+  return to `#/challenges/trials`, Gauntlet/Boss Rush to `#/challenges/endless`, World
+  Boss to `#/challenges/worldboss`, and Daily Trial to `#/challenges/daily`. The same
+  routing applies to the result-overlay buttons, Retreat, warband-picker back links and
+  locked deep-link redirects, and the navbar keeps **Challenges** highlighted during
+  challenge pickers/battles instead of highlighting Campaign.
+- **4 new recruitable minions** (total 8): **Abomination** (Shadow, Flesh Hook pull),
+  **Frost Wyrm** (Frost, Rimefire slow), **Val'kyr** (Holy, Radiant Lance silence) and
+  **Felguard** (Fel, Legion Strike). Each has an original SVG portrait, is hireable in
+  Market after its Book III act, and is a free **RECRUIT** field target in that act
+  (Act 22 Abomination, Act 25 Frost Wyrm, Act 27 Val'kyr, Act 28 Felguard); the Endless
+  Gauntlet minion pool now draws from every recruitable minion. Roster grows to
+  **39 recruitable bosses / 60 units**.
+- Tests **129/129**, balance **28/28**, smoke green (60 codex entries, 8 minion contracts,
+  challenge back-links and nav highlight verified). Docs updated to v0.51.
 
 **Shipped in v0.50 — Book III: 28 acts, 56 units**
 - **Acts 22-28** continue the campaign with one new act per element: **The Bastion of
@@ -928,7 +947,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.50**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.51**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

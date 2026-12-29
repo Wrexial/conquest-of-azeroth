@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Val'kyr">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#a89050"/>
+      <stop offset="1" stop-color="#2c240e"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8d4"/>
+      <stop offset=".55" stop-color="#f2cc6a"/>
+      <stop offset="1" stop-color="#9a7024"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6e2d2"/>
+      <stop offset=".6" stop-color="#d2b2a0"/>
+      <stop offset="1" stop-color="#8a6a60"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff2b0" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#fff2b0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <circle cx="50" cy="38" r="34" fill="url(#halo)"/>
+  <!-- wings behind -->
+  <g fill="#f4f0e0" stroke="#6a5a30" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M18 76 C 4 62 2 38 14 20 C 18 36 22 48 30 58 C 22 60 18 66 18 78 Z"/>
+    <path d="M82 76 C 96 62 98 38 86 20 C 82 36 78 48 70 58 C 78 60 82 66 82 78 Z"/>
+    <path d="M14 20 C 22 28 26 38 28 48 M 86 20 C 78 28 74 38 72 48" fill="none" stroke="#c8b478" stroke-width="1.2"/>
+  </g>
+  <g stroke="#2a1c0a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- helm and hair -->
+    <path d="M30 52 C 26 34 34 18 50 16 C 66 18 74 34 70 52 L 66 62 C 58 70 42 70 34 62 Z" fill="url(#gold)"/>
+    <path d="M34 34 C 40 24 48 20 54 20 C 60 24 66 32 68 42" fill="none" stroke="#9a7024" stroke-width="1.4"/>
+    <!-- face opening -->
+    <path d="M36 46 C 38 36 46 30 50 30 C 54 30 62 36 64 46 L 62 58 C 58 64 42 64 38 58 Z" fill="url(#skin)"/>
+    <!-- eyes -->
+    <path d="M40 43 L 47 45 L 41 47 Z" fill="#fff6d8" stroke="none"/>
+    <path d="M60 43 L 53 45 L 59 47 Z" fill="#fff6d8" stroke="none"/>
+    <circle cx="44" cy="45" r="1.5" fill="#8a6a24" stroke="none"/>
+    <circle cx="56" cy="45" r="1.5" fill="#8a6a24" stroke="none"/>
+    <!-- nose/mouth -->
+    <path d="M50 46 L 48 52 L 52 52" fill="none" stroke="#a8826a" stroke-width="1.2"/>
+    <path d="M44 56 C 47 58 53 58 56 56" fill="none" stroke="#8a5a4a" stroke-width="1.4"/>
+    <!-- winged circlet -->
+    <path d="M32 30 L 24 18 L 36 24 L 40 12 L 46 24 L 50 10 L 54 24 L 60 12 L 64 24 L 76 18 L 68 30 Z" fill="url(#gold)"/>
+    <circle cx="50" cy="22" r="3" fill="#fff8d4" stroke="none"/>
+    <!-- golden gorget -->
+    <path d="M30 66 C 36 74 64 74 70 66 L 78 94 L 22 94 Z" fill="url(#gold)"/>
+    <path d="M42 76 L 50 88 L 58 76 M 38 88 L 50 98 L 62 88" fill="none" stroke="#6a4a14" stroke-width="1.4"/>
+  </g>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

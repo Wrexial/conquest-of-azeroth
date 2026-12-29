@@ -346,12 +346,12 @@ async function main() {
     await waitFor(() => cdp.eval(`!!document.querySelector('.codex-page')`), 3000, 'codex page');
     await sleep(250);
     const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-page h1')?.textContent || '', active: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-    if (codex.cards !== 56 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== 'codex') {
+    if (codex.cards !== 60 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== 'codex') {
       throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
     }
-    await checkPortraits('codex', 56);
+    await checkPortraits('codex', 60);
     await shot('02b-codex');
-    log('   codex: 56 entries, 3 bound on a fresh save');
+    log('   codex: 60 entries, 3 bound on a fresh save');
 
     // Chronicle page from the navbar.
     log('2c. Chronicle');
@@ -722,10 +722,10 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.market-page .market-card')`), 3000, 'market page');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.market-page h1')?.innerText || '', train: document.querySelectorAll('[data-train]').length, farmDisabled: document.querySelector('[data-buy-farm]')?.disabled, produceDisabled: document.querySelector('[data-buy-produce]')?.disabled, shopItems: document.querySelectorAll('[data-buy-item]').length, recruits: document.querySelectorAll('[data-recruit]').length, rests: document.querySelectorAll('[data-rest]').length, champions: document.querySelectorAll('.champ-rank-row').length })`);
-      if (marketUi.title !== 'Market' || marketUi.train !== 0 || marketUi.rests !== 0 || marketUi.champions !== 0 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 4) {
+      if (marketUi.title !== 'Market' || marketUi.train !== 0 || marketUi.rests !== 0 || marketUi.champions !== 0 || marketUi.farmDisabled !== false || marketUi.produceDisabled !== false || marketUi.shopItems !== 6 || marketUi.recruits !== 8) {
         throw new Error(`market page wrong: ${JSON.stringify(marketUi)}`);
       }
-      log('   market: farm, 6 items, 4 minion contracts; training/champions moved out');
+      log('   market: farm, 6 items, 8 minion contracts; training/champions moved out');
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
       await sleep(180);
       await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
@@ -813,8 +813,8 @@ async function main() {
       // Side trials unlocked by the seeded clears should open in the shared warband picker.
       await cdp.eval(`location.hash = '#/squad/trial-escape'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Frozen Escape'`), 5000, 'escape trial picker');
-      const trialObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '' })`);
-      if (!/gate/i.test(trialObj.obj) || !/Side Trial/i.test(trialObj.kicker)) throw new Error(`escape trial picker wrong: ${JSON.stringify(trialObj)}`);
+      const trialObj = await cdp.eval(`({ obj: document.querySelector('.objective-line')?.innerText || '', kicker: document.querySelector('.stage-head .kicker')?.innerText || '', back: document.querySelector('.squad-screen .back')?.getAttribute('href') || '', nav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
+      if (!/gate/i.test(trialObj.obj) || !/Side Trial/i.test(trialObj.kicker) || trialObj.back !== '#/challenges/trials' || trialObj.nav !== 'challenges') throw new Error(`escape trial picker wrong: ${JSON.stringify(trialObj)}`);
       log('   side trial picker: The Frozen Escape unlocked, escape objective shown');
       await cdp.eval(`location.hash = '#/squad/trial-runes'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Shattered Runes'`), 5000, 'runes trial picker');
@@ -838,15 +838,15 @@ async function main() {
       log('   side trial picker: The Broken Rampart unlocked, survive 7 rounds + waves shown');
       await cdp.eval(`location.hash = '#/squad/gauntlet'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'The Endless Gauntlet'`), 5000, 'gauntlet picker');
-      const gauntletPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enabled: !document.querySelector('#begin-btn')?.disabled, picked: document.querySelectorAll('.roster-card.pick.selected').length })`);
-      if (!/Endless Gauntlet/i.test(gauntletPicker.kicker) || !gauntletPicker.enabled || gauntletPicker.picked !== 4) {
+      const gauntletPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enabled: !document.querySelector('#begin-btn')?.disabled, picked: document.querySelectorAll('.roster-card.pick.selected').length, back: document.querySelector('.squad-screen .back')?.getAttribute('href') || '', nav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
+      if (!/Endless Gauntlet/i.test(gauntletPicker.kicker) || !gauntletPicker.enabled || gauntletPicker.picked !== 4 || gauntletPicker.back !== '#/challenges/endless' || gauntletPicker.nav !== 'challenges') {
         throw new Error(`gauntlet picker wrong: ${JSON.stringify(gauntletPicker)}`);
       }
       log('   endless gauntlet: picker unlocked with auto-picked warband');
       await cdp.eval(`location.hash = '#/squad/fel-reaver'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Fel Reaver'`), 5000, 'world boss picker');
-      const wbPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enemies: document.querySelectorAll('.enemy-list li').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enabled: !document.querySelector('#begin-btn')?.disabled, obj: document.querySelector('.objective-line')?.innerText || '' })`);
-      if (!/World Boss/i.test(wbPicker.kicker) || wbPicker.enemies !== 1 || wbPicker.picked !== 4 || !wbPicker.enabled || !/Fel Reaver/i.test(wbPicker.obj)) {
+      const wbPicker = await cdp.eval(`({ kicker: document.querySelector('.stage-head .kicker')?.innerText || '', enemies: document.querySelectorAll('.enemy-list li').length, picked: document.querySelectorAll('.roster-card.pick.selected').length, enabled: !document.querySelector('#begin-btn')?.disabled, obj: document.querySelector('.objective-line')?.innerText || '', back: document.querySelector('.squad-screen .back')?.getAttribute('href') || '', nav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
+      if (!/World Boss/i.test(wbPicker.kicker) || wbPicker.enemies !== 1 || wbPicker.picked !== 4 || !wbPicker.enabled || !/Fel Reaver/i.test(wbPicker.obj) || wbPicker.back !== '#/challenges/worldboss' || wbPicker.nav !== 'challenges') {
         throw new Error(`world boss picker wrong: ${JSON.stringify(wbPicker)}`);
       }
       log('   world boss: Fel Reaver picker unlocked, solo enemy, 4-boss warband ready');

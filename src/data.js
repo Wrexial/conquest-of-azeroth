@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.50';
+export const GAME_VERSION = '0.51';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -502,6 +502,34 @@ export const BOSSES = {
     skill: { name: 'Rend', cd: 3, shape: 'single', range: 1, power: 1.5,
       desc: 'Rakes one adjacent enemy for 150% ATK.' },
   },
+  abomination: {
+    id: 'abomination', name: 'Abomination', epithet: 'Scourge Horror', type: 'shadow',
+    hp: 42, atk: 13, def: 10, spd: 5, move: 2, range: 1,
+    blurb: 'A stitched wall of flesh that hooks its prey back into reach.',
+    skill: { name: 'Flesh Hook', cd: 3, shape: 'single', range: 2, power: 1.35, pull: 1,
+      desc: 'Hooks one enemy within 2 tiles for 135% ATK and pulls them 1 tile closer.' },
+  },
+  frostwyrm: {
+    id: 'frostwyrm', name: 'Frost Wyrm', epithet: 'Wing of the Scourge', type: 'frost',
+    hp: 32, atk: 12, def: 6, spd: 9, move: 3, range: 2,
+    blurb: 'A lesser wyrm of the frozen skies, its breath rimed with ice.',
+    skill: { name: 'Rimefire', cd: 3, shape: 'line', length: 3, power: 1.3, slow: true,
+      desc: 'Breathes a 3-tile line for 130% ATK and Slows enemies hit.' },
+  },
+  valkyr: {
+    id: 'valkyr', name: "Val'kyr", epithet: 'Shieldmaiden of the Light', type: 'holy',
+    hp: 30, atk: 12, def: 6, spd: 11, move: 3, range: 2,
+    blurb: 'A winged attendant who carries the fallen toward the Light.',
+    skill: { name: 'Radiant Lance', cd: 3, shape: 'line', length: 3, power: 1.25, silence: 1,
+      desc: 'Strikes along a 3-tile line for 125% ATK and Silences enemies hit for 1 turn.' },
+  },
+  felguard: {
+    id: 'felguard', name: 'Felguard', epithet: 'Legion Marauder', type: 'fel',
+    hp: 36, atk: 14, def: 8, spd: 8, move: 3, range: 1,
+    blurb: 'A Legion footsoldier that swings first and negotiates never.',
+    skill: { name: 'Legion Strike', cd: 3, shape: 'single', range: 1, power: 1.6,
+      desc: 'Cleaves one adjacent enemy for 160% ATK.' },
+  },
 };
 
 // Which bosses start in the player's roster, and which are earned by clearing stages.
@@ -516,6 +544,10 @@ export const MINION_RECRUITS = [
   { id: 'ghoul', unlockedBy: 'icecrown', cost: 40 },
   { id: 'cultist', unlockedBy: 'icecrown', cost: 45 },
   { id: 'stormcaller', unlockedBy: 'four-winds', cost: 50 },
+  { id: 'abomination', unlockedBy: 'bastion-of-twilight', cost: 50 },
+  { id: 'frostwyrm', unlockedBy: 'frozen-necropolis', cost: 55 },
+  { id: 'valkyr', unlockedBy: 'silver-hand', cost: 60 },
+  { id: 'felguard', unlockedBy: 'tomb-of-sargeras', cost: 65 },
 ];
 export const MINION_RECRUIT_BY_ID = Object.fromEntries(MINION_RECRUITS.map(m => [m.id, m]));
 
@@ -1466,7 +1498,7 @@ export const STAGES = [
       { boss: 'chogall', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
-      { boss: 'ghoul', x: 6, y: 4 },
+      { boss: 'abomination', x: 6, y: 4, recruit: true },
     ],
     events: [
       { round: 4, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava',
@@ -1571,7 +1603,7 @@ export const STAGES = [
       { boss: 'kelthuzad', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
-      { boss: 'cultist', x: 9, y: 4 },
+      { boss: 'frostwyrm', x: 9, y: 4, recruit: true },
     ],
     waves: [
       { round: 3, enemies: [{ boss: 'ghoul', x: 9, y: 1 }, { boss: 'ghoul', x: 9, y: 7 }] },
@@ -1642,7 +1674,7 @@ export const STAGES = [
       { boss: 'uther', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
-      { boss: 'flamewaker', x: 9, y: 4 },
+      { boss: 'valkyr', x: 9, y: 4, recruit: true },
     ],
     events: [
       { round: 4, type: 'status', effect: 'vulnerable', side: 'enemy', turns: 2,
@@ -1677,7 +1709,7 @@ export const STAGES = [
       { boss: 'guldan', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
-      { boss: 'flamewaker', x: 6, y: 1 },
+      { boss: 'felguard', x: 6, y: 1, recruit: true },
     ],
     events: [
       { round: 3, type: 'terrain', tiles: [[4, 4], [5, 4]], to: 'lava',
@@ -2877,7 +2909,7 @@ export const PREFIGHTS = [
     enemies: [
       { boss: 'nythendra', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 2 },
-      { boss: 'cultist', x: 8, y: 6 },
+      { boss: 'abomination', x: 8, y: 6 },
     ],
   },
   {
@@ -3015,7 +3047,7 @@ export const PREFIGHTS = [
     enemies: [
       { boss: 'nezir', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 3 },
-      { boss: 'ghoul', x: 7, y: 6 },
+      { boss: 'frostwyrm', x: 7, y: 6 },
     ],
   },
   {
@@ -3084,7 +3116,7 @@ export const PREFIGHTS = [
     enemies: [
       { boss: 'brutallus', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 2 },
-      { boss: 'flamewaker', x: 7, y: 6 },
+      { boss: 'valkyr', x: 7, y: 6 },
     ],
   },
   {
@@ -3129,7 +3161,7 @@ export const PREFIGHTS = [
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
     enemies: [
       { boss: 'supremus', x: 8, y: 4, isBoss: true },
-      { boss: 'flamewaker', x: 7, y: 2 },
+      { boss: 'felguard', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
     ],
   },

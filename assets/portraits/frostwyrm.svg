@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Frost Wyrm">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#2a4a6a"/>
+      <stop offset="1" stop-color="#08141e"/>
+    </radialGradient>
+    <linearGradient id="scale" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cfeeff"/>
+      <stop offset=".55" stop-color="#7fb4d8"/>
+      <stop offset="1" stop-color="#325878"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#8fe4ff" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#8fe4ff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <ellipse cx="50" cy="94" rx="50" ry="26" fill="url(#glow)"/>
+  <!-- wings behind -->
+  <g fill="#3c6888" stroke="#0e2030" stroke-width="1.4" stroke-linejoin="round">
+    <path d="M10 74 C 2 52 8 28 24 16 C 20 32 24 46 34 58 C 24 58 16 64 14 78 Z"/>
+    <path d="M90 74 C 98 52 92 28 76 16 C 80 32 76 46 66 58 C 76 58 84 64 86 78 Z"/>
+    <path d="M24 16 C 30 24 34 30 34 38 M 76 16 C 70 24 66 30 66 38" fill="none" stroke="#a8d8f4" stroke-width="1.2"/>
+  </g>
+  <g stroke="#0e2030" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+    <!-- icy dragon head -->
+    <path d="M28 48 C 26 28 36 14 50 14 C 64 14 74 28 72 48 L 68 64 C 60 72 40 72 32 64 Z" fill="url(#scale)"/>
+    <!-- frost horns -->
+    <path d="M30 28 C 20 20 14 8 16 0 C 24 8 34 12 44 16 Z" fill="#d8f2ff"/>
+    <path d="M70 28 C 80 20 86 8 84 0 C 76 8 66 12 56 16 Z" fill="#d8f2ff"/>
+    <!-- brow -->
+    <path d="M30 44 L 50 50 L 70 44 L 68 34 L 50 40 L 32 34 Z" fill="#20405a"/>
+    <!-- eyes -->
+    <circle cx="41" cy="46" r="5" fill="#8fe4ff" opacity=".4" stroke="none"/>
+    <circle cx="59" cy="46" r="5" fill="#8fe4ff" opacity=".4" stroke="none"/>
+    <path d="M36 44 L 46 47 L 38 50 Z" fill="#e8fbff" stroke="none"/>
+    <path d="M64 44 L 54 47 L 62 50 Z" fill="#e8fbff" stroke="none"/>
+    <!-- snout and frozen jaw -->
+    <path d="M40 54 C 42 62 58 62 60 54 L 58 68 C 54 72 46 72 42 68 Z" fill="#5a86a6"/>
+    <path d="M42 66 L 46 63 L 50 67 L 54 63 L 58 66" fill="none" stroke="#102838" stroke-width="1.5"/>
+    <path d="M40 58 L 44 60 M 60 58 L 56 60" stroke="#f2fbff" stroke-width="1.5"/>
+    <!-- frost breath -->
+    <path d="M38 72 C 44 80 42 88 50 94 C 56 88 58 80 54 74" fill="#b8ecff" opacity=".8" stroke="none"/>
+    <!-- neck scales -->
+    <path d="M34 70 C 38 84 62 84 66 70 L 70 98 L 30 98 Z" fill="#2c5270"/>
+    <path d="M42 78 L 50 84 L 58 78 M 38 88 L 50 94 L 62 88" fill="none" stroke="#a8d8f4" stroke-width="1.2"/>
+  </g>
+  <circle cx="50" cy="50" r="49" fill="none" stroke="rgba(0,0,0,.5)" stroke-width="2"/>
+</svg>

@@ -2,13 +2,13 @@
 // Wave composition, spawn spots and scaling are derived from the wave number,
 // so every run is reproducible and testable.
 
-import { BOSSES, STAGES, STARTER_BOSSES } from './data.js';
+import { BOSSES, STAGES, STARTER_BOSSES, MINION_RECRUITS } from './data.js';
 
 export const GAUNTLET_ID = 'gauntlet';
 export const GAUNTLET_UNLOCK_STAGE = 'black-temple';
 export const GAUNTLET_MAX_WAVE = 30;
 
-const MINIONS = ['flamewaker', 'cultist', 'ghoul', 'stormcaller'];
+const MINIONS = MINION_RECRUITS.map(m => m.id);
 const BOSS_POOL = [...STARTER_BOSSES, ...STAGES.map(s => s.reward)];
 const ENEMY_SPOTS = [
   [9, 0], [8, 0], [9, 1], [8, 1], [9, 2], [8, 2],
