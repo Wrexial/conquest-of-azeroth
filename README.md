@@ -62,6 +62,11 @@ learn the cycle and the realms fall in order.
 - **Longer, less RPS-heavy fights** — all creatures have **+15% HP**, bosses **+40% HP**,
   and type swings were softened to **+35% / −25%**, so battles last 5–9 rounds and skill
   cooldowns, positioning, shields and statuses matter more than bringing one hard counter.
+  A **v0.63 balance pass** eased Act 1 to 80% enemy power, lowered Ulduar's shrine
+  domination target to 4, lifted mid/late Act 11–28 scales to 1.22–1.65 (with light
+  nudges through Acts 3–7/9–10), and fixed the balance probe's champion-rotation report
+  (now 7/7). The sequential AI campaign still clears 28/28; the fresh-roster probe now
+  wins Ulduar and loses only Dragon Soul at Link 0 among the early/mid acts.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
@@ -345,7 +350,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.62 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.63 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

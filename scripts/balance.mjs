@@ -120,7 +120,7 @@ console.log(`\nProbe: ${probeStage.name} (champion rotations × squad orderings,
       simulateBattle(state);
       outcomes.push(`${state.result}/${state.round}r/${state.units.filter((u) => u.team === 'player' && u.alive).length}s`);
     }
-    console.log(`  ${W(ids.join(','), 50)} ${outcomes.filter((o) => o.startsWith('win')).length}/4 wins  [${outcomes.join(' ')}]`);
+    console.log(`  ${W(ids.join(','), 50)} ${outcomes.filter((o) => o.startsWith('win')).length}/${CHAMPIONS.length} wins  [${outcomes.join(' ')}]`);
   }
 }
 

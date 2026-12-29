@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.62';
+export const GAME_VERSION = '0.63';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -837,7 +837,7 @@ export const STAGES = [
       { text: "Ragnaros's Flamewakers fan the lava fields. Steel yourself — and bring iron or storm to the fight." },
     ],
     objective: { type: 'rout' },
-    scale: 0.85, // tutorial act: the enemy fights at 85% power
+    scale: 0.8, // tutorial act: the enemy fights at 85% power
     reward: 'ragnaros',
     rewardLine: 'Ragnaros swears his flame to your banner.',
     terrain: [
@@ -900,7 +900,7 @@ export const STAGES = [
     objective: { type: 'flag' },
     flag: [8, 5],
     flagHome: [1, 3],
-    scale: 1.05,
+    scale: 1.08,
     reward: 'illidan',
     rewardLine: 'Illidan joins you — he respects strength, and nothing else.',
     terrain: [
@@ -930,7 +930,7 @@ export const STAGES = [
       { text: "Charge the binding runes while C'Thun's cultists try to block you. Fel devours shadow." },
     ],
     objective: { type: 'capture', need: 8 },
-    scale: 1.1,
+    scale: 1.12,
     reward: 'cthun',
     rewardLine: "The Old God's gaze turns to your cause. Eye Beam answers to you now.",
     runes: [[3, 2], [3, 6], [5, 4]],
@@ -964,7 +964,7 @@ export const STAGES = [
       { text: "Hold the platform for six rounds — and watch for reinforcements. Frost stills the thunder." },
     ],
     objective: { type: 'survive', rounds: 6 },
-    scale: 1.1,
+    scale: 1.12,
     reward: 'thunderaan',
     rewardLine: 'Thunderaan yields the storm to you. Thunderstorm answers your call.',
     terrain: [
@@ -999,9 +999,9 @@ export const STAGES = [
       { speaker: 'yogg', text: 'Every skill you cherish... will be forgotten.' },
       { text: 'Control at least two binding shrines at round end to score. When Yogg\'s whispers rise at round three, everyone falls silent.' },
     ],
-    objective: { type: 'domination', need: 5 },
+    objective: { type: 'domination', need: 4 },
     zones: [[2, 4], [5, 2], [5, 6]],
-    scale: 1.15,
+    scale: 1.18,
     reward: 'yogg',
     rewardLine: 'The God of Death turns its many eyes on your enemies. Gaze of Madness is yours.',
     terrain: [
@@ -1037,7 +1037,7 @@ export const STAGES = [
       { text: 'Hold the Sunwell for six rounds, or cut down the Deceiver\'s host. Iron breaks fel, and shadow smothers flame.' },
     ],
     objective: { type: 'survive', rounds: 6 },
-    scale: 1.2,
+    scale: 1.22,
     reward: 'kiljaeden',
     rewardLine: "The Deceiver's doomfire bows to your banner. Doomfire is yours.",
     terrain: [
@@ -1107,7 +1107,7 @@ export const STAGES = [
     ],
     objective: { type: 'hill', need: 6 },
     hill: [[4, 4], [5, 4], [4, 5], [5, 5]],
-    scale: 1.25,
+    scale: 1.3,
     reward: 'halion',
     rewardLine: 'Halion bends the twilight to your banner. The Ruby Sanctum is yours.',
     terrain: [
@@ -1139,7 +1139,7 @@ export const STAGES = [
       { text: 'Slay Xavius himself — his servants do not matter. But the Nightmare deepens at round 3.' },
     ],
     objective: { type: 'assassinate' },
-    scale: 1.3,
+    scale: 1.32,
     reward: 'xavius',
     rewardLine: 'Xavius is broken and the Dreaming wakes. The Nightmare Lord joins your banner.',
     terrain: [
@@ -1177,7 +1177,7 @@ export const STAGES = [
     objective: { type: 'flag' },
     flag: [8, 3],
     flagHome: [1, 6],
-    scale: 1.15,
+    scale: 1.22,
     reward: 'blackhand',
     rewardLine: 'Blackhand falls and the foundry goes cold. The Iron Warlord joins your banner.',
     terrain: [
@@ -1213,7 +1213,7 @@ export const STAGES = [
     ],
     objective: { type: 'capture', need: 7 },
     runes: [[2, 2], [4, 4], [2, 6]],
-    scale: 1.18,
+    scale: 1.25,
     reward: 'whitemane',
     rewardLine: 'Whitemane kneels and the Scarlet flame bows to your banner.',
     terrain: [
@@ -1244,7 +1244,7 @@ export const STAGES = [
     ],
     objective: { type: 'escape' },
     gates: [[8, 8], [9, 8], [8, 7], [9, 7]],
-    scale: 1.2,
+    scale: 1.26,
     reward: 'sapphiron',
     rewardLine: 'Sapphiron\'s bones crack and cool. The frost wyrm joins your banner.',
     terrain: [
@@ -1276,7 +1276,7 @@ export const STAGES = [
     ],
     objective: { type: 'hill', need: 6 },
     hill: [[4, 4], [5, 4], [4, 5], [5, 5]],
-    scale: 1.22,
+    scale: 1.28,
     reward: 'oregorger',
     rewardLine: 'Oregorger is sated at last and rolls to your side.',
     terrain: [
@@ -1307,7 +1307,7 @@ export const STAGES = [
       { text: 'Protect the Val\'kyr for six rounds (or rout the hall). Iron breaks the Allfather\'s golden guard.' },
     ],
     objective: { type: 'protect', rounds: 6, ally: "Val'kyr" },
-    scale: 1.25,
+    scale: 1.3,
     reward: 'odyn',
     rewardLine: 'Odyn bows his head in respect. The Allfather joins your banner.',
     terrain: [
@@ -1340,7 +1340,7 @@ export const STAGES = [
     ],
     objective: { type: 'escape' },
     gates: [[7, 7], [8, 7], [8, 6], [8, 5]],
-    scale: 1.28,
+    scale: 1.35,
     reward: 'malygos',
     rewardLine: 'The Spellweaver\'s wards shatter. Malygos joins your banner.',
     terrain: [
@@ -1371,7 +1371,7 @@ export const STAGES = [
     ],
     objective: { type: 'domination', need: 5 },
     zones: [[2, 4], [4, 2], [5, 6]],
-    scale: 1.3,
+    scale: 1.36,
     reward: 'leishen',
     rewardLine: 'Lei Shen falls and the storm breaks. The Thunder King joins your banner.',
     terrain: [
@@ -1407,7 +1407,7 @@ export const STAGES = [
     ],
     objective: { type: 'capture', need: 7 },
     runes: [[2, 2], [4, 4], [2, 6]],
-    scale: 1.32,
+    scale: 1.38,
     reward: 'steelbreaker',
     rewardLine: 'Steelbreaker falls and the Assembly kneels. The Iron Council joins your banner.',
     terrain: [
@@ -1469,7 +1469,7 @@ export const STAGES = [
       { text: 'Slay Loken himself — his escort does not matter. Frost stills storm.' },
     ],
     objective: { type: 'assassinate' },
-    scale: 1.38,
+    scale: 1.42,
     reward: 'loken',
     rewardLine: 'Loken\'s storm dies and the keeper yields. Loken joins your banner.',
     terrain: [
@@ -1500,7 +1500,7 @@ export const STAGES = [
       { text: 'Fel bends only to Holy. Bring your Holy champions and end the Defiler\'s war.' },
     ],
     objective: { type: 'assassinate' },
-    scale: 1.4,
+    scale: 1.45,
     reward: 'archimonde',
     rewardLine: 'Archimonde is unmade. The Defiler joins your banner and the campaign is won.',
     terrain: [
@@ -1538,7 +1538,7 @@ export const STAGES = [
     ],
     objective: { type: 'domination', need: 5 },
     zones: [[2, 4], [4, 2], [5, 6]],
-    scale: 1.42,
+    scale: 1.5,
     reward: 'chogall',
     rewardLine: "Cho'gall's two heads bow as one. The Twilight's Hammer joins your banner.",
     terrain: [
@@ -1573,7 +1573,7 @@ export const STAGES = [
       { text: 'Slay Nefarian himself — his brood does not matter. Shadow smothers fire.' },
     ],
     objective: { type: 'assassinate' },
-    scale: 1.44,
+    scale: 1.52,
     reward: 'nefarian',
     rewardLine: 'Nefarian crashes to the obsidian floor. The Lord of Blackwing joins your banner.',
     terrain: [
@@ -1608,7 +1608,7 @@ export const STAGES = [
       { text: "Find the Grand Architect and end the storm — Frost stills even Mimiron's plasma." },
     ],
     objective: { type: 'assassinate' },
-    scale: 1.46,
+    scale: 1.54,
     reward: 'mimiron',
     rewardLine: "Mimiron's coils power down with a disappointed whir. The Grand Architect joins your banner.",
     terrain: [
@@ -1643,7 +1643,7 @@ export const STAGES = [
       { text: "Fire melts frost. Hold the line for seven rounds and bring Kel'Thuzad's citadel down." },
     ],
     objective: { type: 'survive', rounds: 7 },
-    scale: 1.48,
+    scale: 1.56,
     reward: 'kelthuzad',
     rewardLine: "Kel'Thuzad's phylactery shatters. The Archlich joins your banner.",
     terrain: [
@@ -1681,7 +1681,7 @@ export const STAGES = [
     ],
     objective: { type: 'hill', need: 6 },
     hill: [[4, 4], [5, 4], [4, 5], [5, 5]],
-    scale: 1.5,
+    scale: 1.58,
     reward: 'garrosh',
     rewardLine: 'Garrosh drops to one knee, then offers you Gorehowl. The Iron Warchief joins your banner.',
     terrain: [
@@ -1717,7 +1717,7 @@ export const STAGES = [
     ],
     objective: { type: 'protect', rounds: 6, ally: "Val'kyr" },
     allies: [{ boss: 'valkyr', x: 0, y: 8, protected: true, link: 100, hpBonus: 30 }],
-    scale: 1.52,
+    scale: 1.6,
     reward: 'uther',
     rewardLine: 'Uther lowers his hammer and raises a hand in salute. The Lightbringer joins your banner.',
     terrain: [
@@ -1752,7 +1752,7 @@ export const STAGES = [
       { text: "Slay Gul'dan to close the rift. Holy banishes Fel; bring your brightest champions to the end." },
     ],
     objective: { type: 'assassinate' },
-    scale: 1.55,
+    scale: 1.65,
     reward: 'guldan',
     rewardLine: "Gul'dan's staff splinters and the rift collapses. The Dark Harbinger joins your banner.",
     terrain: [

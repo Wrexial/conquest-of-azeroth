@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.62 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.63 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.62 — shipped)
+## 5. Scope (v0.63 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,20 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.63 — Balance pass: tighter mid/late curve, gentler Act 1 & Ulduar**
+- **Act 1 eased** 0.85 → **0.80** enemy power (gentler tutorial).
+- **Ulduar domination** share target 5 → **4** so the new shrine mode is friendlier at
+  Link 0 (fresh-roster probe now wins Act 6).
+- **Mid/late scaling raised**: Acts 11–28 now run **1.22–1.65** (from 1.15–1.55), with
+  light nudges to Acts 3–7 and 9–10; Sanctum of Light protect stays at 1.35 so the elite
+  Crusader ally survives. Sequential AI campaign remains **28/28** with late fights
+  tighter (Act 24/25 fresh-roster runs go 8 rounds/1 survivor); all 56 prefights remain
+  winnable. Fresh-roster probe now loses only Dragon Soul at Link 0 among early/mid acts.
+- **Balance harness fix**: the sensitivity probe's win tally now uses
+  `${CHAMPIONS.length}` instead of a stale `/4` (7/7 rotations reported).
+- Tests **131/131**, balance **28/28**, prefight balance **56/56**, smoke green.
+  Docs updated to v0.63.
 
 **Shipped in v0.62 — Variable battlefield sizes (8×7 to 12×10)**
 - **Dynamic map engine**: `createBattle()` derives `state.w/state.h` and obstacle bounds from
@@ -1133,19 +1147,25 @@ netlify.toml            publish = "." + security/cache headers
 - **Balance harness**: `npm run balance` plays the campaign with the AI controlling
   both sides. The AI player is a *rush* player — it sends its fastest unit forward
   first — so it underestimates human performance but reliably flags unwinnable acts
-  and stalemates. Act 1 is set to 85% enemy power after the AI player lost 10 of 16 test
-  lineups at 100%; at 85% it wins 15 of 16.
+  and stalemates. Act 1 was set to 85% enemy power after the AI player lost 10 of 16 test
+  lineups at 100%; v0.63 eases it further to 80%.
 - **v0.50 balance**: Book III scales climb from 1.42 to 1.55 while the sequential AI
   campaign still wins **28/28** acts; the fresh-roster probe still loses only Sunwell at
   Link 0 and wins the new acts.
-- **v0.46 balance**: with HP_MULT (+15% creatures, +40% bosses) and softened type swings
-  (+35% / −25%), the sequential campaign still wins **21/21 acts**, with most fights now
-  lasting 5–8 rounds instead of 3–6. The fresh-roster probe wins every act except Sunwell
-  at Link 0 (intended — it assumes Link levels). Heroic multiplies enemy scale by 1.15 and
-  is not used by the campaign test. Enemy power by act: 0.85, 1.0, 1.05, 1.1, 1.1, 1.15,
-  1.2, 0.95, 1.25, 1.3, 1.15, 1.18, 1.2, 1.22, 1.25, 1.28, 1.3, 1.32, 1.35, 1.38, 1.4,
-  1.42, 1.44, 1.46, 1.48, 1.5, 1.52, 1.55.
-  World Boss (solo Fel Reaver, scale 1.35) is winnable with a Link-50 endgame warband.
+- **v0.63 balance pass**: eased Act 1 from 0.85 to 0.80 enemy power; lowered Ulduar's
+  shrine-domination target from 5 to 4; raised mid/late Act 11–28 scales from 1.15–1.55 to
+  **1.22–1.65** (with light nudges to Acts 3–7 and 9–10) so late fights stop ending with
+  four untouched survivors. Fixed the balance probe label (`/4` → `/${CHAMPIONS.length}`,
+  now reports **7/7** rotations). Sequential AI campaign remains **28/28**; prefight
+  balance remains **56/56**; fresh-roster probe now loses only Dragon Soul at Link 0 among
+  early/mid acts (late Link-0 acts naturally drop off). Heroic stays +15%.
+- **v0.46 balance**: HP_MULT (+15% creatures, +40% bosses) and softened type swings
+  (+35% / −25%) established the base curve; the sequential campaign still wins **21/21
+  acts** at that point, with most fights lasting 5–8 rounds. World Boss (solo Fel Reaver,
+  scale 1.35) is winnable with a Link-50 endgame warband.
+- **Current enemy power by act (v0.63)**: 0.80, 1.0, 1.08, 1.12, 1.12, 1.18, 1.22, 0.95,
+  1.30, 1.32, 1.22, 1.25, 1.26, 1.28, 1.30, 1.35, 1.36, 1.38, 1.35, 1.42, 1.45, 1.50,
+  1.52, 1.54, 1.56, 1.58, 1.60, 1.65.
 - **New-mechanic coverage**: cone targeting/hits, knockback (incl. blockers and diagonal
   targets), pull, drain, cleanse, Burn (tick timing, expiry, Fire immunity), Silence
   (skills, champion skills, AI planning, expiry), Vulnerable (damage formula, preview,
@@ -1155,7 +1175,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.62**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.63**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
