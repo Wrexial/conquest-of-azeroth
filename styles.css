@@ -976,6 +976,7 @@ code {
   gap: 12px;
   max-height: 760px;
   overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
   padding-right: 4px;
   scrollbar-width: thin;
   scrollbar-color: var(--line-2) transparent;
@@ -1131,6 +1132,7 @@ code {
   gap: 5px;
   max-height: 172px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   font-size: 12px;
   line-height: 1.42;
   color: var(--dim);
@@ -2979,6 +2981,7 @@ a.pf-pill:hover { border-color: var(--gold); color: var(--gold-2); }
 .inspect-body {
   max-height: 340px;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   padding-right: 5px;
   scrollbar-width: thin;
@@ -3205,7 +3208,7 @@ canvas:focus-visible {
     gap: 10px;
     max-height: calc(100vh - 78px);
     overflow-y: auto;
-    padding-right: 3px;
+    padding-right: 0;
   }
   body.in-battle .side-col {
     display: flex;

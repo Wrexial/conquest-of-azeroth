@@ -72,6 +72,11 @@ learn the cycle and the realms fall in order.
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
 
+  **v0.71** stabilises combat side-panel scrollbars: `scrollbar-gutter: stable
+  both-edges` on the sidebar and `stable` on the inspector body and battle log reserve
+  scrollbar space up front, so appearing/disappearing scrollbars no longer shift or
+  flicker the sidebar left/right.
+
   **v0.70** refines the sidebar order: **Inspecting** now sits at top-right beside the
   active-unit card, with **Turn order** below it; the left column remains Active unit →
   Battle log.
@@ -397,7 +402,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.70 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.71 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

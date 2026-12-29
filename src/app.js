@@ -2870,7 +2870,7 @@ function logHtml(st) {
   const rows = lines.length
     ? lines.map((l) => `<li><span class="log-round">R${l.round}</span>${esc(l.text)}</li>`).join('')
     : '<li class="log-empty">Battle events will appear here as units act.</li>';
-  return `<h3>Battle log</h3><ul class="log-list">${rows}</ul>`;
+  return `<h3>Battle log</h3><ul class="log-list" id="log-list">${rows}</ul>`;
 }
 
 // --- previews ---------------------------------------------------------------
