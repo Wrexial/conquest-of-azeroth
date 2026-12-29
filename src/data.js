@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.60';
+export const GAME_VERSION = '0.61';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -993,13 +993,14 @@ export const STAGES = [
   },
   {
     id: 'ulduar', index: 6, name: 'Ulduar', region: 'The Prison of Yogg-Saron',
-    intro: "Yogg-Saron stirs in the dark below the keep. Its gaze strips away every skill you have — and fel devours what is left.",
+    intro: "Yogg-Saron stirs beneath the keep. Hold the majority of the three binding shrines at round end to seal the Old God — or cut down his host. Its whispers silence everyone at round 3.",
     story: [
       { text: 'Deep beneath Ulduar, the God of Death dreams in a prison of whispers.' },
       { speaker: 'yogg', text: 'Every skill you cherish... will be forgotten.' },
-      { text: 'When its whispers rise at round three, everyone falls silent. Fel and frost answer.' },
+      { text: 'Control at least two binding shrines at round end to score. When Yogg\'s whispers rise at round three, everyone falls silent.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'domination', need: 5 },
+    zones: [[2, 4], [5, 2], [5, 6]],
     scale: 1.15,
     reward: 'yogg',
     rewardLine: 'The God of Death turns its many eyes on your enemies. Gaze of Madness is yours.',
@@ -1172,7 +1173,9 @@ export const STAGES = [
       { speaker: 'blackhand', text: 'You bring banners of the old world? I will break them over my anvil!' },
       { text: 'Storm breaks iron. Bring Al\'Akir\'s lightning and tear the foundry down.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'flag' },
+    flag: [8, 3],
+    flagHome: [1, 6],
     scale: 1.15,
     reward: 'blackhand',
     rewardLine: 'Blackhand falls and the foundry goes cold. The Iron Warlord joins your banner.',
@@ -1207,7 +1210,8 @@ export const STAGES = [
       { speaker: 'whitemane', text: 'The Light does not forgive the unclean. Let the flame decide!' },
       { text: 'Holy fire yields to cold iron. Bring your Iron champions to break the crusade.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'capture', need: 7 },
+    runes: [[2, 2], [4, 4], [2, 6]],
     scale: 1.18,
     reward: 'whitemane',
     rewardLine: 'Whitemane kneels and the Scarlet flame bows to your banner.',
@@ -1232,13 +1236,14 @@ export const STAGES = [
   },
   {
     id: 'naxxramas', index: 13, name: 'Naxxramas', region: 'Plaguewood',
-    intro: 'The necropolis hangs over Plaguewood, its frost wyrm circling the frozen crypts.',
+    intro: 'Naxxramas is phasing out of the world. Reach the frozen gates on the far side with every survivor — or cut through Sapphiron\'s host.',
     story: [
       { text: 'Naxxramas looms above the blighted woods, a ziggurat of bone and frozen hate.' },
       { speaker: 'sapphiron', text: 'Your warmth only makes the cold more terrible. Freeze, and join the Scourge.' },
-      { text: 'Fire is the only answer to a wyrm of frost. Bring Ragnaros\'s flame and end its vigil.' },
+      { text: 'Escape through the gates on the far side; every surviving boss must reach a gate tile. Fire melts frost.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'escape' },
+    gates: [[8, 8], [9, 8], [8, 7], [9, 7]],
     scale: 1.2,
     reward: 'sapphiron',
     rewardLine: 'Sapphiron\'s bones crack and cool. The frost wyrm joins your banner.',
@@ -1263,13 +1268,14 @@ export const STAGES = [
   },
   {
     id: 'iron-crucible', index: 14, name: 'The Iron Crucible', region: 'Gorgrond',
-    intro: 'Oregorger has burrowed into the foundry\'s ore vault, devouring everything in his path.',
+    intro: 'Oregorger guards the Crucible\'s central forge dais. Hold the raised dais at round end — first side to 6 points claims the foundry.',
     story: [
       { text: 'The lower crucible of Gorgrond rumbles with a hunger that shakes the stone.' },
       { speaker: 'oregorger', text: 'Ore... more ore... more iron to eat!' },
-      { text: 'Storm breaks iron. Bring the storm and stop the devourer before the vault collapses.' },
+      { text: 'King of the hill: hold the central high-ground dais at round end to score; first side to 6 wins. Storm breaks iron.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'hill', need: 6 },
+    hill: [[4, 4], [5, 4], [4, 5], [5, 5]],
     scale: 1.22,
     reward: 'oregorger',
     rewardLine: 'Oregorger is sated at last and rolls to your side.',
@@ -1364,7 +1370,8 @@ export const STAGES = [
       { speaker: 'leishen', text: 'The Thunder King has returned! Kneel before the storm!' },
       { text: 'Frost stills storm. Bring your Frost champions into the heart of the tempest.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'domination', need: 5 },
+    zones: [[2, 4], [4, 2], [5, 6]],
     scale: 1.3,
     reward: 'leishen',
     rewardLine: 'Lei Shen falls and the storm breaks. The Thunder King joins your banner.',
@@ -1393,13 +1400,14 @@ export const STAGES = [
   },
   {
     id: 'assembly-of-iron', index: 18, name: 'Assembly of Iron', region: 'Ulduar',
-    intro: 'Steelbreaker leads the Assembly of Iron, his runic fists overloading every mind in the hall.',
+    intro: 'Steelbreaker has woken three runic conduits beneath the hall. Bind their charge to 7 to overload the Assembly — or break the Iron Council outright.',
     story: [
       { text: 'Deep in Ulduar, the Assembly of Iron rises from the titan-forged vaults.' },
       { speaker: 'steelbreaker', text: 'You are not forged of iron. You will break like tin!' },
-      { text: 'Holy light breaks iron. Bring your Holy champions to shatter the Assembly.' },
+      { text: 'Hold the runic conduits at round end to charge them to 7. Holy light breaks iron.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'capture', need: 7 },
+    runes: [[2, 2], [4, 4], [2, 6]],
     scale: 1.32,
     reward: 'steelbreaker',
     rewardLine: 'Steelbreaker falls and the Assembly kneels. The Iron Council joins your banner.',
@@ -1424,13 +1432,14 @@ export const STAGES = [
   },
   {
     id: 'sanctum-of-light', index: 19, name: 'Sanctum of Light', region: 'Light\'s Hope',
-    intro: 'Tirion Fordring stands beneath the banners of the Silver Hand, the Ashbringer burning in his grip.',
+    intro: 'Tirion Fordring stands beneath the banners of the Silver Hand. Keep a repentant Scarlet Crusader alive for 6 rounds while the Ashbringer tests your resolve — or defeat Tirion\'s host.',
     story: [
       { text: 'The Sanctum of Light blazes as the Silver Hand gathers for one last stand.' },
       { speaker: 'tirion', text: 'The Light does not falter, and neither shall I. Face the Ashbringer!' },
-      { text: 'Holy power breaks before iron. Bring your Iron champions to test the Ashbringer.' },
+      { text: 'Protect the repentant Crusader for six rounds; if they fall, the trial is lost. Iron breaks holy.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'protect', rounds: 6, ally: 'Crusader' },
+    allies: [{ boss: 'crusader', x: 2, y: 8, protected: true, link: 100, hpBonus: 30 }],
     scale: 1.35,
     reward: 'tirion',
     rewardLine: 'Tirion lowers the Ashbringer and kneels. The Highlord joins your banner.',
@@ -1455,13 +1464,13 @@ export const STAGES = [
   },
   {
     id: 'halls-of-lightning', index: 20, name: 'Halls of Lightning', region: 'The Storm Peaks',
-    intro: 'Loken waits beneath the titan-forged spires of the Halls of Lightning, his arc lightning leaping between pillars.',
+    intro: 'Loken waits beneath the titan-forged spires. Cut through the storm and slay the betrayer keeper — his servants do not matter.',
     story: [
       { text: 'The Halls of Lightning crackle with the betrayed keeper\'s power.' },
       { speaker: 'loken', text: 'The titans chose me! Their lightning answers my command!' },
-      { text: 'Frost stills storm. Bring your Frost champions to silence the traitor.' },
+      { text: 'Slay Loken himself — his escort does not matter. Frost stills storm.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'assassinate' },
     scale: 1.38,
     reward: 'loken',
     rewardLine: 'Loken\'s storm dies and the keeper yields. Loken joins your banner.',
@@ -1522,13 +1531,14 @@ export const STAGES = [
   // --- Book III (Acts 22-28) ------------------------------------------------
   {
     id: 'bastion-of-twilight', index: 22, name: 'The Bastion of Twilight', region: 'Twilight Highlands',
-    intro: "Cho'gall has opened the Bastion to the Old Gods. His cultists drown the spire in whispers — only fel devours shadow.",
+    intro: "Cho'gall has opened the Bastion to the Old Gods. Hold the majority of the three Twilight seals at round end — first side to 5 points wins — or break the Hammer's host. Only fel devours shadow.",
     story: [
       { text: 'The Bastion of Twilight rises over the highlands, its spire split by a wound of violet light.' },
       { speaker: 'chogall', text: 'The Old Gods have already won. You are merely the last page of a closing book!' },
-      { text: 'The Twilight Nova silences your skills. Bring Fel to devour the shadows of the Hammer.' },
+      { text: 'Dominate the three Twilight shrines: hold two at round end to score. Fel devours shadow.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'domination', need: 5 },
+    zones: [[2, 4], [4, 2], [5, 6]],
     scale: 1.42,
     reward: 'chogall',
     rewardLine: "Cho'gall's two heads bow as one. The Twilight's Hammer joins your banner.",
@@ -1557,13 +1567,13 @@ export const STAGES = [
   },
   {
     id: 'blackwing-descent', index: 23, name: 'Blackwing Descent', region: 'Blackrock Mountain',
-    intro: 'Nefarian has rebuilt his father\'s sanctum beneath Blackrock. Shadowflame clings to the cavern — shadow smothers fire.',
+    intro: 'Nefarian has rebuilt his father\'s sanctum beneath Blackrock. Slay the Lord of Blackwing — his draconic brood does not matter. Shadow smothers fire.',
     story: [
       { text: 'Beneath Blackrock Mountain, obsidian vaults hum with draconic experiments.' },
       { speaker: 'nefarian', text: 'My father failed. I have learned from his mistakes — and refined them.' },
-      { text: 'Shadow smothers fire. Bring the Old Gods\' power and break the Lord of Blackwing.' },
+      { text: 'Slay Nefarian himself — his brood does not matter. Shadow smothers fire.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'assassinate' },
     scale: 1.44,
     reward: 'nefarian',
     rewardLine: 'Nefarian crashes to the obsidian floor. The Lord of Blackwing joins your banner.',
@@ -1663,13 +1673,14 @@ export const STAGES = [
   },
   {
     id: 'the-underhold', index: 26, name: 'The Underhold', region: 'Durotar',
-    intro: 'Garrosh Hellscream rules from the Underhold, his Iron Horde drumming for war. Storm rusts iron — bring the thunder.',
+    intro: 'Garrosh Hellscream rules from the Underhold. Hold the raised arena dais at round end — first side to 6 points claims the crowd. Storm rusts iron.',
     story: [
       { text: 'Beneath Orgrimmar, the Underhold glows with the red heat of forges and blood sport.' },
       { speaker: 'garrosh', text: 'You think you can take my Horde? Then come and take Gorehowl from my hands!' },
-      { text: 'Storm breaks iron. Bring the thunder and shatter the Iron Warchief.' },
+      { text: 'King of the hill: hold the central high-ground dais at round end to score; first side to 6 wins. Storm breaks iron.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'hill', need: 6 },
+    hill: [[4, 4], [5, 4], [4, 5], [5, 5]],
     scale: 1.5,
     reward: 'garrosh',
     rewardLine: 'Garrosh drops to one knee, then offers you Gorehowl. The Iron Warchief joins your banner.',
@@ -1679,7 +1690,7 @@ export const STAGES = [
       '..........',
       '..~....~..',
       '....^^....',
-      '..~....~..',
+      '..~.^^.~..',
       '..........',
       '..##..##..',
       '..........',
@@ -1698,13 +1709,14 @@ export const STAGES = [
   },
   {
     id: 'silver-hand', index: 27, name: 'The Silver Hand', region: 'Western Plaguelands',
-    intro: 'Uther the Lightbringer stands amid the ruins of the Silver Hand, his hammer blazing against the Plague. Iron breaks Holy.',
+    intro: 'Uther the Lightbringer stands amid the ruins of the Silver Hand. Keep the Val\'kyr shieldmaiden alive for 6 rounds — or break Uther\'s host. Iron breaks Holy.',
     story: [
       { text: 'The Silver Hand still rings with the last oath of the paladins who fell here.' },
       { speaker: 'uther', text: 'The Light has not abandoned this place. It never will — not while I stand.' },
-      { text: 'Holy banishes fel, but iron breaks holy. Bring your Iron champions to test the Lightbringer.' },
+      { text: 'Protect the Val\'kyr for six rounds; if she falls, the trial is lost. Iron breaks Holy; bring your Iron champions.' },
     ],
-    objective: { type: 'rout' },
+    objective: { type: 'protect', rounds: 6, ally: "Val'kyr" },
+    allies: [{ boss: 'valkyr', x: 0, y: 8, protected: true, link: 100, hpBonus: 30 }],
     scale: 1.52,
     reward: 'uther',
     rewardLine: 'Uther lowers his hammer and raises a hand in salute. The Lightbringer joins your banner.',
@@ -2071,7 +2083,7 @@ export const PREFIGHTS = [
     id: 'black-temple-2', actId: 'black-temple', order: 2, prefight: true,
     name: 'The Pit of Shadows', region: 'Shadowmoon Valley',
     intro: "Teron Gorefiend's shadow cuts across the pit. Spread out, or his line will catch you all.",
-    objective: { type: 'rout' }, scale: 0.9,
+    objective: { type: 'domination', need: 3 }, scale: 0.9,
     terrain: [
       '..........',
       '..##..##..',
@@ -2089,12 +2101,14 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'cultist', x: 7, y: 5 },
     ],
+
+    zones: [[4,1],[5,4],[5,7]],
   },
   {
     id: 'ahnqiraj-1', actId: 'ahnqiraj', order: 1, prefight: true,
     name: 'The Outer Sands', region: 'The Ruins of the Old Empire',
     intro: "Ossirian's ancient guard patrols the outer sands. Fel devours shadow — and shadow is everywhere here.",
-    objective: { type: 'rout' }, scale: 0.85,
+    objective: { type: 'survive', rounds: 3 }, scale: 0.85,
     terrain: [
       '.%%....%%.',
       '..........',
@@ -2112,12 +2126,14 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 6, y: 2 },
       { boss: 'cultist', x: 6, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"cultist","x":8,"y":0},{"boss":"cultist","x":9,"y":0}]}],
   },
   {
     id: 'ahnqiraj-2', actId: 'ahnqiraj', order: 2, prefight: true,
     name: 'The Hive Vault', region: 'The Ruins of the Old Empire',
     intro: 'Viscidus oozes through the hive vault. Slime bursts slow the unwary.',
-    objective: { type: 'rout' }, scale: 0.95,
+    objective: { type: 'assassinate' }, scale: 0.95,
     terrain: [
       '..........',
       '.%..%%..%.',
@@ -2210,7 +2226,7 @@ export const PREFIGHTS = [
     id: 'ulduar-2', actId: 'ulduar', order: 2, prefight: true,
     name: 'The Descent', region: 'The Prison of Yogg-Saron',
     intro: 'General Vezax bars the descent. Cracked pillars offer cover — and can be broken.',
-    objective: { type: 'rout' }, scale: 1.1,
+    objective: { type: 'domination', need: 4 }, scale: 1.1,
     terrain: [
       '..........',
       '..#....#..',
@@ -2228,6 +2244,8 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 6 },
       { boss: 'cultist', x: 7, y: 2, championId: 'brenna' },
     ],
+
+    zones: [[3,1],[5,4],[6,7]],
   },
   {
     id: 'sunwell-1', actId: 'sunwell', order: 1, prefight: true,
@@ -2279,7 +2297,7 @@ export const PREFIGHTS = [
     id: 'dragon-soul-1', actId: 'dragon-soul', order: 1, prefight: true,
     name: 'The Skyfire Deck', region: 'The Maelstrom',
     intro: 'Hagara the Stormbinder lashes the deck with freezing lightning. Take her down before the Destroyer lands.',
-    objective: { type: 'rout' }, scale: 1.15,
+    objective: { type: 'assassinate' }, scale: 1.15,
     terrain: [
       '~.........',
       '.~...##...',
@@ -2302,7 +2320,7 @@ export const PREFIGHTS = [
     id: 'dragon-soul-2', actId: 'dragon-soul', order: 2, prefight: true,
     name: 'The Twilight Gate', region: 'The Maelstrom',
     intro: 'Ultraxion guards the Twilight Gate. His breath silences skills — end him quickly.',
-    objective: { type: 'rout' }, scale: 1.25,
+    objective: { type: 'domination', need: 4 }, scale: 1.25,
     terrain: [
       '..........',
       '.##....##.',
@@ -2320,6 +2338,8 @@ export const PREFIGHTS = [
       { boss: 'flamewaker', x: 7, y: 3 },
       { boss: 'cultist', x: 7, y: 5, championId: 'oren' },
     ],
+
+    zones: [[3,1],[5,4],[6,7]],
   },
   {
     id: 'ruby-sanctum-1', actId: 'ruby-sanctum', order: 1, prefight: true,
@@ -2348,7 +2368,7 @@ export const PREFIGHTS = [
     id: 'ruby-sanctum-2', actId: 'ruby-sanctum', order: 2, prefight: true,
     name: 'The Obsidian Spire', region: 'Wyrmrest Temple',
     intro: 'Saviana Ragefire waits beneath the obsidian spire, her breath hot enough to melt stone.',
-    objective: { type: 'rout' }, scale: 1.3,
+    objective: { type: 'survive', rounds: 4 }, scale: 1.3,
     terrain: [
       '..^....^..',
       '..........',
@@ -2366,12 +2386,14 @@ export const PREFIGHTS = [
       { boss: 'flamewaker', x: 7, y: 3 },
       { boss: 'stormcaller', x: 7, y: 5 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"flamewaker","x":8,"y":0},{"boss":"flamewaker","x":9,"y":0}]}],
   },
   {
     id: 'emerald-nightmare-1', actId: 'emerald-nightmare', order: 1, prefight: true,
     name: 'The Dreaming Glade', region: 'The Dreaming',
     intro: 'Nythendra drifts through the glade, her breath spreading rot through the roots.',
-    objective: { type: 'rout' }, scale: 1.25,
+    objective: { type: 'capture', need: 4 }, scale: 1.25,
     terrain: [
       '.%......%.',
       '..........',
@@ -2389,6 +2411,8 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 7, y: 2, championId: 'mira' },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+
+    runes: [[2,1],[5,4],[7,7]],
   },
   {
     id: 'emerald-nightmare-2', actId: 'emerald-nightmare', order: 2, prefight: true,
@@ -2417,7 +2441,7 @@ export const PREFIGHTS = [
     id: 'blackrock-foundry-1', actId: 'blackrock-foundry', order: 1, prefight: true,
     name: 'The Slag Yard', region: 'Gorgrond',
     intro: 'Garr leads the slag crews, his molten fists clearing the way for the Warlord.',
-    objective: { type: 'rout' }, scale: 0.95,
+    objective: { type: 'domination', need: 3 }, scale: 0.95,
     terrain: [
       '..........',
       '..#....#..',
@@ -2435,12 +2459,14 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'flamewaker', x: 7, y: 6 },
     ],
+
+    zones: [[3,1],[5,4],[7,7]],
   },
   {
     id: 'blackrock-foundry-2', actId: 'blackrock-foundry', order: 2, prefight: true,
     name: 'The Iron Crucible', region: 'Gorgrond',
     intro: 'Baltharus guards the crucible with a blade that roots trespassers in place.',
-    objective: { type: 'rout' }, scale: 1.0,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.0,
     terrain: [
       '..........',
       '...xx.....',
@@ -2458,6 +2484,8 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"ghoul","x":8,"y":0},{"boss":"ghoul","x":9,"y":0}]}],
   },
   {
     id: 'scarlet-monastery-1', actId: 'scarlet-monastery', order: 1, prefight: true,
@@ -2533,7 +2561,7 @@ export const PREFIGHTS = [
     id: 'naxxramas-2', actId: 'naxxramas', order: 2, prefight: true,
     name: 'The Plague Vault', region: 'Plaguewood',
     intro: 'Nezir\'s freezing gale sweeps the plague vault. Every step slows in the killing cold.',
-    objective: { type: 'rout' }, scale: 1.08,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.08,
     terrain: [
       '..........',
       '...##.....',
@@ -2551,6 +2579,8 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'cultist', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"ghoul","x":8,"y":0},{"boss":"ghoul","x":9,"y":0}]}],
   },
   {
     id: 'iron-crucible-1', actId: 'iron-crucible', order: 1, prefight: true,
@@ -2579,7 +2609,7 @@ export const PREFIGHTS = [
     id: 'iron-crucible-2', actId: 'iron-crucible', order: 2, prefight: true,
     name: 'The Forge Gate', region: 'Gorgrond',
     intro: 'Ossirian holds the forge gate, his ancient blade untouched by steel.',
-    objective: { type: 'rout' }, scale: 1.1,
+    objective: { type: 'capture', need: 4 }, scale: 1.1,
     terrain: [
       '..........',
       '...%%.....',
@@ -2597,12 +2627,14 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+
+    runes: [[2,1],[4,4],[7,7]],
   },
   {
     id: 'halls-of-valor-1', actId: 'halls-of-valor', order: 1, prefight: true,
     name: 'The Golden Gate', region: 'Stormheim',
     intro: 'Anshal swoops through the golden gate, his zephyr throwing challengers back.',
-    objective: { type: 'rout' }, scale: 1.08,
+    objective: { type: 'capture', need: 4 }, scale: 1.08,
     terrain: [
       '..........',
       '..^^..^^..',
@@ -2620,12 +2652,14 @@ export const PREFIGHTS = [
       { boss: 'stormcaller', championId: 'sable', x: 8, y: 2 },
       { boss: 'ghoul', x: 6, y: 6 },
     ],
+
+    runes: [[2,1],[4,4],[7,7]],
   },
   {
     id: 'halls-of-valor-2', actId: 'halls-of-valor', order: 2, prefight: true,
     name: 'The Hall of Trials', region: 'Stormheim',
     intro: 'Algalon the Observer weighs the hall with starlight and Big Bang.',
-    objective: { type: 'rout' }, scale: 1.12,
+    objective: { type: 'assassinate' }, scale: 1.12,
     terrain: [
       '..........',
       '...#..#...',
@@ -2672,7 +2706,7 @@ export const PREFIGHTS = [
     id: 'the-nexus-2', actId: 'the-nexus', order: 2, prefight: true,
     name: 'The Coldarra Spire', region: 'Coldarra',
     intro: 'Hagara the Stormbinder lashes the spire with ice and lightning.',
-    objective: { type: 'rout' }, scale: 1.15,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.15,
     terrain: [
       '..........',
       '...#..#...',
@@ -2690,6 +2724,8 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 8, y: 3 },
       { boss: 'stormcaller', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"cultist","x":8,"y":0},{"boss":"cultist","x":9,"y":0}]}],
   },
   {
     id: 'throne-of-thunder-1', actId: 'throne-of-thunder', order: 1, prefight: true,
@@ -2720,7 +2756,7 @@ export const PREFIGHTS = [
     id: 'throne-of-thunder-2', actId: 'throne-of-thunder', order: 2, prefight: true,
     name: 'The Court of Conquerors', region: 'Isle of Thunder',
     intro: 'Saviana Ragefire burns across the Court of Conquerors, her breath searing all it touches.',
-    objective: { type: 'rout' }, scale: 1.18,
+    objective: { type: 'domination', need: 3 }, scale: 1.18,
     terrain: [
       '..........',
       '..##..##..',
@@ -2738,12 +2774,14 @@ export const PREFIGHTS = [
       { boss: 'stormcaller', x: 7, y: 3 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+
+    zones: [[4,1],[5,4],[5,7]],
   },
   {
     id: 'assembly-of-iron-1', actId: 'assembly-of-iron', order: 1, prefight: true,
     name: 'The Iron Hall', region: 'Ulduar',
     intro: 'General Vezax guards the Iron Hall, marking every defender for the dark below.',
-    objective: { type: 'rout' }, scale: 1.15,
+    objective: { type: 'assassinate' }, scale: 1.15,
     terrain: [
       '..........',
       '..#....#..',
@@ -2766,7 +2804,7 @@ export const PREFIGHTS = [
     id: 'assembly-of-iron-2', actId: 'assembly-of-iron', order: 2, prefight: true,
     name: 'The Runic Vault', region: 'Ulduar',
     intro: 'Brutallus bars the runic vault, his meteor slashes burning through armour.',
-    objective: { type: 'rout' }, scale: 1.2,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.2,
     terrain: [
       '..........',
       '...xx.....',
@@ -2784,12 +2822,14 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'cultist', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"ghoul","x":8,"y":0},{"boss":"ghoul","x":9,"y":0}]}],
   },
   {
     id: 'sanctum-of-light-1', actId: 'sanctum-of-light', order: 1, prefight: true,
     name: 'The Silver Chapel', region: 'Light\'s Hope',
     intro: 'Felmyst circles the Silver Chapel, its corrupting breath weakening every defender.',
-    objective: { type: 'rout' }, scale: 1.18,
+    objective: { type: 'capture', need: 4 }, scale: 1.18,
     terrain: [
       '..........',
       '..^^..^^..',
@@ -2807,12 +2847,14 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+
+    runes: [[2,1],[5,4],[7,7]],
   },
   {
     id: 'sanctum-of-light-2', actId: 'sanctum-of-light', order: 2, prefight: true,
     name: 'The Ashbringer\'s Vigil', region: 'Light\'s Hope',
     intro: 'Baron Geddon stands watch over the vigil, his living bombs setting the chapel alight.',
-    objective: { type: 'rout' }, scale: 1.22,
+    objective: { type: 'assassinate' }, scale: 1.22,
     terrain: [
       '..........',
       '...#..#...',
@@ -2835,7 +2877,7 @@ export const PREFIGHTS = [
     id: 'halls-of-lightning-1', actId: 'halls-of-lightning', order: 1, prefight: true,
     name: 'The Storm Forge', region: 'The Storm Peaks',
     intro: 'Anshal rides the storm forge, his zephyr throwing defenders from the dais.',
-    objective: { type: 'rout' }, scale: 1.2,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.2,
     terrain: [
       '..........',
       '..#....#..',
@@ -2853,12 +2895,14 @@ export const PREFIGHTS = [
       { boss: 'stormcaller', x: 7, y: 2 },
       { boss: 'stormcaller', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"stormcaller","x":8,"y":0},{"boss":"stormcaller","x":9,"y":0}]}],
   },
   {
     id: 'halls-of-lightning-2', actId: 'halls-of-lightning', order: 2, prefight: true,
     name: 'The Titan Spire', region: 'The Storm Peaks',
     intro: 'Hagara the Stormbinder lashes the titan spire with ice and lightning.',
-    objective: { type: 'rout' }, scale: 1.25,
+    objective: { type: 'domination', need: 3 }, scale: 1.25,
     terrain: [
       '..........',
       '..^^..^^..',
@@ -2876,12 +2920,14 @@ export const PREFIGHTS = [
       { boss: 'stormcaller', x: 7, y: 2 },
       { boss: 'cultist', x: 7, y: 6 },
     ],
+
+    zones: [[2,1],[5,4],[7,7]],
   },
   {
     id: 'hellfire-citadel-1', actId: 'hellfire-citadel', order: 1, prefight: true,
     name: 'The Fel Gate', region: 'Tanaan Jungle',
     intro: 'Il\'gynoth pulses before the Fel Gate, its eye corrupting every defender.',
-    objective: { type: 'rout' }, scale: 1.25,
+    objective: { type: 'assassinate' }, scale: 1.25,
     terrain: [
       '..........',
       '...xx.....',
@@ -2904,7 +2950,7 @@ export const PREFIGHTS = [
     id: 'hellfire-citadel-2', actId: 'hellfire-citadel', order: 2, prefight: true,
     name: 'The Burning Throne', region: 'Tanaan Jungle',
     intro: 'Viscidus guards the Burning Throne, its caustic slime slowing every step.',
-    objective: { type: 'rout' }, scale: 1.3,
+    objective: { type: 'capture', need: 4 }, scale: 1.3,
     terrain: [
       '..........',
       '..#....#..',
@@ -2922,13 +2968,15 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 8, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+
+    runes: [[3,1],[4,4],[6,7]],
   },
   // --- Book III skirmishes (Acts 22-28) -------------------------------------
   {
     id: 'bastion-of-twilight-1', actId: 'bastion-of-twilight', order: 1, prefight: true,
     name: 'The Twilight Gate', region: 'Twilight Highlands',
     intro: 'Ultraxion guards the Twilight Gate, his hour of twilight silencing every spell.',
-    objective: { type: 'rout' }, scale: 1.32,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.32,
     terrain: [
       '..........',
       '..#....#..',
@@ -2946,12 +2994,14 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"cultist","x":8,"y":0},{"boss":"cultist","x":9,"y":0}]}],
   },
   {
     id: 'bastion-of-twilight-2', actId: 'bastion-of-twilight', order: 2, prefight: true,
     name: "The Hammer's Anvil", region: 'Twilight Highlands',
     intro: "Nythendra's spores choke the anvil, her breath burning through armour.",
-    objective: { type: 'rout' }, scale: 1.36,
+    objective: { type: 'domination', need: 4 }, scale: 1.36,
     terrain: [
       '..........',
       '..^^..^^..',
@@ -2969,12 +3019,14 @@ export const PREFIGHTS = [
       { boss: 'cultist', championId: 'mira', x: 7, y: 2 },
       { boss: 'abomination', x: 8, y: 6 },
     ],
+
+    zones: [[2,1],[5,4],[7,7]],
   },
   {
     id: 'blackwing-descent-1', actId: 'blackwing-descent', order: 1, prefight: true,
     name: 'The Obsidian Span', region: 'Blackrock Mountain',
     intro: 'Baron Geddon guards the obsidian span, his living bombs setting the walkway alight.',
-    objective: { type: 'rout' }, scale: 1.34,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.34,
     terrain: [
       '..........',
       '..~....~..',
@@ -2992,6 +3044,8 @@ export const PREFIGHTS = [
       { boss: 'flamewaker', x: 7, y: 2 },
       { boss: 'flamewaker', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"flamewaker","x":8,"y":0},{"boss":"flamewaker","x":9,"y":0}]}],
   },
   {
     id: 'blackwing-descent-2', actId: 'blackwing-descent', order: 2, prefight: true,
@@ -3020,7 +3074,7 @@ export const PREFIGHTS = [
     id: 'mimiron-workshop-1', actId: 'mimiron-workshop', order: 1, prefight: true,
     name: 'The Lightning Foundry', region: 'Ulduar',
     intro: 'Algalon the Observer descends on the foundry, his Big Bang glowing with starlight.',
-    objective: { type: 'rout' }, scale: 1.36,
+    objective: { type: 'capture', need: 4 }, scale: 1.36,
     terrain: [
       '..........',
       '..#....#..',
@@ -3038,12 +3092,14 @@ export const PREFIGHTS = [
       { boss: 'stormcaller', x: 7, y: 2 },
       { boss: 'stormcaller', x: 7, y: 6 },
     ],
+
+    runes: [[3,1],[5,4],[6,7]],
   },
   {
     id: 'mimiron-workshop-2', actId: 'mimiron-workshop', order: 2, prefight: true,
     name: 'The Coolant Wells', region: 'Ulduar',
     intro: 'Hagara the Stormbinder lashes the coolant wells with ice and lightning.',
-    objective: { type: 'rout' }, scale: 1.4,
+    objective: { type: 'assassinate' }, scale: 1.4,
     terrain: [
       '..........',
       '..^^..^^..',
@@ -3066,7 +3122,7 @@ export const PREFIGHTS = [
     id: 'frozen-necropolis-1', actId: 'frozen-necropolis', order: 1, prefight: true,
     name: 'The Bone Gate', region: 'Dragonblight',
     intro: 'Lord Marrowgar guards the Bone Gate, his frozen bone storm slowing every step.',
-    objective: { type: 'rout' }, scale: 1.38,
+    objective: { type: 'survive', rounds: 4 }, scale: 1.38,
     terrain: [
       '..........',
       '..#....#..',
@@ -3084,12 +3140,14 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 2 },
       { boss: 'ghoul', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"ghoul","x":8,"y":0},{"boss":"ghoul","x":9,"y":0}]}],
   },
   {
     id: 'frozen-necropolis-2', actId: 'frozen-necropolis', order: 2, prefight: true,
     name: 'The Frost Crypts', region: 'Dragonblight',
     intro: 'Nezir sweeps through the frost crypts, his freezing gale slowing every defender.',
-    objective: { type: 'rout' }, scale: 1.42,
+    objective: { type: 'capture', need: 4 }, scale: 1.42,
     terrain: [
       '..........',
       '...xx.....',
@@ -3107,6 +3165,8 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 7, y: 3 },
       { boss: 'frostwyrm', x: 7, y: 6 },
     ],
+
+    runes: [[2,1],[6,4],[7,7]],
   },
   {
     id: 'the-underhold-1', actId: 'the-underhold', order: 1, prefight: true,
@@ -3136,7 +3196,7 @@ export const PREFIGHTS = [
     id: 'the-underhold-2', actId: 'the-underhold', order: 2, prefight: true,
     name: 'The Underhold Gate', region: 'Durotar',
     intro: 'Baltharus holds the Underhold gate, his blade tempest rooting defenders in place.',
-    objective: { type: 'rout' }, scale: 1.44,
+    objective: { type: 'domination', need: 4 }, scale: 1.44,
     terrain: [
       '..........',
       '..^....^..',
@@ -3154,6 +3214,8 @@ export const PREFIGHTS = [
       { boss: 'ghoul', x: 7, y: 3 },
       { boss: 'flamewaker', x: 7, y: 6 },
     ],
+
+    zones: [[2,1],[5,4],[7,7]],
   },
   {
     id: 'silver-hand-1', actId: 'silver-hand', order: 1, prefight: true,
@@ -3229,7 +3291,7 @@ export const PREFIGHTS = [
     id: 'tomb-of-sargeras-2', actId: 'tomb-of-sargeras', order: 2, prefight: true,
     name: 'The Abyssal Stair', region: 'The Broken Shore',
     intro: "Il'gynoth pulses on the abyssal stair, its eye corrupting every defender.",
-    objective: { type: 'rout' }, scale: 1.5,
+    objective: { type: 'survive', rounds: 3 }, scale: 1.5,
     terrain: [
       '..........',
       '...xx.....',
@@ -3247,6 +3309,8 @@ export const PREFIGHTS = [
       { boss: 'cultist', x: 7, y: 3 },
       { boss: 'flamewaker', x: 7, y: 6 },
     ],
+
+    waves: [{"round":2,"enemies":[{"boss":"cultist","x":8,"y":0},{"boss":"cultist","x":9,"y":0}]}],
   },
 ];
 export const PREFIGHT_BY_ID = Object.fromEntries(PREFIGHTS.map(p => [p.id, p]));
@@ -3278,6 +3342,8 @@ for (const pf of PREFIGHTS) {
     hint = `Hold out for ${pf.objective.rounds} rounds against ${cmd.name} to open the way deeper into ${actName}.`;
   } else if (pf.objective.type === 'capture') {
     hint = `Bind ${pf.objective.need} rune charge to open the way deeper into ${actName} while ${cmd.name}'s guard contests the runes.`;
+  } else if (pf.objective.type === 'domination') {
+    hint = `Hold the majority of the shrines until you reach ${pf.objective.need} points to open the way deeper into ${actName}.`;
   } else {
     hint = `Defeat ${cmd.name} to open the way deeper into ${actName}.`;
   }
@@ -3326,6 +3392,7 @@ export function objectiveText(objective, bossName) {
   if (objective.type === 'capture') return `Charge the binding runes: control runes at the end of rounds until ${objective.need} charge is reached.`;
   if (objective.type === 'flag') return 'Seize the enemy banner and carry it back to your own camp — if the carrier falls, the banner returns to its stand.';
   if (objective.type === 'hill') return `Hold the hill at the end of rounds to score — first side to ${objective.need} points wins.`;
+  if (objective.type === 'domination') return `Hold the majority of the shrines at the end of each round — first side to ${objective.need} points wins.`;
   if (objective.type === 'escape') return 'Get every surviving unit onto a gate tile — or defeat every enemy.';
   if (objective.type === 'protect') return `Keep ${objective.ally || 'the ally'} alive for ${objective.rounds} rounds — or defeat every enemy.`;
   if (objective.type === 'gauntlet') return 'Hold out against endless escalating waves — every cleared wave pays out.';
@@ -3339,6 +3406,7 @@ export function objectiveShort(objective) {
   if (objective.type === 'capture') return `Bind runes (${objective.need})`;
   if (objective.type === 'flag') return 'Capture the flag';
   if (objective.type === 'hill') return `King of the hill (${objective.need})`;
+  if (objective.type === 'domination') return `Dominate shrines (${objective.need})`;
   if (objective.type === 'escape') return 'Reach the gate';
   if (objective.type === 'protect') return `Protect ${objective.ally || 'ally'}`;
   if (objective.type === 'gauntlet') return 'Endless Gauntlet';

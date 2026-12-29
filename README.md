@@ -43,12 +43,12 @@ learn the cycle and the realms fall in order.
   rubble slows you down, deep **water** blocks movement and knockback while beams and
   ranged attacks still fly across it, **high ground** gives +25% damage, and **cracked
   walls** (20 HP) block movement and LOS until you smash them with an attack or a blast.
-- **Eight scenario objectives across the main campaign and Trials** — rout, assassinate,
-  **survive**, **bind runes**, **capture the flag**, **king of the hill**, **escape** and
-  **protect**. Acts 3, 4, 5, 7, 9, 15 and 16 each use a different non-rout scenario (flag,
-  runes, survive, hill, protect, escape), and Side Trials remix all six special
-  objectives. Flag, hill, gate and protected-ally markers are drawn on the battlefield
-  with live progress in the header and AI goal-seeking for each objective.
+- **Nine scenario objectives across the main campaign, skirmishes and Trials** — rout,
+  assassinate, **survive**, **bind runes**, **capture the flag**, **king of the hill**,
+  **dominate shrines** (hold the majority of 3 shrines at round end — first side to the
+  target points wins), **escape** and **protect**. Flag, hill, shrine, rune, gate and
+  protected-ally markers are drawn on the battlefield with live progress in the header
+  and AI goal-seeking for each objective.
 - **Six Side Trials** — unlockable fixed missions: **The Frozen Escape** (escape),
   **Hold the Skywall** (protect), **The Shattered Runes** (bind runes), **The Twin
   Banners** (capture the flag), **The Highmaul Throne** (king of the hill) and **The
@@ -65,13 +65,11 @@ learn the cycle and the realms fall in order.
 - **Difficulty & battlefield events** — switch **Normal / Heroic** (enemies +15% HP/ATK)
   on the war map; Ulduar's whispers Silence everyone for round 3, and Dragon Soul's lava
   erupts mid-fight. Hovering an enemy now shows its **predicted next-turn intent**.
-- **Varied pre-boss skirmishes** — the 56 pre-fight skirmishes now mix **rout** (43),
-  **assassinate** (5: Bone Halls, North Wind Peak, The Fel Egress, The Rotted Heart,
-  Shadowflame Vault), **survive with reinforcement waves** (5: Terrace Approach,
-  Observatory, Thunder Gate, Iron Docks, Chapel of Light) and **capture runes** (3:
-  Frozen Ramparts, Frozen Crypt, Azure Ring). Skirmishes also feature rift/lava events
-  and enemy champions (Sable, Brenna and Mira among them), and every prefight pill and
-  picker advertises its objective.
+- **Varied pre-boss skirmishes** — the 56 pre-fight skirmishes spread across five
+  objectives: **rout** (10), **assassinate** (12), **survive with reinforcement waves**
+  (16), **capture runes** (10) and **dominate shrines** (8). Skirmishes also feature
+  rift/lava events and enemy champions (Sable, Brenna and Mira among them), and every
+  prefight pill and picker advertises its objective.
 - **28 acts, 84 battles** — every act has **two pre-fight skirmishes** against enemy
   commanders before its boss (clear both to unlock the boss), then the act's hand-built boss
   battle; escalating power, a two-phase "slay Deathwing" finale (the Destroyer rises as
@@ -87,11 +85,12 @@ learn the cycle and the realms fall in order.
   (Kel'Thuzad — Frost, survive 7 rounds with waves), **The Underhold** (Garrosh Hellscream —
   Iron), **The Silver Hand** (Uther the Lightbringer — Holy) and the finale **The Tomb of
   Sargeras** (Gul'dan — Fel, assassinate). Every element has **four acts**.
-  Main acts now use all eight objectives so fights stay varied: Act 3 **capture the flag**
-  (Black Temple banner run), Act 4 **bind runes**, Acts 5/7 **survive** (Four Winds and
-  Sunwell), Act 9 **king of the hill** (Ruby dais), Act 15 **protect** the Val'kyr in
-  Halls of Valor and Act 16 **escape** through the Nexus gates — alongside the assassinate
-  acts (Deathwing, Xavius, Archimonde, Mimiron, Gul'dan).
+  Only Acts 1–2 are plain routs — the other 26 acts use every objective type: Acts 3 & 11
+  **capture the flag**, Acts 4/12/18 **bind runes**, Acts 5/7/25 **survive**, Acts 6/17/22
+  **dominate three shrines** (new mode: hold the majority at round end, first to 5
+  points), Acts 9/14/26 **king of the hill**, Acts 13/16 **escape**, Acts 15/19/27
+  **protect** a marked ally, and 7 **assassinate** acts (Deathwing, Xavius, Loken,
+  Archimonde, Nefarian, Mimiron, Gul'dan).
 - **Bonding & collection** — victories raise each participating boss's **Link** (+12%, up to
   100%, boosting HP and ATK) and recruit that act's master to your roster.
 - **3 save slots** — each slot keeps its own bosses, Link, Renown, relics, upgrades and
@@ -302,7 +301,7 @@ Opening `index.html` directly from disk will not work because browsers block ES 
 
 | Command | What it does |
 |---|---|
-| `npm test` | 130 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
+| `npm test` | 131 headless tests over the data, rules engine, AI, save layer and portrait set (`node --test`, no dependencies) |
 | `npm run balance` | AI-vs-AI report: a sequential 8-act campaign with Link/recruits accumulating, each act from a fresh roster, plus a lineup/champion sensitivity probe (`node scripts/balance.mjs <act> --log` for a full battle log) |
 | `node scripts/smoke.mjs` | End-to-end smoke test: drives a real Chrome/Edge headlessly via DevTools, plays all three Act 1 battles (two new pre-fights + Ragnaros) with real mouse clicks (including Undo, Speed, keyboard cursor, Threat overlay, enemy intent and Sound), then seeds a full roster and checks Ulduar, relics, items, trials/gauntlet pickers, Yogg's cone targeting, and finally exercises `__conquestReset()`. Verifies saves, unlocks, deep links, mobile layout and every portrait; writes screenshots to `.smoke/`. Set `SMOKE_URL` to run it against the deployed site |
 
@@ -335,7 +334,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    130 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    131 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -346,7 +345,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.60 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.61 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

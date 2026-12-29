@@ -559,7 +559,8 @@ export class BattleView {
     const hasGates = !!(state.gates && state.gates.length);
     const hasFlag = !!(state.flagPos && state.flagHome);
     const hasHill = !!(state.hillTiles && state.hillTiles.length);
-    if (!hasRunes && !hasGates && !hasFlag && !hasHill) return;
+    const hasZones = !!(state.zones && state.zones.length);
+    if (!hasRunes && !hasGates && !hasFlag && !hasHill && !hasZones) return;
     const ctx = this.ctx;
     const pulse = 0.5 + 0.5 * Math.sin(now / 380);
     if (hasHill) {
@@ -594,6 +595,35 @@ export class BattleView {
           ctx.closePath();
           ctx.fill();
         }
+        ctx.restore();
+      }
+    }
+    if (hasZones) {
+      for (const zone of state.zones) {
+        const occ = state.units.filter(u => u.alive && u.x === zone.x && u.y === zone.y);
+        const p = occ.some(u => u.team === 'player');
+        const e = occ.some(u => u.team === 'enemy');
+        const col = p && !e ? '120,196,255' : e && !p ? '255,110,96' : p && e ? '240,200,110' : '255,215,120';
+        const cx = (zone.x + 0.5) * TILE, cy = (zone.y + 0.5) * TILE;
+        ctx.save();
+        ctx.fillStyle = `rgba(${col},${0.12 + 0.08 * pulse})`;
+        roundRect(ctx, zone.x * TILE + 3, zone.y * TILE + 3, TILE - 6, TILE - 6, 5);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(${col},${0.55 + 0.25 * pulse})`;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 4]);
+        roundRect(ctx, zone.x * TILE + 4, zone.y * TILE + 4, TILE - 8, TILE - 8, 5);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // shrine obelisk/diamond crest
+        ctx.fillStyle = `rgba(${col},${0.45 + 0.25 * pulse})`;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 10);
+        ctx.lineTo(cx + 7, cy - 1);
+        ctx.lineTo(cx, cy + 10);
+        ctx.lineTo(cx - 7, cy - 1);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
     }

@@ -257,11 +257,11 @@ async function main() {
     if (bootedMap.cards !== 28 || bootedMap.locked !== 27 || bootedMap.activeNav !== '' || !bootedMap.townBack || bootedMap.glance || bootedMap.books !== 3 || bootedMap.filters !== 4 || bootedMap.bookOrder !== 'book-1,book-2,book-3') throw new Error(`Campaign map looks wrong: ${JSON.stringify(bootedMap)}`);
     await checkPortraits('map', 28); // campaign tab shows only the 28 stage cards
     const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
-    if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t)) || !objLabels.some(t => /Capture the flag/i.test(t)) || !objLabels.some(t => /King of the hill/i.test(t)) || !objLabels.some(t => /Reach the gate/i.test(t)) || !objLabels.some(t => /Protect/i.test(t))) {
+    if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t)) || !objLabels.some(t => /Capture the flag/i.test(t)) || !objLabels.some(t => /King of the hill/i.test(t)) || !objLabels.some(t => /Reach the gate/i.test(t)) || !objLabels.some(t => /Protect/i.test(t)) || !objLabels.some(t => /Dominate shrines/i.test(t))) {
       throw new Error(`campaign should show all eight objective types: ${JSON.stringify(objLabels)}`);
     }
     const pfTitles = await cdp.eval(`[...document.querySelectorAll('.stage-card .pf-pill:not(.boss)')].map(e => e.getAttribute('title') || '').join(' | ')`);
-    if (!/Bind runes \(4\)/i.test(pfTitles) || !/Survive 3 rounds/i.test(pfTitles) || !/Slay the boss/i.test(pfTitles)) {
+    if (!/Bind runes \(4\)/i.test(pfTitles) || !/Survive 3 rounds/i.test(pfTitles) || !/Slay the boss/i.test(pfTitles) || !/Dominate shrines/i.test(pfTitles)) {
       throw new Error(`prefight pills should advertise their varied objectives: ${pfTitles.slice(0, 220)}`);
     }
     // Campaign filters: Cleared (empty), Current, element Fire (4 acts), then All.

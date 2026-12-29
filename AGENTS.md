@@ -5,7 +5,7 @@ Working notes for AI coding agents on **Conquest of Azeroth** — a tactical bos
 ## Commands
 
 ```bash
-npm test          # node --test tests/engine.test.mjs (engine + data integrity, 130 tests)
+npm test          # node --test tests/engine.test.mjs (engine + data integrity, 131 tests)
 npm start         # local static server (server.mjs)
 npm run balance   # AI-vs-AI balance report
 npm run deploy    # netlify deploy --prod
@@ -24,10 +24,10 @@ node scripts/smoke.mjs   # headless-browser end-to-end playthrough
 
 ## Versioning
 
-- Releases follow the `v0.XX` convention in the git log; the latest shipped version is **v0.60**.
-- `GAME_VERSION` in `src/data.js` is the single in-game source of truth. It renders the footer badge (`#app-version` as `v0.60`) and is exposed on the console debug API as `__conquest.version`.
-- Keep the version in sync across `GAME_VERSION` (`src/data.js`), `package.json` (`0.60.0`), the "current build" line in `README.md`, and the changelog in `docs/PLAN.md`.
-- When shipping a user-visible change, bump to the next `v0.XX` (e.g. 0.60 → 0.61), update those files, and prefix the commit message with `v0.XX — ...`.
+- Releases follow the `v0.XX` convention in the git log; the latest shipped version is **v0.61**.
+- `GAME_VERSION` in `src/data.js` is the single in-game source of truth. It renders the footer badge (`#app-version` as `v0.61`) and is exposed on the console debug API as `__conquest.version`.
+- Keep the version in sync across `GAME_VERSION` (`src/data.js`), `package.json` (`0.61.0`), the "current build" line in `README.md`, and the changelog in `docs/PLAN.md`.
+- When shipping a user-visible change, bump to the next `v0.XX` (e.g. 0.61 → 0.62), update those files, and prefix the commit message with `v0.XX — ...`.
 - Don't hard-code a second version string in the UI; import `GAME_VERSION` instead. The smoke test verifies the footer badge and debug version match the `v0.XX` format.
 
 ## Auto-commit & push to GitHub

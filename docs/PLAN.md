@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.60 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.61 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.60 — shipped)
+## 5. Scope (v0.61 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -251,7 +251,7 @@ reproducible and testable.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
 - Help page from the top navbar (and a first-battle auto-help modal) with the element table, terrain, statuses, objectives and controls.
 - Responsive layout down to phone widths; reduced-motion respected across all animations; PWA/offline support and CSP headers shipped.
-- 130 engine/AI/portrait/save/daily/trial/gauntlet/bossrush/economy/energy/kingdom/story/NG+/affix/affinity/item/recruitment/audio/pre-fight/rank/theme/animation/VFX/unit-info/medal tests (`node --test`), a balance report script (sequential campaign
+- 131 engine/AI/portrait/save/daily/trial/gauntlet/bossrush/economy/energy/kingdom/story/NG+/affix/affinity/item/recruitment/audio/pre-fight/rank/theme/animation/VFX/unit-info/medal tests (`node --test`), a balance report script (sequential campaign
   with Link accumulation + fresh-roster runs + sensitivity probe), and a headless-Chrome
   smoke test that plays a whole battle through real mouse input (including Undo, Speed,
   the keyboard cursor and the Threat overlay), then seeds a full roster to check Ulduar,
@@ -288,7 +288,7 @@ src/
   app.js            hash router, screens (map / picker / battle), DOM refresh,
                     battle flow orchestration, timers and teardown
   main.js           boot + error fallback
-tests/engine.test.mjs   130 node:test cases over data, rules, AI, daily, trials, gauntlet, boss rush, economy, energy, kingdoms, story, NG+/affixes, affinity/items/evolution/recruitment/ranks/rooted, pre-fights, themes/animation/VFX, unit info metadata, medals, saves and portraits
+tests/engine.test.mjs   131 node:test cases over data, rules, AI, daily, trials, gauntlet, boss rush, economy, energy, kingdoms, story, NG+/affixes, affinity/items/evolution/recruitment/ranks/rooted, pre-fights, themes/animation/VFX, unit info metadata, medals, saves and portraits
 scripts/smoke.mjs       headless-Chrome end-to-end playthrough with screenshots
 scripts/balance.mjs     AI-vs-AI campaign + sensitivity report
 server.mjs              zero-dependency local static server (`npm start`)
@@ -307,7 +307,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 130 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 131 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -340,6 +340,28 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.61 — Nine objectives, near-zero rout campaign, new Domination mode**
+- **New `domination` objective**: 3 shrine tiles drawn on the canvas with control
+  tint/obelisk crests; at round end the side holding the majority of shrines scores 1
+  point (contested/equal = no score); first side to `need` wins/loses. AI spreads
+  across free shrines, and the battle header shows `Shrines N/need · Enemy M/need`.
+- **Main acts now use all nine objectives**: only Acts 1–2 remain **rout**. Converted:
+  Act 6 Ulduar, Act 17 Throne of Thunder and Act 22 Bastion of Twilight → **domination**
+  (need 5); Act 11 Blackrock Foundry → **capture the flag**; Acts 12/18 → **capture
+  runes**; Acts 13/16 → **escape**; Acts 14/26 → **king of the hill** (Acts 14 & 26
+  central high ground raised); Acts 19/27 → **protect** an elite ally (Crusader/Val'kyr,
+  link 100 + bonus HP); Acts 20/23 → **assassinate**. Campaign spread: 2 rout, 2 flag,
+  3 capture, 3 survive, 3 domination, 3 hill, 2 escape, 3 protect, 7 assassinate.
+- **Skirmishes decluttered further**: 56 prefights now mix **10 rout, 12 assassinate,
+  16 survive, 10 capture and 8 domination** (up from 43 routs), with objective-specific
+  prologues and pills/pickers advertising each objective.
+- **Rules/AI/UI/tests**: `zoneControl()`, domination round scoring + win/lose checks, AI
+  shrine-seeking, canvas shrine rendering, `objectiveText/Short`, picker/help copy and
+  data validation all extended; new domination unit test added (131 tests).
+- Tests **131/131**, balance **28/28** sequential (fresh-roster probe also wins the new
+  objective acts), prefight balance wins all 56 skirmishes, smoke green (campaign and
+  prefight objective labels include Dominate shrines). Docs updated to v0.61.
 
 **Shipped in v0.60 — Varied pre-boss skirmishes**
 - **56 pre-fight skirmishes now mix four objectives** instead of being all routs:
@@ -1114,7 +1136,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.60**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.61**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

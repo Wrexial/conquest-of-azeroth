@@ -107,7 +107,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
 
     assert.ok(BOSSES[s.reward], `${s.id}: reward exists`);
     assert.ok(!STARTER_BOSSES.includes(s.reward), `${s.id}: reward should not be a starter`);
-    assert.ok(['rout', 'assassinate', 'survive', 'capture', 'flag', 'hill', 'escape', 'protect'].includes(s.objective.type), `${s.id}: objective type`);
+    assert.ok(['rout', 'assassinate', 'survive', 'capture', 'flag', 'hill', 'domination', 'escape', 'protect'].includes(s.objective.type), `${s.id}: objective type`);
     if (s.objective.type === 'survive') assert.ok(s.objective.rounds >= 1, `${s.id}: survive needs rounds`);
     if (s.objective.type === 'flag') {
       for (const key of ['flag', 'flagHome']) {
@@ -128,6 +128,19 @@ test('data: every stage map is well formed and spawns are valid', () => {
         assert.ok(!hillSeen.has(hk), `${s.id}: duplicate hill tile`);
         assert.ok(!spawnKeys.has(hk), `${s.id}: hill tile starts occupied`);
         hillSeen.add(hk);
+      }
+    }
+    if (s.objective.type === 'domination') {
+      assert.ok(s.objective.need >= 1, `${s.id}: domination needs a target`);
+      assert.ok(Array.isArray(s.zones) && s.zones.length >= 2, `${s.id}: domination needs zones`);
+      const zoneSeen = new Set();
+      for (const [zx, zy] of s.zones) {
+        assert.ok(zx >= 0 && zx < MAP_W && zy >= 0 && zy < MAP_H, `${s.id}: shrine in bounds`);
+        assert.ok(walkable(zx, zy), `${s.id}: shrine walkable`);
+        const zk = `${zx},${zy}`;
+        assert.ok(!zoneSeen.has(zk), `${s.id}: duplicate shrine`);
+        assert.ok(!spawnKeys.has(zk), `${s.id}: shrine starts occupied`);
+        zoneSeen.add(zk);
       }
     }
     if (s.objective.type === 'escape') {
@@ -1446,7 +1459,7 @@ test('new campaign coverage: 28 acts with 4 per element, and each act has an own
   }
   // The campaign mixes every objective type, including all side-trial scenarios.
   const objectiveTypes = new Set(STAGES.map(s => s.objective.type));
-  for (const t of ['rout', 'assassinate', 'survive', 'capture', 'flag', 'hill', 'escape', 'protect']) {
+  for (const t of ['rout', 'assassinate', 'survive', 'capture', 'flag', 'hill', 'domination', 'escape', 'protect']) {
     assert.ok(objectiveTypes.has(t), `campaign has no ${t} objective`);
   }
 });
@@ -3608,7 +3621,7 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
       assert.equal(pf.prefight, true);
       assert.equal(pf.actId, act.id);
       assert.ok(pf.name && pf.intro && pf.region);
-      assert.ok(['rout', 'assassinate', 'survive', 'capture'].includes(pf.objective.type), `${pf.id}: objective type`);
+      assert.ok(['rout', 'assassinate', 'survive', 'capture', 'domination'].includes(pf.objective.type), `${pf.id}: objective type`);
       if (pf.objective.type === 'survive') assert.ok(pf.objective.rounds >= 1, `${pf.id}: survive rounds`);
       if (pf.objective.type === 'capture') {
         assert.ok(pf.objective.need >= 1, `${pf.id}: capture need`);
@@ -3647,6 +3660,19 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
           assert.ok(!occupied.has(`${rx},${ry}`), `${pf.id}: rune starts free`);
         }
       }
+      if (pf.objective.type === 'domination') {
+        assert.ok(pf.objective.need >= 1, `${pf.id}: domination need`);
+        assert.ok(Array.isArray(pf.zones) && pf.zones.length >= 2, `${pf.id}: domination zones`);
+        const pfZoneSeen = new Set();
+        for (const [zx, zy] of pf.zones) {
+          assert.ok(zx >= 0 && zx < MAP_W && zy >= 0 && zy < MAP_H, `${pf.id}: zone in bounds`);
+          assert.ok(walkable(zx, zy), `${pf.id}: zone walkable`);
+          const zk = `${zx},${zy}`;
+          assert.ok(!pfZoneSeen.has(zk), `${pf.id}: duplicate zone`);
+          assert.ok(!occupied.has(zk), `${pf.id}: zone starts free`);
+          pfZoneSeen.add(zk);
+        }
+      }
       if (pf.waves) {
         assert.ok(Array.isArray(pf.waves) && pf.waves.length >= 1, `${pf.id}: waves list`);
         for (const w of pf.waves) {
@@ -3672,7 +3698,7 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
     }
   }
   const pfObjectives = new Set(PREFIGHTS.map(p => p.objective.type));
-  for (const t of ['rout', 'assassinate', 'survive', 'capture']) {
+  for (const t of ['rout', 'assassinate', 'survive', 'capture', 'domination']) {
     assert.ok(pfObjectives.has(t), `prefights have no ${t} skirmish`);
   }
   assert.equal(commanders.size, 20, 'all 20 commander bosses lead a skirmish');
@@ -4184,6 +4210,41 @@ test('king of the hill: holding the dais scores each round; contested or enemy-h
   while (!s.result && guard++ < 10) endRound(s);
   assert.equal(s.result, 'win');
   assert.equal(s.progress, 6);
+});
+
+test('domination: majority of shrines scores each round; first side to the target wins or loses', () => {
+  const s = fresh('ulduar', [{ bossId: 'patchwerk', championId: null }, { bossId: 'sindragosa', championId: null }]);
+  assert.equal(s.objective.type, 'domination');
+  assert.equal(s.objective.need, 5);
+  assert.equal(s.zones.length, 3);
+  const p0 = R.getUnit(s, 'p0');
+  const p1 = R.getUnit(s, 'p1');
+  p0.x = s.zones[0].x; p0.y = s.zones[0].y;
+  p1.x = s.zones[1].x; p1.y = s.zones[1].y;
+  // Park all enemies away from every shrine.
+  const off = [[8, 0], [9, 0], [8, 4], [9, 4], [8, 6]];
+  s.units.filter(u => u.team === 'enemy').forEach((e, i) => { e.x = off[i][0]; e.y = off[i][1]; });
+  endRound(s);
+  assert.equal(s.progress, 1, 'holding 2 of 3 shrines scores a point');
+  assert.equal(s.enemyProgress, 0);
+  assert.ok(s.log.some(l => /Shrines held 2\/3/.test(l.text)));
+
+  // Enemy majority scores for the enemy.
+  p0.x = 0; p0.y = 8; p1.x = 1; p1.y = 8;
+  const enemies = s.units.filter(u => u.team === 'enemy' && u.alive);
+  enemies[0].x = s.zones[0].x; enemies[0].y = s.zones[0].y;
+  enemies[1].x = s.zones[1].x; enemies[1].y = s.zones[1].y;
+  endRound(s);
+  assert.equal(s.enemyProgress, 1, 'enemy holding 2 shrines scores');
+
+  // Player reaching the target wins.
+  p0.x = s.zones[0].x; p0.y = s.zones[0].y;
+  p1.x = s.zones[1].x; p1.y = s.zones[1].y;
+  enemies.forEach((e) => { e.x = 8; e.y = 0; });
+  let guard = 0;
+  while (!s.result && guard++ < 8) endRound(s);
+  assert.equal(s.result, 'win');
+  assert.equal(s.progress, 5);
 });
 
 test('survive siege trial: waves arrive and holding out 7 rounds wins', () => {

@@ -302,6 +302,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     flagHome: stage.flagHome ? { x: stage.flagHome[0], y: stage.flagHome[1] } : null,
     flagCarrier: null,
     hillTiles: (stage.hill || []).map(([x, y]) => ({ x, y })),
+    zones: (stage.zones || []).map(([x, y]) => ({ x, y })),
     progress: 0,
     enemyProgress: 0,
     obstacles,
@@ -546,6 +547,20 @@ export function hillHolder(state) {
   return 'neutral';
 }
 
+// Domination: count how many shrines each side holds exclusively.
+export function zoneControl(state) {
+  const zones = state.zones || [];
+  let player = 0, enemy = 0;
+  for (const z of zones) {
+    const occ = state.units.filter(u => u.alive && u.x === z.x && u.y === z.y);
+    const p = occ.some(u => u.team === 'player');
+    const e = occ.some(u => u.team === 'enemy');
+    if (p && !e) player += 1;
+    else if (e && !p) enemy += 1;
+  }
+  return { player, enemy, total: zones.length };
+}
+
 // Scoring that happens as a round closes, before the next round begins.
 function resolveRoundEnd(state) {
   if (state.result) return;
@@ -566,6 +581,17 @@ function resolveRoundEnd(state) {
       log(state, `Enemy holds the hill: ${Math.min(state.enemyProgress, obj.need)}/${obj.need}.`);
     } else if (holder === 'contested') {
       log(state, 'The hill is contested — no point scored.');
+    }
+  } else if (obj.type === 'domination') {
+    const zc = zoneControl(state);
+    if (zc.player > zc.enemy) {
+      state.progress = (state.progress || 0) + 1;
+      log(state, `Shrines held ${zc.player}/${zc.total}: ${Math.min(state.progress, obj.need)}/${obj.need}.`);
+    } else if (zc.enemy > zc.player) {
+      state.enemyProgress = (state.enemyProgress || 0) + 1;
+      log(state, `Enemy holds ${zc.enemy}/${zc.total} shrines: ${Math.min(state.enemyProgress, obj.need)}/${obj.need}.`);
+    } else {
+      log(state, `Shrines contested (${zc.player} each) — no point scored.`);
     }
   }
   checkResult(state);
@@ -605,6 +631,9 @@ export function checkResult(state) {
     if (carrier && carrier.alive && state.flagHome
       && carrier.x === state.flagHome.x && carrier.y === state.flagHome.y) state.result = 'win';
   } else if (state.objective.type === 'hill') {
+    if ((state.progress || 0) >= state.objective.need) state.result = 'win';
+    else if ((state.enemyProgress || 0) >= state.objective.need) state.result = 'lose';
+  } else if (state.objective.type === 'domination') {
     if ((state.progress || 0) >= state.objective.need) state.result = 'win';
     else if ((state.enemyProgress || 0) >= state.objective.need) state.result = 'lose';
   }

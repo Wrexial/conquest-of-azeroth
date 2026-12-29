@@ -118,6 +118,10 @@ export function planAiTurn(state, uid) {
     } else {
       goals = enemies.map(e => ({ x: e.x, y: e.y }));
     }
+  } else if (objective.type === 'domination' && (state.zones || []).length) {
+    const free = state.zones.filter(z => !state.units.some(a =>
+      a.alive && a.team === u.team && a.uid !== u.uid && a.x === z.x && a.y === z.y));
+    goals = (free.length ? free : state.zones).map(z => ({ x: z.x, y: z.y }));
   } else if (objective.type === 'capture' && (state.runes || []).length) {
     // Spread across runes: prefer runes no living teammate is already standing on.
     const free = state.runes.filter(r => !state.units.some(a =>
