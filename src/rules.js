@@ -52,7 +52,7 @@ export function obstacleHp(state, x, y) {
   const hp = state.obstacles ? state.obstacles[key(x, y)] : undefined;
   return typeof hp === 'number' ? hp : 0;
 }
-function terrainMoveCost(u, kind) {
+export function terrainMoveCost(u, kind) {
   if (u.itemId === 'terrainboots' && (kind === 'rough' || kind === 'lava')) return 1;
   return TERRAIN_COST[kind];
 }

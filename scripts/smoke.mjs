@@ -622,6 +622,19 @@ async function main() {
           const clearedInspect = await cdp.eval(`({ has: document.querySelector('#inspect-card')?.classList.contains('has-unit'), prompt: document.querySelector('#inspect-card .inspect-empty')?.innerText || '' })`);
           if (clearedInspect.has || !/Hover a unit/.test(clearedInspect.prompt)) throw new Error(`inspect clear button failed: ${JSON.stringify(clearedInspect)}`);
           log('   inspect panel: clear (✕) resets tooltip and range overlay');
+          // Terrain inspector: hover an empty special tile and read its effects.
+          const terrainSpot = await cdp.eval(`(() => { const st = window.__conquest.app.battle; const order = ['lava', 'ice', 'holy', 'high', 'rough', 'water', 'cracked', 'wall']; for (const kind of order) { for (let y = 0; y < st.h; y++) for (let x = 0; x < st.w; x++) { if (st.terrain[y][x] !== kind) continue; if (st.units.some((u) => u.alive && u.x === x && u.y === y)) continue; return [x, y, kind]; } } return null; })()`);
+          if (terrainSpot) {
+            await hoverTile(terrainSpot[0], terrainSpot[1]);
+            await sleep(160);
+            const terrainUi = await cdp.eval(`({ has: document.querySelector('#inspect-card')?.classList.contains('has-tile'), kind: document.querySelector('#inspect-card .terrain-inspect')?.dataset.terrain || '', title: document.querySelector('#inspect-card .terrain-title .ct-name')?.innerText || '', sub: document.querySelector('#inspect-card .terrain-title .ct-sub')?.innerText || '', info: document.querySelector('#inspect-card .terrain-inspect .tile-info')?.innerText || '', facts: document.querySelector('#inspect-card .terrain-facts')?.innerText || '', close: !!document.querySelector('#inspect-card [data-clear-inspect]') })`);
+            if (!terrainUi.has || terrainUi.kind !== terrainSpot[2] || !terrainUi.title || !/Tile \(\d+, \d+\)/.test(terrainUi.sub) || !/Move cost/i.test(terrainUi.facts) || !/Line of sight/i.test(terrainUi.facts) || !terrainUi.info || !terrainUi.close) {
+              throw new Error(`terrain inspector wrong for ${terrainSpot[2]}: ${JSON.stringify(terrainUi)}`);
+            }
+            log(`   terrain inspector: hovered ${terrainSpot[2]} -> ${terrainUi.title} (${terrainUi.sub}) with move cost + LOS`);
+            await cdp.eval(`document.querySelector('#inspect-card [data-clear-inspect]').click()`);
+            await sleep(100);
+          }
             log(`   enemy intent: ${intent.replace(/\s+/g, ' ').slice(0, 70)}`);
           }
         }

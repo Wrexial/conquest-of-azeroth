@@ -380,12 +380,15 @@ function helpBodyHtml() {
     <table class="type-table"><thead><tr><th>Element</th><th>Strong against</th><th>Weak against</th></tr></thead><tbody>${rows}</tbody></table>
     <h3>Terrain</h3>
     <ul class="help-list">
-      <li><b>Lava</b> — costs 2 movement to enter. Ends your turn at 5 damage… unless you are Fire, which heals 3 instead. Fire bosses love it here.</li>
+      <li><b>Lava</b> — costs 2 movement to enter. Ends your turn at 5 damage… unless you are Fire, which heals 3 instead. Terrain Boots avoid the damage. Fire bosses love it here.</li>
       <li><b>Water</b> — impassable to units and knockback, but ranged attacks, beams, blasts and cones fly straight across it.</li>
       <li><b>High ground</b> — a raised dais. Units standing on it deal <b>+25%</b> damage (previews include it).</li>
+      <li><b>Ice</b> — non-Frost units standing here at the end of their turn are Slowed next turn; costs 2 movement to enter.</li>
+      <li><b>Consecrated ground</b> — holy ground that restores 3 HP at the end of the turn for any unit standing here.</li>
       <li><b>Cracked walls</b> — destructible pillars (20 HP). They block movement and line of sight until you break them with a basic attack or a skill blast.</li>
       <li><b>Rubble</b> — costs 2 movement to enter.</li>
       <li><b>Walls</b> — block movement and line of sight for ranged attacks, beams and blasts.</li>
+      <li><b>Inspect tiles:</b> hover or click any terrain tile to read its full terrain effect, move cost, line of sight, cracked-wall HP, special objective overlays (runes, dais, shrines, gates, banners) and upcoming battlefield events in the Inspecting panel.</li>
     </ul>
     <h3>Boss Skill shapes</h3>
     <ul class="help-list">
@@ -2641,23 +2644,119 @@ function skillShapeText(skill) {
   return String(skill.shape);
 }
 
+const TERRAIN_INSPECT = {
+  floor: {
+    label: 'Open floor', icon: '·', kindLabel: 'Floor', cls: '', move: 1, los: 'Open',
+    desc: 'No special effect. Costs 1 movement to enter; normal attacks and skills pass freely.',
+  },
+  high: {
+    label: 'High ground', icon: '▲', kindLabel: 'Dais', cls: 'good', move: 1, los: 'Open',
+    desc: 'A raised dais: units standing here deal +25% damage with basic attacks and Boss Skills.',
+  },
+  lava: {
+    label: 'Lava', icon: '♨', kindLabel: 'Hazard', cls: 'bad', move: 2, los: 'Open',
+    desc: 'At the end of a unit\'s turn: 5 damage to non-Fire units, or heals Fire units 3 HP instead. Fire bosses are immune to the burn; Terrain Boots avoid the damage.',
+  },
+  rough: {
+    label: 'Rubble', icon: '▨', kindLabel: 'Rough', cls: '', move: 2, los: 'Open',
+    desc: 'Broken footing: entering a rubble tile costs 2 movement. No end-of-turn effect.',
+  },
+  water: {
+    label: 'Water', icon: '≈', kindLabel: 'Deep water', cls: '', move: null, los: 'Open (shots pass over)',
+    desc: 'Impassable to movement and knockback, but ranged attacks, beams, blasts and cones fly straight over it.',
+  },
+  wall: {
+    label: 'Wall', icon: '▦', kindLabel: 'Wall', cls: '', move: null, los: 'Blocked',
+    desc: 'Blocks movement and line of sight. Units cannot stand here; ranged attacks, beams and blasts cannot pass through.',
+  },
+  cracked: {
+    label: 'Cracked wall', icon: '✕', kindLabel: 'Obstacle', cls: '', move: null, los: 'Blocked',
+    desc: 'Blocks movement and line of sight until shattered. Basic attacks and skill blasts can break it (20 HP).',
+  },
+  ice: {
+    label: 'Ice', icon: '❄', kindLabel: 'Slick ground', cls: 'bad', move: 2, los: 'Open',
+    desc: 'Non-Frost units standing here at the end of their turn are Slowed next turn. Frost units ignore it; costs 2 movement to enter.',
+  },
+  holy: {
+    label: 'Consecrated ground', icon: '✦', kindLabel: 'Holy ground', cls: 'good', move: 1, los: 'Open',
+    desc: 'Restores 3 HP at the end of the turn for any unit standing here (up to max HP). Costs 1 movement to enter.',
+  },
+};
+
+function terrainMoveText(kind, meta, unit) {
+  if (meta.move === null) return 'Impassable';
+  if (!unit) return String(meta.move);
+  const eff = R.terrainMoveCost(unit, kind);
+  if (Number.isFinite(eff) && eff !== meta.move) return `${eff} for ${unit.name} (base ${meta.move})`;
+  return String(meta.move);
+}
+
+function terrainInspectMeta(st, kind, unit = null) {
+  const base = TERRAIN_INSPECT[kind] || { label: kind, icon: '?', kindLabel: kind, cls: '', move: null, los: '—', desc: '' };
+  const meta = { ...base };
+  if (kind === 'lava' && unit && unit.type === 'fire') meta.cls = 'good';
+  if (kind === 'ice' && unit && unit.type === 'frost') meta.cls = 'good';
+  meta.moveText = terrainMoveText(kind, meta, unit);
+  return meta;
+}
+
+function tileFeatures(st, tile) {
+  const { x, y } = tile;
+  const has = (arr) => Array.isArray(arr) && arr.some((p) => p.x === x && p.y === y);
+  const out = [];
+  if (has(st.runes)) out.push({ icon: '◈', label: 'Binding rune', text: 'A warband unit holding this rune at round end adds +1 capture charge.' });
+  if (has(st.hillTiles)) out.push({ icon: '▲', label: 'King of the Hill dais', text: 'Hold the dais at round end to score +1. If both sides stand here it is contested and scores nothing.' });
+  if (has(st.zones)) out.push({ icon: '✦', label: 'Domination shrine', text: 'Hold more shrines than the enemy at round end to score +1.' });
+  if (has(st.gates)) out.push({ icon: '⇥', label: 'Escape gate', text: 'Get every surviving warband unit onto a gate tile to win.' });
+  if (st.flagSpawn && st.flagSpawn.x === x && st.flagSpawn.y === y) {
+    out.push({ icon: '⚑', label: 'Enemy banner stand', text: st.flagCarrier ? 'The banner has been seized — carry it to your camp.' : 'Move a warband unit here to seize the enemy banner, then carry it home.' });
+  }
+  if (st.flagHome && st.flagHome.x === x && st.flagHome.y === y) {
+    out.push({ icon: '⚑', label: 'Banner camp', text: 'Carry the enemy banner back to this tile to win.' });
+  }
+  if (R.terrainAt(st, x, y) === 'cracked') {
+    const hp = R.obstacleHp(st, x, y) || R.CRACKED_WALL_HP;
+    out.push({ icon: '✕', label: `Cracked wall · ${hp} / ${R.CRACKED_WALL_HP} HP`, text: 'Basic attacks or skill blasts shatter it; when broken it becomes open floor.' });
+  }
+  const ev = (st.events || []).find((e) => !e.spawned && Array.isArray(e.tiles) && e.tiles.some(([tx, ty]) => tx === x && ty === y));
+  if (ev) {
+    const fallback = ev.type === 'terrain' ? `This tile becomes ${ev.to} at the start of round ${ev.round}.` : `A battlefield effect triggers here at round ${ev.round}.`;
+    out.push({ icon: '⚠', label: `Battlefield event · round ${ev.round}`, text: ev.text || fallback });
+  }
+  return out;
+}
+
+function terrainInspectHtml(st, tile) {
+  const active = R.activeUnit(st);
+  const kind = R.terrainAt(st, tile.x, tile.y);
+  const meta = terrainInspectMeta(st, kind, active);
+  const features = tileFeatures(st, tile);
+  const x = tile.x + 1, y = tile.y + 1;
+  const here = active && active.x === tile.x && active.y === tile.y;
+  return `<div class="terrain-inspect" data-terrain="${esc(kind)}">
+    <div class="terrain-head">
+      <span class="terrain-swatch terrain-swatch-${esc(kind)}" aria-hidden="true">${meta.icon}</span>
+      <div class="terrain-title">
+        <div class="ct-name">${esc(meta.label)}</div>
+        <div class="ct-sub">Tile (${x}, ${y}) · ${esc(meta.kindLabel)}</div>
+      </div>
+    </div>
+    <div class="tile-info ${meta.cls}"><b>${esc(meta.label)}</b> — ${esc(meta.desc)}</div>
+    <div class="terrain-facts">
+      <div><span class="muted small">Move cost</span><b>${esc(meta.moveText)}</b></div>
+      <div><span class="muted small">Line of sight</span><b>${esc(meta.los)}</b></div>
+      ${here ? `<div><span class="muted small">Occupied by</span><b>${esc(active.name)} (active)</b></div>` : ''}
+    </div>
+    ${features.length ? `<ul class="terrain-features">${features.map((f) => `<li><span class="terrain-feature-icon" aria-hidden="true">${f.icon}</span><div><b>${esc(f.label)}</b><p>${esc(f.text)}</p></div></li>`).join('')}</ul>` : ''}
+    <div class="inspect-hint">Hover any tile to inspect its terrain and effects; click an empty tile or press Esc to clear.</div>
+  </div>`;
+}
+
 function tileInfoHtml(st, u) {
   if (!st) return '';
-  const t = R.terrainAt(st, u.x, u.y);
-  const info = {
-    floor: { label: 'Open floor', desc: 'No special effect.', cls: '' },
-    high: { label: 'High ground', desc: '+25% damage dealt while standing here.', cls: 'good' },
-    lava: {
-      label: 'Lava',
-      desc: u.type === 'fire' ? 'Fire unit: heals 3 HP at the end of its turn.' : '5 damage at the end of its turn (costs 2 movement to enter).',
-      cls: u.type === 'fire' ? 'good' : 'bad',
-    },
-    rough: { label: 'Rubble', desc: 'Costs 2 movement to enter.', cls: '' },
-    water: { label: 'Water', desc: 'Impassable; line of sight passes over it.', cls: '' },
-    wall: { label: 'Wall', desc: 'Blocks movement and line of sight.', cls: '' },
-    cracked: { label: 'Cracked wall', desc: 'Blocks movement and line of sight until shattered.', cls: '' },
-  }[t] || { label: t, desc: '', cls: '' };
-  return `<div class="tile-info ${info.cls}"><b>${esc(info.label)}</b> · tile (${u.x + 1}, ${u.y + 1}) — ${esc(info.desc)}</div>`;
+  const kind = R.terrainAt(st, u.x, u.y);
+  const meta = terrainInspectMeta(st, kind, u);
+  return `<div class="tile-info ${meta.cls}"><b>${esc(meta.label)}</b> · tile (${u.x + 1}, ${u.y + 1}) — ${esc(meta.desc)}</div>`;
 }
 
 function matchupHtml(st, u) {
@@ -3005,6 +3104,8 @@ function refresh() {
     ? { uid: inspEl.dataset.uid, top: scrollBody.scrollTop }
     : ui.inspectScroll;
   const ins = ui.inspectUid ? R.getUnit(st, ui.inspectUid) : null;
+  const tileIns = ui.inspectTile && ui.inspectTile.x >= 0 && ui.inspectTile.y >= 0 && ui.inspectTile.x < st.w && ui.inspectTile.y < st.h
+    ? ui.inspectTile : null;
   if (ins && ins.alive && (!u || ins.uid !== u.uid)) {
     const intent = ins.team === 'enemy' && !ui.busy && !st.result ? intentHtml(st, ins) : '';
     const uidKey = String(ins.uid);
@@ -3020,18 +3121,38 @@ function refresh() {
       <div class="inspect-hint">Range overlay shows every tile this unit can hit next turn. Stays open while you scroll.</div>
     </div>`;
     inspEl.classList.add('has-unit');
+    inspEl.classList.remove('has-tile');
     const nextBody = inspEl.querySelector('.inspect-body');
     if (nextBody) {
       const keep = prevInsp && prevInsp.uid === uidKey ? prevInsp.top : 0;
       nextBody.scrollTop = keep;
       ui.inspectScroll = keep ? { uid: uidKey, top: keep } : null;
     }
+  } else if (tileIns) {
+    const tileKey = `tile:${tileIns.x},${tileIns.y}`;
+    inspEl.dataset.uid = tileKey;
+    inspEl.innerHTML = `<div class="inspect-head">
+      <h3 class="card-h">Inspecting</h3>
+      <span class="inspect-kind tile">Terrain</span>
+      <button class="inspect-close" type="button" data-clear-inspect title="Clear inspected tile (Esc)" aria-label="Clear inspected tile">✕</button>
+    </div>
+    <div class="inspect-body">
+      ${terrainInspectHtml(st, tileIns)}
+    </div>`;
+    inspEl.classList.add('has-unit', 'has-tile');
+    const nextBody = inspEl.querySelector('.inspect-body');
+    if (nextBody) {
+      const keep = prevInsp && prevInsp.uid === tileKey ? prevInsp.top : 0;
+      nextBody.scrollTop = keep;
+      ui.inspectScroll = keep ? { uid: tileKey, top: keep } : null;
+    }
   } else {
     if (ui.inspectUid && (!ins || !ins.alive)) ui.inspectUid = null;
+    if (ui.inspectTile && (!tileIns)) ui.inspectTile = null;
     inspEl.dataset.uid = '';
     inspEl.innerHTML = `<div class="inspect-head"><h3 class="card-h">Inspecting</h3></div>
-      <div class="inspect-body inspect-empty"><p class="muted small">Hover a unit on the field to inspect it. It stays open while you read or scroll — click ✕ or press Esc to clear.</p></div>`;
-    inspEl.classList.remove('has-unit');
+      <div class="inspect-body inspect-empty"><p class="muted small">Hover a unit or tile on the field to inspect it. It stays open while you read or scroll — click ✕ or press Esc to clear.</p></div>`;
+    inspEl.classList.remove('has-unit', 'has-tile');
     ui.inspectScroll = null;
   }
 
@@ -3684,11 +3805,17 @@ function handleHover(tile) {
   if (!st || !ui) return;
   ui.hover = tile;
   const occ = tile ? R.unitAt(st, tile.x, tile.y) : null;
-  // Hovering a unit switches inspection; leaving the canvas or crossing empty
-  // tiles keeps the last inspected unit open so its details can be scrolled.
+  // Hovering a unit inspects the unit; hovering empty terrain inspects the tile.
+  // Leaving the canvas (tile === null) keeps the last inspection sticky so it
+  // stays open while reading or scrolling the sidebar.
   if (occ) {
-    if (ui.inspectUid !== occ.uid) ui.inspectScroll = null;
+    if (ui.inspectUid !== occ.uid || ui.inspectTile) ui.inspectScroll = null;
     ui.inspectUid = occ.uid;
+    ui.inspectTile = null;
+  } else if (tile) {
+    if (!ui.inspectTile || ui.inspectTile.x !== tile.x || ui.inspectTile.y !== tile.y) ui.inspectScroll = null;
+    ui.inspectTile = { x: tile.x, y: tile.y };
+    ui.inspectUid = null;
   }
   refresh();
 }
@@ -3697,8 +3824,9 @@ function handleCancel() {
   const ui = app.ui;
   if (!ui) return;
   if (ui.mode !== 'idle') { ui.mode = 'idle'; refresh(); return; }
-  if (ui.inspectUid) {
+  if (ui.inspectUid || ui.inspectTile) {
     ui.inspectUid = null;
+    ui.inspectTile = null;
     ui.inspectScroll = null;
     ui.hover = null;
     refresh();
@@ -3740,9 +3868,17 @@ function handleTileClick(tile) {
     const wall = R.obstacleTargetsFrom(st, u, u.x, u.y).find((o) => o.x === tile.x && o.y === tile.y);
     if (wall) { performPlayerAction(() => R.attackObstacle(st, u.uid, tile.x, tile.y)); return; }
   }
-  // Idle click on any unit keeps it selected in the Inspecting card.
+  // Idle click keeps a unit or terrain tile selected in the Inspecting card.
   const occ = R.unitAt(st, tile.x, tile.y);
-  if (occ) { ui.inspectUid = occ.uid; refresh(); }
+  if (occ) {
+    ui.inspectUid = occ.uid;
+    ui.inspectTile = null;
+  } else {
+    ui.inspectUid = null;
+    ui.inspectTile = { x: tile.x, y: tile.y };
+    ui.inspectScroll = null;
+  }
+  refresh();
 }
 
 // --- keyboard controls ---------------------------------------------------------
@@ -3866,6 +4002,7 @@ function showBattle() {
     mode: 'idle',
     hover: null,
     inspectUid: null,
+    inspectTile: null,
     inspectScroll: null,
     hl: { move: {}, targets: {} },
     aoe: [],
@@ -3935,6 +4072,7 @@ function showBattle() {
   el.inspectCard.addEventListener('click', (e) => {
     if (e.target.closest('[data-clear-inspect]')) {
       ui.inspectUid = null;
+      ui.inspectTile = null;
       ui.inspectScroll = null;
       ui.hover = null;
       refresh();

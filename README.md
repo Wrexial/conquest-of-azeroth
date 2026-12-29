@@ -72,6 +72,13 @@ learn the cycle and the realms fall in order.
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
 
+  **v0.67** adds a **terrain inspector**: hover or click any battlefield tile to read
+  its terrain label and full effect, move cost for the active unit (including Terrain
+  Boots), line-of-sight rules, cracked-wall HP, next battlefield event, and special
+  objective overlays (runes, King of the Hill dais, domination shrines, escape gates,
+  banner stands/camps). The active unit tile readout also covers the new ice and holy
+  terrain.
+
   **v0.66** adds **progressive side-system unlocks** (locked town buildings, challenges
   and modes show the act that opens them; Act 1 opens Bazaar/Farmstead/Forge/Courtyard,
   Act 2 Training Grounds & Champions Hall, Act 3 Daily Trial & Gauntlet, Acts 4–6
@@ -375,7 +382,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.66 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.67 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic
