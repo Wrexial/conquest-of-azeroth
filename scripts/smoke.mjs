@@ -227,7 +227,7 @@ async function main() {
     await sleep(600);
     const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link'), version: document.querySelector('#app-version')?.textContent || '', debugVersion: window.__conquest?.version || '', townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, missionKicker: document.querySelector('.map-realm .town-node-primary .town-node-kicker')?.innerText || '', missionTitle: document.querySelector('.map-realm .town-node-primary b')?.innerText || '', missionCta: document.querySelector('.map-realm .town-node-primary em')?.innerText || '', missionHref: document.querySelector('.map-realm .town-node-primary')?.getAttribute('href') || '', panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, links: [...document.querySelectorAll('.map-realm .town-map a.town-node')].map(a => a.getAttribute('href')) })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.bootLeft || booted.nav !== 9 || booted.activeNav !== 'town' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '') || booted.townNodes !== 14 || booted.townLinks !== 10 || booted.townButtons !== 4 || !/current mission/i.test(booted.missionKicker) || !/Act 1 · The Molten Core/i.test(booted.missionTitle) || !/Skirmish 1/i.test(booted.missionCta) || booted.missionHref !== '#/squad/molten-core-1' || booted.panel || booted.upgrades !== 0 || booted.selects !== 0 || !booted.links.includes('#/challenges') || !booted.links.includes('#/warband') || !booted.links.includes('#/market') || !booted.links.includes('#/codex') || !booted.links.includes('#/chronicle') || !booted.links.includes('#/medals')) {
+    if (!booted.booted || booted.bootLeft || booted.nav !== 9 || booted.activeNav !== 'town' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '') || booted.townNodes !== 14 || booted.townLinks !== 10 || booted.townButtons !== 4 || !/current mission/i.test(booted.missionKicker) || !/Act 1 · The Molten Core/i.test(booted.missionTitle) || !/Skirmish 1/i.test(booted.missionCta) || booted.missionHref !== '#/squad/molten-core-1' || booted.panel || booted.upgrades !== 0 || booted.selects !== 0 || !booted.links.includes('#/challenges') || !booted.links.includes('#/warband') || !booted.links.includes('#/training') || !booted.links.includes('#/champions') || !booted.links.includes('#/market') || !booted.links.includes('#/codex') || !booted.links.includes('#/chronicle') || !booted.links.includes('#/medals')) {
       throw new Error(`Town landing looks wrong: ${JSON.stringify(booted)}`);
     }
     log('   version badge: ' + booted.version);
@@ -257,16 +257,26 @@ async function main() {
     log('   difficulty toggle: normal -> heroic -> normal (persisted)');
     await shot('01-map');
 
-    // Tabs split the map into focused views: Warband, Challenges, Realm.
-    log('1b. Warband tab');
+    // Tabs split the map into focused views: Warband, Training, Champions, Challenges, Town.
+    log('1b. Warband / Training Grounds / Champions Hall');
     await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband tab');
     await sleep(200);
-    const warbandUi = await cdp.eval(`({ cards: document.querySelectorAll('.map-warband .roster-strip .roster-card').length, stages: document.querySelectorAll('.map-warband .stage-card').length, train: document.querySelectorAll('.map-warband [data-train]').length, rest: document.querySelectorAll('.map-warband [data-rest]').length, champs: document.querySelectorAll('.map-warband .champ-rank-row').length, title: document.querySelector('.map-warband h1')?.innerText || '' })`);
-    if (warbandUi.cards !== 3 || warbandUi.stages !== 0 || warbandUi.train !== 3 || warbandUi.rest !== 3 || warbandUi.champs !== 7 || warbandUi.title !== 'Your warband') throw new Error(`warband tab wrong on fresh map: ${JSON.stringify(warbandUi)}`);
+    const warbandUi = await cdp.eval(`({ cards: document.querySelectorAll('.map-warband .roster-strip .roster-card').length, stages: document.querySelectorAll('.map-warband .stage-card').length, train: document.querySelectorAll('.map-warband [data-train]').length, rest: document.querySelectorAll('.map-warband [data-rest]').length, champs: document.querySelectorAll('.map-warband .champ-rank-row').length, links: [...document.querySelectorAll('.map-warband .hub-link-card')].map(a => a.getAttribute('href')), title: document.querySelector('.map-warband h1')?.innerText || '' })`);
+    if (warbandUi.cards !== 3 || warbandUi.stages !== 0 || warbandUi.train !== 0 || warbandUi.rest !== 0 || warbandUi.champs !== 0 || warbandUi.title !== 'Your warband' || !warbandUi.links.includes('#/training') || !warbandUi.links.includes('#/champions')) throw new Error(`warband tab wrong on fresh map: ${JSON.stringify(warbandUi)}`);
     await checkPortraits('warband', 3);
-    log('   warband: 3 starter bosses, training grounds (3 rows) and champions (7 rows)');
     await shot('01b-warband');
+    await cdp.eval(`document.querySelector('.map-warband .hub-link-card[href="#/training"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.training-page .train-row')`), 3000, 'training grounds page');
+    await sleep(160);
+    const trainingUi = await cdp.eval(`({ title: document.querySelector('.training-page h1')?.innerText || '', train: document.querySelectorAll('.training-page [data-train]').length, rest: document.querySelectorAll('.training-page [data-rest]').length, champs: document.querySelectorAll('.training-page .champ-rank-row').length, back: document.querySelector('.training-page .page-head a')?.getAttribute('href') || '' })`);
+    if (trainingUi.title !== 'Training Grounds' || trainingUi.train !== 3 || trainingUi.rest !== 3 || trainingUi.champs !== 0 || trainingUi.back !== '#/town') throw new Error(`training page wrong: ${JSON.stringify(trainingUi)}`);
+    await cdp.eval(`location.hash = '#/champions'`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.champions-page .champ-rank-row')`), 3000, 'champions hall page');
+    await sleep(160);
+    const champsUi = await cdp.eval(`({ title: document.querySelector('.champions-page h1')?.innerText || '', train: document.querySelectorAll('.champions-page [data-train]').length, champs: document.querySelectorAll('.champions-page .champ-rank-row').length, back: document.querySelector('.champions-page .page-head a')?.getAttribute('href') || '' })`);
+    if (champsUi.title !== 'Champions Hall' || champsUi.train !== 0 || champsUi.champs !== 7 || champsUi.back !== '#/town') throw new Error(`champions page wrong: ${JSON.stringify(champsUi)}`);
+    log('   warband: 3 roster cards + 2 shortcuts; Training Grounds (3 train/rest rows) and Champions Hall (7 champions) are separate pages');
 
     log('1c. Challenges tab (sub-tabs: Daily / Side trials / Endless / World Boss)');
     await cdp.eval(`document.querySelector('.top-nav a[href="#/challenges"]').click()`);
@@ -753,34 +763,43 @@ async function main() {
       log('   market: farm, 6 items, 12 minion contracts; training/champions moved out');
       await cdp.eval(`document.querySelector('[data-buy-produce]').click()`);
       await sleep(180);
-      await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
-      await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband [data-train="patchwerk"]')`), 3000, 'warband management after market');
+      await cdp.eval(`document.querySelector('.top-nav a[href="#/town"]').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-node-training')`), 3000, 'town before training');
+      await cdp.eval(`document.querySelector('.map-realm .town-node-training').click()`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.training-page [data-train="patchwerk"]')`), 3000, 'training grounds after market');
       await sleep(180);
-      const manageUi = await cdp.eval(`({ train: document.querySelectorAll('.map-warband [data-train]').length, rest: document.querySelectorAll('.map-warband [data-rest]').length, champions: document.querySelectorAll('.map-warband .champ-rank-row').length, champRanks: [...document.querySelectorAll('.map-warband .champ-rank-row .lvl-tag')].map(e => e.innerText) })`);
-      if (manageUi.train !== rosterAfterAct1 || manageUi.rest !== rosterAfterAct1 || manageUi.champions !== 7) {
-        throw new Error(`warband management wrong: ${JSON.stringify(manageUi)}`);
+      const manageUi = await cdp.eval(`({ train: document.querySelectorAll('.training-page [data-train]').length, rest: document.querySelectorAll('.training-page [data-rest]').length, champions: document.querySelectorAll('.training-page .champ-rank-row').length })`);
+      if (manageUi.train !== rosterAfterAct1 || manageUi.rest !== rosterAfterAct1 || manageUi.champions !== 0) {
+        throw new Error(`training page management wrong: ${JSON.stringify(manageUi)}`);
       }
-      await cdp.eval(`document.querySelector('.map-warband [data-train="patchwerk"]').click()`);
+      await cdp.eval(`document.querySelector('.training-page [data-train="patchwerk"]').click()`);
       await sleep(220);
       const econ1 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
       if (econ1.gold !== 30 || econ1.produce !== 0 || econ1.xp?.patchwerk !== 50) {
         throw new Error(`market/training transactions wrong: ${JSON.stringify({ gold: econ1.gold, produce: econ1.produce, xp: econ1.xp })}`);
       }
-      // Rest Patchwerk on the Warband page: 10 Gold -> +2 Energy (2 -> 4).
-      await cdp.eval(`document.querySelector('.map-warband [data-rest="patchwerk"]').click()`);
+      // Rest Patchwerk at the Training Grounds: 10 Gold -> +2 Energy (2 -> 4).
+      await cdp.eval(`document.querySelector('.training-page [data-rest="patchwerk"]').click()`);
       await sleep(220);
       const econ2 = await cdp.eval(`JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}')`);
       if (econ2.gold !== 20 || econ2.energy?.patchwerk !== 4) {
         throw new Error(`rest transaction wrong: ${JSON.stringify({ gold: econ2.gold, energy: econ2.energy })}`);
       }
       await sleep(160);
+      log('   training grounds: Produce -> Lv 3 Patchwerk, rested Energy 2 -> 4');
+      await cdp.eval(`location.hash = '#/champions'`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.champions-page .champ-rank-row')`), 3000, 'champions hall after Act 1');
+      await sleep(160);
+      const champRanks = await cdp.eval(`[...document.querySelectorAll('.champions-page .champ-rank-row .lvl-tag')].map(e => e.innerText)`);
+      if (champRanks.length !== 7 || champRanks.filter(r => r === 'Rank 2').length < 3) {
+        throw new Error(`champions should have reached Rank 2 after Act 1: ${JSON.stringify(champRanks)}`);
+      }
+      log('   champions hall: ' + champRanks.join(', '));
+      await cdp.eval(`location.hash = '#/warband'`);
+      await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband roster after training');
+      await sleep(160);
       const lvlTag = await cdp.eval(`document.querySelector('.roster-strip .roster-card .lvl-tag')?.innerText || ''`);
       if (lvlTag !== 'Lv 3') throw new Error(`trained boss should show Lv 3 in the warband: ${lvlTag}`);
-      log('   warband training: Produce -> Lv 3 Patchwerk, rested Energy 2 -> 4');
-      if (manageUi.champRanks.filter(r => r === 'Rank 2').length < 3) {
-        throw new Error(`champions should have reached Rank 2 after Act 1: ${JSON.stringify(manageUi.champRanks)}`);
-      }
-      log('   champion ranks: ' + manageUi.champRanks.join(', '));
       const expectRoster = Object.keys(saved.roster).length;
       const rosterShown = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
       if (rosterShown !== expectRoster) throw new Error(`Roster strip shows ${rosterShown}, expected ${expectRoster}`);

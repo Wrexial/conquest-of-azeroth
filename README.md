@@ -128,7 +128,7 @@ learn the cycle and the realms fall in order.
   where each recruitable boss is claimed.
 - **Champion ranks** — champions earn battle XP and grow from Rank 1–5 (0/20/50/90/140);
   each rank above 1 gives their paired boss **+2% HP and ATK**; shown on the picker,
-  battle unit cards, the Warband page and result screens.
+  battle unit cards, the Champions Hall and result screens.
 - **New mechanics** — **Rooted** (a unit cannot move on its next turn, still acts) on new
   Act 9/10 bosses; **Mira · Void Pull** (pulls every enemy within 3 tiles
   1 tile toward her; Link-100 evolution extends it to 4 tiles). **Vexis · Fel Brand** (6th champion) brands nearby enemies Vulnerable for 2 turns (radius 2, or 3 when evolved with Illidan). **Boss Rush** unlocks after
@@ -159,9 +159,11 @@ learn the cycle and the realms fall in order.
 - **Economy, farming & levelling** — victories pay **Gold** and grant **XP** to every
   participating boss (levels 1–5 give +2 HP / +1 ATK each). Open **Market** in the top bar
   to buy **farm plots** with Gold (each plot yields **Produce** after every campaign or
-  trial victory), buy Produce directly, and hire minions/items. Manage **Training Grounds**
-  (spend Produce to train, Gold to Rest for Energy) and **Champions** on the **Warband**
-  page alongside your roster.
+  trial victory), buy Produce directly, and hire minions/items. The **Training Grounds**
+  (`#/training`) is its own page for spending Produce to train bosses and Gold to Rest
+  for Energy; the **Champions Hall** (`#/champions`) is a separate page for champion
+  ranks, XP bars and affinities. The **Warband** page keeps the roster and shortcuts to
+  both.
 - **Town map is the landing page** — the very first screen (`#/town`) is an illustrated
   map of your realm and the hub for every system. The **War Table** is big, central and
   unmissable: it shows your current mission (`Act 2 · Icecrown Citadel — Continue ·
@@ -209,7 +211,7 @@ learn the cycle and the realms fall in order.
    rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on
    it blocks it. If your warband falls, the act is lost (nothing is lost but time; your
    squad selection is kept).
-4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown in **Market**, the **Warband** page (Training Grounds) and the **Town** map.
+4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown in **Market**, the **Training Grounds**, the **Champions Hall** and the **Town** map.
 
 **Selected / inspected unit panels:** active and hovered/clicked units show a full
 breakdown — HP + shield, statuses with plain-language explanations, effective stats,
@@ -314,7 +316,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.54 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.55 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

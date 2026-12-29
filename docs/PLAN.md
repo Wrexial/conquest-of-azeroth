@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.54 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.55 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.54 — shipped)
+## 5. Scope (v0.55 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,21 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.55 — Training Grounds & Champions Hall split into dedicated pages**
+- **Separate end pages**: the Town map's **Training Grounds** now opens `#/training`
+  (Produce training + Gold Rest rows with its own resource chips) and **Champions Hall**
+  opens `#/champions` (champion ranks, XP bars, skill/affinity summary). Both are
+  dedicated `page-screen` pages with `← Town` headers and their own document titles;
+  the Warband page no longer duplicates those controls.
+- **Warband page streamed down**: it now holds the roster strip, reserve hints and two
+  illustrated shortcut cards linking to Training Grounds and Champions Hall. Training
+  and Rest actions re-render only the Training Grounds page (preserving scroll); the
+  town map nodes and shortcuts route directly to the split pages.
+- Tests **129/129**, smoke green (fresh save: Warband shows 0 train/rest/champion rows
+  and 2 shortcuts; Training Grounds shows 3 train/rest rows; Champions Hall shows 7
+  champions; after Act 1 training/rest/ranks verified on their own pages; landing links
+  include `#/training` and `#/champions`). Docs updated to v0.55.
 
 **Shipped in v0.54 — Town map as the landing page & systems hub**
 - **Default landing is now the Town map** (`#/town`, old `#/realm` still aliases; Town is
@@ -1002,7 +1017,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.54**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.55**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

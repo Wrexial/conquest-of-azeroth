@@ -63,7 +63,7 @@ function closeModal() {
   modal.innerHTML = '';
 }
 
-// Training and Champion management live on the Warband page.
+// Training Grounds and Champions Hall are dedicated town pages.
 function trainRowsHtml(save) {
   return Save.rosterIds(save).map((id) => {
     const b = BOSSES[id];
@@ -100,6 +100,68 @@ function championRowsHtml(save) {
       <span class="muted small">${esc(TYPES[c.type].name)} affinity</span>
     </li>`;
   }).join('');
+}
+
+function showTraining(preserveScroll = false) {
+  const screen = $('#screen');
+  if (!screen) return null;
+  const prevY = window.scrollY;
+  const save = app.save;
+  const rosterIds = Save.rosterIds(save);
+  screen.innerHTML = `
+  <section class="screen page-screen training-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Town building</p>
+        <h1>Training Grounds</h1>
+        <p class="lede">Spend Produce to train bosses (+${TRAIN_XP} XP each; +${LEVEL_STATS.hp} HP / +${LEVEL_STATS.atk} ATK per level, max Lv ${MAX_LEVEL}) and Gold to rest for +${REST_AMOUNT} Energy.</p>
+      </div>
+      <a class="btn ghost small" href="#/town">← Town</a>
+    </div>
+    <div class="market-res warband-res">
+      <span class="gold-tag">Gold ${save.gold || 0}</span>
+      <span class="produce-tag">Produce ${save.produce || 0}</span>
+      <span class="muted small">Train costs ${TRAIN_COST} Produce · Rest costs ${REST_COST} Gold</span>
+    </div>
+    <div class="page-card warband-section">
+      <h3>Boss conditioning <span class="muted small">— ${rosterIds.length} bosses in your warband</span></h3>
+      <ul class="train-list">${trainRowsHtml(save)}</ul>
+    </div>
+  </section>`;
+  window.scrollTo(0, preserveScroll ? prevY : 0);
+  const root = screen.querySelector('.training-page');
+  if (root) {
+    root.querySelectorAll('[data-train]').forEach((btn) => {
+      btn.addEventListener('click', () => { if (Save.trainBoss(app.save, btn.dataset.train)) showTraining(true); });
+    });
+    root.querySelectorAll('[data-rest]').forEach((btn) => {
+      btn.addEventListener('click', () => { if (Save.restBoss(app.save, btn.dataset.rest)) showTraining(true); });
+    });
+  }
+  return null;
+}
+
+function showChampions() {
+  const screen = $('#screen');
+  if (!screen) return null;
+  const save = app.save;
+  screen.innerHTML = `
+  <section class="screen page-screen champions-page">
+    <div class="page-head">
+      <div>
+        <p class="kicker">Town building</p>
+        <h1>Champions Hall</h1>
+        <p class="lede">${CHAMPIONS.length} champions cover all seven elements. Battle XP raises ranks 1–5; each rank above 1 gives their paired boss +2% HP/ATK, and a same-element pairing forms a Perfect Link.</p>
+      </div>
+      <a class="btn ghost small" href="#/town">← Town</a>
+    </div>
+    <div class="page-card warband-section">
+      <h3>Champion roster <span class="muted small">— ranks, XP bars and element affinities</span></h3>
+      <ul class="champ-rank-list">${championRowsHtml(save)}</ul>
+    </div>
+  </section>`;
+  window.scrollTo(0, 0);
+  return null;
 }
 
 function showMarket() {
@@ -141,7 +203,7 @@ function showMarket() {
       <div>
         <p class="kicker">Your realm</p>
         <h1>Market</h1>
-        <p class="lede">Spend Gold on farm plots, held items and minion contracts. Train and rest your bosses on the Warband page.</p>
+        <p class="lede">Spend Gold on farm plots, held items and minion contracts. Train and rest your bosses at the Training Grounds.</p>
       </div>
       <div class="page-head-actions">
         <a class="btn ghost small" href="#/town">← Town</a>
@@ -164,7 +226,7 @@ function showMarket() {
     <ul class="shop-list">${itemRows}</ul>
     <h3>Recruit minions <span class="muted small">— clear the act they appear in, then hire them with Gold</span></h3>
     <ul class="recruit-list">${recruitRows}</ul>
-    <div class="help-footer"><span class="muted small">Battles also grant XP and Gold to every boss and champion that fought. Manage training and Champion Ranks on the Warband page.</span></div>
+    <div class="help-footer"><span class="muted small">Battles also grant XP and Gold to every boss and champion that fought. Manage training at the Training Grounds and Champion Ranks at the Champions Hall.</span></div>
 
     </div>
   </section>`;
@@ -206,14 +268,14 @@ function helpBodyHtml() {
       <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle. Most acts are won by routing every enemy; the finale is won by slaying Deathwing — but the Destroyer rises once more as the <b>Worldbreaker</b> when first defeated, with renewed strength and two summoned Flamewakers. Finish both phases to win. Some acts ask you to <b>survive</b> a set number of rounds or <b>charge binding runes</b> — each rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on it blocks it. Side <b>Trials</b> add six special objectives: <b>capture the flag</b> (seize the enemy banner and carry it home — if the carrier falls, the banner returns), <b>king of the hill</b> (hold the central dais at round end; first side to 6 points wins), <b>survive</b> (hold out against waves), <b>escape</b> (get every surviving boss onto a gate tile), <b>protect</b> (keep the marked AI ally alive for the required rounds) and <b>bind runes</b> (hold rune tiles until enough charge is stored). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — relics add stats, cut a Boss Skill cooldown or add a passive effect.</li>
-      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open <b>Market</b> in the top bar to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts), and spend Produce to train bosses for XP on the <b>Warband</b> page.</li>
-      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP), and every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination, Frost Wyrm, Val'kyr, Felguard) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
+      <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open the <b>Training Grounds</b> from Town to spend Produce on boss XP or Gold to Rest for Energy; open the <b>Bazaar</b> (Market) from Town to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory), buy Produce directly, and buy held items (Potion, Guard Charm, Omni Booster — equip one per boss on the warband picker; consumed when a battle starts).</li>
+      <li><b>Evolution &amp; Perfect Link.</b> At <b>Link 50</b> a boss <b>evolves</b> (+8% HP/ATK) until it ascends at Link 100. Pairing a champion with a boss of the <b>same element</b> forms a <b>Perfect Link</b>, granting +${PERFECT_LINK.linkBonus} extra Link per victory. Each champion also has a <b>perfect boss</b> (Kaelen→Ragnaros, Brenna→Patchwerk, Sable→Al'Akir, Oren→Sindragosa, Mira→Xavius, Vexis→Illidan): pairing them at Link 100 evolves the champion's skill too. Champions earn battle XP and grow from <b>Rank 1 to 5</b> (0/20/50/90/140 XP) in the <b>Champions Hall</b>; every rank above 1 gives their paired boss +2% HP and ATK. Cleared acts also let you <b>recruit their lesser minions</b> (Flamewaker, Ghoul, Cultist, Stormcaller, Blackwing Whelp, Scarlet Crusader, Nerubian Ambusher, Mana Wyrm, Abomination, Frost Wyrm, Val'kyr, Felguard) in Market for Gold — or for free by defeating a minion marked <b>RECRUIT</b> in its act.</li>
       <li><b>Upgrade the realm.</b> Victories also earn <b>Renown</b> (more for a first clear and on Heroic). Spend it on your town map's upgrades (Town in the top bar): the <b>Forge</b> (+1 ATK/level to all your bosses), the <b>Bastion</b> (+4 max HP/level) and the <b>Shrine</b> (+2 Link per victory/level). Each cleared act also lets you commission one <b>Kingdom facility</b> in the town's Realm Courtyard: <b>Bank</b> (+3 Gold per victory), <b>Granary</b> (+1 Produce), <b>Dojo</b> (+2 XP per participating boss) or <b>Shrine</b> (+1 Link per participating boss).</li>
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
       <li><b>Boss Rush.</b> After clearing The Dragon Soul, enter the Boss Rush: every act master returns one after another in a single battle with no healing between bosses. Each defeated boss pays Gold and XP; clearing all ${BOSSRUSH_TOTAL} awards +5 Renown.</li>
       <li><b>World Boss.</b> After clearing The Emerald Nightmare, the <b>Fel Reaver</b> — a single towering colossus with no escort — stalks the Challenges page. It has enormous HP and a fiery aura that burns everything nearby; bring Storm counters and a warband built for a long solo duel. First kill pays +6 Renown, a replay pays a smaller reward, and your fastest clear is recorded.</li>
-      <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest on the Warband page costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
+      <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest at the Training Grounds costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource. NG+ also unlocks enemy affixes: <b>NG+1 Swift</b> (+1 Move), <b>NG+2 Warded</b> (+3 DEF), <b>NG+3 Vampiric</b> (15% attack lifesteal) and <b>NG+5 Frenzied</b> (+10% ATK).</li>
     </ol>
     <h3>The element cycle</h3>
@@ -579,7 +641,7 @@ function router() {
     navigate(`#/squad/${arg}`);
     return;
   }
-  const pageRoutes = { market: showMarket, codex: showCodex, chronicle: showChronicle, medals: showMedals, help: showHelp };
+  const pageRoutes = { market: showMarket, training: showTraining, champions: showChampions, codex: showCodex, chronicle: showChronicle, medals: showMedals, help: showHelp };
   if (pageRoutes[route]) {
     app.teardown = pageRoutes[route]();
     return;
@@ -885,7 +947,7 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
     </a>`,
     `<a class="town-node town-node-secondary town-node-barracks town-tone-gold" href="#/warband" aria-label="Open Warband">
       <span class="town-node-icon" aria-hidden="true">🪖</span>
-      <span class="town-node-body"><b>Warband</b><em>${rosterCount} / ${BOSSES_COUNT_TOTAL()} bound</em><small>Roster · Energy · Training · Champions</small></span>
+      <span class="town-node-body"><b>Warband</b><em>${rosterCount} / ${BOSSES_COUNT_TOTAL()} bound</em><small>Roster · Energy · bound bosses</small></span>
     </a>`,
     buildingNode('forge', 'forge', '⚒', 'fire'),
     buildingNode('bastion', 'bastion', '🛡', 'iron'),
@@ -898,11 +960,11 @@ function townMapHtml(save, selectedKey = null, mission = {}) {
       <span class="town-node-icon" aria-hidden="true">🛒</span>
       <span class="town-node-body"><b>Bazaar</b><em>${ITEMS.length} items · ${MINION_RECRUITS.length} contracts</em><small>${boundMinions} minions bound · shop</small></span>
     </a>`,
-    `<a class="town-node town-node-training town-tone-storm" href="#/warband" aria-label="Open Training Grounds on the Warband page">
+    `<a class="town-node town-node-training town-tone-storm" href="#/training" aria-label="Open Training Grounds">
       <span class="town-node-icon" aria-hidden="true">🎯</span>
       <span class="town-node-body"><b>Training Grounds</b><em>${rosterCount} bosses</em><small>Train with Produce · Rest for Energy</small></span>
     </a>`,
-    `<a class="town-node town-node-champions town-tone-gold" href="#/warband" aria-label="Open Champions Hall on the Warband page">
+    `<a class="town-node town-node-champions town-tone-gold" href="#/champions" aria-label="Open Champions Hall">
       <span class="town-node-icon" aria-hidden="true">★</span>
       <span class="town-node-body"><b>Champions Hall</b><em>${CHAMPIONS.length} champions</em><small>Ranks 1–5 · perfect links</small></span>
     </a>`,
@@ -1116,13 +1178,25 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
     ${rosterIds.length < BOSSES_COUNT_TOTAL()
       ? `<p class="hint muted small">Defeat an act's master, hire minions in Market, or defeat RECRUIT targets in battle to bind more. ${rosterIds.length} of ${BOSSES_COUNT_TOTAL()} bosses bound so far.</p>`
       : '<p class="hint muted small">Every recruitable boss is bound to your banner.</p>'}
-    <div class="page-card warband-section">
-      <h3>Training grounds <span class="muted small">— Produce trains bosses (+${TRAIN_XP} XP each; +${LEVEL_STATS.hp} HP / +${LEVEL_STATS.atk} ATK per level, max Lv ${MAX_LEVEL}). Rest with Gold to restore ${REST_AMOUNT} Energy.</span></h3>
-      <ul class="train-list">${trainRowsHtml(save)}</ul>
-    </div>
-    <div class="page-card warband-section">
-      <h3>Champions <span class="muted small">— battle XP raises Champion Ranks (1–5); each rank above 1 gives their paired boss +2% HP/ATK</span></h3>
-      <ul class="champ-rank-list">${championRowsHtml(save)}</ul>
+    <div class="warband-links">
+      <a class="hub-link-card" href="#/training">
+        <span class="hub-link-icon" aria-hidden="true">🎯</span>
+        <span class="hub-link-body">
+          <b>Training Grounds</b>
+          <em>${rosterIds.length} bosses · Lv up to ${MAX_LEVEL}</em>
+          <small>Spend Produce to train bosses and Gold to restore Energy.</small>
+        </span>
+        <span class="hub-link-go" aria-hidden="true">→</span>
+      </a>
+      <a class="hub-link-card" href="#/champions">
+        <span class="hub-link-icon" aria-hidden="true">★</span>
+        <span class="hub-link-body">
+          <b>Champions Hall</b>
+          <em>${CHAMPIONS.length} champions · Ranks 1–5</em>
+          <small>View champion ranks, XP bars, affinities and Perfect Links.</small>
+        </span>
+        <span class="hub-link-go" aria-hidden="true">→</span>
+      </a>
     </div>`;
   } else if (section === 'challenges') {
     const tabLink = (id, label, badge = '') => `<a class="map-tab ${challengeTab === id ? 'active' : ''}" href="#/challenges/${id}"${challengeTab === id ? ' aria-current="page"' : ''}>${label}${badge}</a>`;
@@ -1234,12 +1308,6 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
     });
     screen.querySelectorAll('[data-upgrade]').forEach((btn) => {
       btn.addEventListener('click', () => { if (Save.upgradeBuilding(app.save, btn.dataset.upgrade)) showMap('realm', true); });
-    });
-    screen.querySelectorAll('[data-train]').forEach((btn) => {
-      btn.addEventListener('click', () => { if (Save.trainBoss(app.save, btn.dataset.train)) showMap('warband', true); });
-    });
-    screen.querySelectorAll('[data-rest]').forEach((btn) => {
-      btn.addEventListener('click', () => { if (Save.restBoss(app.save, btn.dataset.rest)) showMap('warband', true); });
     });
     const dailyBtn = screen.querySelector('[data-daily]');
     if (dailyBtn) dailyBtn.addEventListener('click', () => startDailyBattle(daily));
