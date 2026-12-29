@@ -168,7 +168,9 @@ async function main() {
     const canvasPoint = (tx, ty) => cdp.eval(`(() => {
       const c = document.querySelector('#board'); if (!c) return null;
       const r = c.getBoundingClientRect();
-      return { x: r.left + ((${tx}) + 0.5) / 10 * r.width, y: r.top + ((${ty}) + 0.5) / 9 * r.height };
+      const st = window.__conquest && window.__conquest.app && window.__conquest.app.battle;
+      const cols = (st && st.w) || 10, rows = (st && st.h) || 9;
+      return { x: r.left + ((${tx}) + 0.5) / cols * r.width, y: r.top + ((${ty}) + 0.5) / rows * r.height };
     })()`);
     const clickTile = async (tx, ty) => {
       const p = await canvasPoint(tx, ty);
@@ -259,6 +261,10 @@ async function main() {
     const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
     if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t)) || !objLabels.some(t => /Capture the flag/i.test(t)) || !objLabels.some(t => /King of the hill/i.test(t)) || !objLabels.some(t => /Reach the gate/i.test(t)) || !objLabels.some(t => /Protect/i.test(t)) || !objLabels.some(t => /Dominate shrines/i.test(t))) {
       throw new Error(`campaign should show all eight objective types: ${JSON.stringify(objLabels)}`);
+    }
+    const stageText = await cdp.eval(`[...document.querySelectorAll('.stage-card')].map(e => e.innerText).join(' | ')`);
+    if (!/12×10/.test(stageText) || !/9×8/.test(stageText) || !/11×9/.test(stageText)) {
+      throw new Error('stage cards should advertise varied map sizes');
     }
     const pfTitles = await cdp.eval(`[...document.querySelectorAll('.stage-card .pf-pill:not(.boss)')].map(e => e.getAttribute('title') || '').join(' | ')`);
     if (!/Bind runes \(4\)/i.test(pfTitles) || !/Survive 3 rounds/i.test(pfTitles) || !/Slay the boss/i.test(pfTitles) || !/Dominate shrines/i.test(pfTitles)) {
@@ -1024,10 +1030,12 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('#board')`), 5000, 'Ulduar battle');
       await waitFor(() => cdp.eval(`(() => { const { app } = window.__conquest; return !!(app.battle && app.ui && app.battle.activeUid && (app.ui.busy === false || app.battle.result)); })()`), 9000, 'Ulduar first turn');
       await sleep(350);
-      const ulduar = await cdp.eval(`(() => { const { app } = window.__conquest; return { enemies: app.battle.units.filter(u => u.team === 'enemy').map(u => u.bossId).sort().join(','), players: app.battle.units.filter(u => u.team === 'player').map(u => u.bossId).join(','), round: app.battle.round }; })()`);
+      const ulduar = await cdp.eval(`(() => { const { app } = window.__conquest; const c = document.querySelector('#board'); return { enemies: app.battle.units.filter(u => u.team === 'enemy').map(u => u.bossId).sort().join(','), players: app.battle.units.filter(u => u.team === 'player').map(u => u.bossId).join(','), round: app.battle.round, map: app.battle.w + 'x' + app.battle.h, canvas: c.width + 'x' + c.height }; })()`);
       log('  ', JSON.stringify(ulduar));
       if (ulduar.enemies !== 'cultist,cultist,ghoul,stormcaller,yogg') throw new Error(`Ulduar enemies wrong: ${ulduar.enemies}`);
       if (ulduar.players !== 'yogg,illidan,thunderaan,lichking') throw new Error(`Ulduar warband wrong: ${ulduar.players}`);
+      if (ulduar.map !== '11x9' || ulduar.canvas !== '704x576') throw new Error(`variable map canvas wrong: ${JSON.stringify({ map: ulduar.map, canvas: ulduar.canvas })}`);
+      log('   variable map: Ulduar is 11×9 with a 704×576 canvas');
       const relicBattle = await cdp.eval(`(() => { const { app } = window.__conquest; const u = app.battle.units.find(x => x.team === 'player' && x.bossId === 'yogg'); const save = JSON.parse(localStorage.getItem('conquest-of-azeroth.save.v1') || '{}'); return u ? { relicId: u.relicId, cd: u.skillCdMax, itemId: u.itemId, potionStock: save.items?.potion } : null; })()`);
       if (!relicBattle || relicBattle.relicId !== 'hourglass' || relicBattle.cd !== 2) throw new Error(`relic not applied in battle: ${JSON.stringify(relicBattle)}`);
       if (relicBattle.itemId !== 'potion' || relicBattle.potionStock !== 0) throw new Error(`item not applied/consumed in battle: ${JSON.stringify(relicBattle)}`);

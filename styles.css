@@ -885,7 +885,6 @@ code {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 10 / 9;
   border-radius: 13px;
   background: #0d0b09;
   touch-action: manipulation;

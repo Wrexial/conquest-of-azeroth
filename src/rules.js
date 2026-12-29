@@ -246,6 +246,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     || (stageId === WORLDBOSS_ID ? WORLDBOSS_STAGE : null);
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
+  const mapW = terrain[0].length, mapH = terrain.length;
   const diff = difficultyDef(difficulty);
   const ng = Math.max(0, Math.min(NEW_GAME_PLUS.maxLevel, Math.floor(Number(ngPlus) || 0)));
   const baseScale = stage.scale * diff.mult * (1 + ng * NEW_GAME_PLUS.scalePerLevel);
@@ -254,8 +255,8 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
   const scale = baseScale * (firstWave ? firstWave.scale : firstBossrush ? firstBossrush.scale : 1);
   const ngAffixes = affixesForNgPlus(ng);
   const obstacles = {};
-  for (let y = 0; y < MAP_H; y++) {
-    for (let x = 0; x < MAP_W; x++) {
+  for (let y = 0; y < mapH; y++) {
+    for (let x = 0; x < mapW; x++) {
       if (terrain[y][x] === 'cracked') obstacles[key(x, y)] = CRACKED_WALL_HP;
     }
   }
@@ -292,7 +293,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
   });
 
   const state = {
-    stageId, stage, w: MAP_W, h: MAP_H, terrain, units,
+    stageId, stage, w: mapW, h: mapH, terrain, units,
     round: 1, order: [], turnIdx: 0, activeUid: null,
     objective: stage.objective, result: null, log: [],
     runes: (stage.runes || []).map(([x, y]) => ({ x, y })),

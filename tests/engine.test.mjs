@@ -76,9 +76,13 @@ test('data: every stage map is well formed and spawns are valid', () => {
   for (const s of STAGES) {
     assert.ok(!seenIds.has(s.id), `duplicate stage id ${s.id}`);
     seenIds.add(s.id);
-    assert.equal(s.terrain.length, MAP_H, `${s.id}: row count`);
+    const mapW = s.terrain[0].length;
+    const mapH = s.terrain.length;
+    assert.ok(mapW >= 8 && mapW <= 12, `${s.id}: map width ${mapW}`);
+    assert.ok(mapH >= 7 && mapH <= 10, `${s.id}: map height ${mapH}`);
+    assert.equal(s.terrain.length, mapH, `${s.id}: row count`);
     s.terrain.forEach((row, y) => {
-      assert.equal(row.length, MAP_W, `${s.id}: row ${y} width`);
+      assert.equal(row.length, mapW, `${s.id}: row ${y} width`);
       for (const ch of row) assert.ok('. # ~ % w ^ x'.includes(ch), `${s.id}: bad char ${ch}`);
     });
     const walkable = (x, y) => !'#wx'.includes(s.terrain[y][x]);
@@ -86,7 +90,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
     const spawnKeys = new Set();
     assert.equal(s.playerSpawns.length, 4, `${s.id}: needs 4 player spawns`);
     for (const [x, y] of s.playerSpawns) {
-      assert.ok(x >= 0 && x < MAP_W && y >= 0 && y < MAP_H, `${s.id}: spawn in bounds`);
+      assert.ok(x >= 0 && x < mapW && y >= 0 && y < mapH, `${s.id}: spawn in bounds`);
       assert.ok(walkable(x, y), `${s.id}: spawn (${x},${y}) is a wall`);
       const k = `${x},${y}`;
       assert.ok(!spawnKeys.has(k), `${s.id}: duplicate spawn ${k}`);
@@ -96,7 +100,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
     let bosses = 0;
     for (const e of s.enemies) {
       assert.ok(BOSSES[e.boss], `${s.id}: unknown boss ${e.boss}`);
-      assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${s.id}: enemy in bounds`);
+      assert.ok(e.x >= 0 && e.x < mapW && e.y >= 0 && e.y < mapH, `${s.id}: enemy in bounds`);
       assert.ok(walkable(e.x, e.y), `${s.id}: enemy at (${e.x},${e.y}) is a wall`);
       const k = `${e.x},${e.y}`;
       assert.ok(!spawnKeys.has(k), `${s.id}: enemy overlaps spawn ${k}`);
@@ -122,7 +126,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
       assert.ok(Array.isArray(s.hill) && s.hill.length >= 1, `${s.id}: hill tiles`);
       const hillSeen = new Set();
       for (const [hx, hy] of s.hill) {
-        assert.ok(hx >= 0 && hx < MAP_W && hy >= 0 && hy < MAP_H, `${s.id}: hill tile in bounds`);
+        assert.ok(hx >= 0 && hx < mapW && hy >= 0 && hy < mapH, `${s.id}: hill tile in bounds`);
         assert.ok(walkable(hx, hy), `${s.id}: hill tile walkable`);
         const hk = `${hx},${hy}`;
         assert.ok(!hillSeen.has(hk), `${s.id}: duplicate hill tile`);
@@ -135,7 +139,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
       assert.ok(Array.isArray(s.zones) && s.zones.length >= 2, `${s.id}: domination needs zones`);
       const zoneSeen = new Set();
       for (const [zx, zy] of s.zones) {
-        assert.ok(zx >= 0 && zx < MAP_W && zy >= 0 && zy < MAP_H, `${s.id}: shrine in bounds`);
+        assert.ok(zx >= 0 && zx < mapW && zy >= 0 && zy < mapH, `${s.id}: shrine in bounds`);
         assert.ok(walkable(zx, zy), `${s.id}: shrine walkable`);
         const zk = `${zx},${zy}`;
         assert.ok(!zoneSeen.has(zk), `${s.id}: duplicate shrine`);
@@ -146,7 +150,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
     if (s.objective.type === 'escape') {
       assert.ok(Array.isArray(s.gates) && s.gates.length >= 1, `${s.id}: escape needs gates`);
       for (const [gx, gy] of s.gates) {
-        assert.ok(gx >= 0 && gx < MAP_W && gy >= 0 && gy < MAP_H, `${s.id}: gate in bounds`);
+        assert.ok(gx >= 0 && gx < mapW && gy >= 0 && gy < mapH, `${s.id}: gate in bounds`);
         assert.ok(walkable(gx, gy), `${s.id}: gate walkable`);
         assert.ok(!spawnKeys.has(`${gx},${gy}`), `${s.id}: gate starts occupied`);
       }
@@ -169,7 +173,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
         assert.ok(Array.isArray(w.enemies) && w.enemies.length >= 1, `${s.id}: wave needs enemies`);
         for (const e of w.enemies) {
           assert.ok(BOSSES[e.boss], `${s.id}: wave boss ${e.boss}`);
-          assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${s.id}: wave enemy in bounds`);
+          assert.ok(e.x >= 0 && e.x < mapW && e.y >= 0 && e.y < mapH, `${s.id}: wave enemy in bounds`);
           if (e.championId) assert.ok(CHAMPION_BY_ID[e.championId], `${s.id}: wave champion ${e.championId}`);
         }
       }
@@ -182,7 +186,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
           assert.ok(Array.isArray(ev.tiles) && ev.tiles.length >= 1, `${s.id}: terrain event needs tiles`);
           assert.ok(['lava', 'floor', 'water'].includes(ev.to), `${s.id}: terrain event target ${ev.to}`);
           for (const [tx, ty] of ev.tiles) {
-            assert.ok(tx >= 0 && tx < MAP_W && ty >= 0 && ty < MAP_H, `${s.id}: event tile in bounds`);
+            assert.ok(tx >= 0 && tx < mapW && ty >= 0 && ty < mapH, `${s.id}: event tile in bounds`);
           }
         } else if (ev.type === 'status') {
           assert.ok(['silence', 'vulnerable', 'burn', 'slow'].includes(ev.effect), `${s.id}: event effect ${ev.effect}`);
@@ -198,7 +202,7 @@ test('data: every stage map is well formed and spawns are valid', () => {
       assert.ok(Array.isArray(s.runes) && s.runes.length >= 2, `${s.id}: capture needs runes`);
       const seenRunes = new Set();
       for (const [rx, ry] of s.runes) {
-        assert.ok(rx >= 0 && rx < MAP_W && ry >= 0 && ry < MAP_H, `${s.id}: rune in bounds`);
+        assert.ok(rx >= 0 && rx < mapW && ry >= 0 && ry < mapH, `${s.id}: rune in bounds`);
         assert.ok(walkable(rx, ry), `${s.id}: rune (${rx},${ry}) is blocked`);
         const rk = `${rx},${ry}`;
         assert.ok(!seenRunes.has(rk), `${s.id}: duplicate rune ${rk}`);
@@ -215,6 +219,8 @@ test('data: every stage map is well formed and spawns are valid', () => {
   // Rewards cover every non-starter, non-minion boss.
   const rewards = STAGES.map(s => s.reward);
   assert.equal(new Set(rewards).size, rewards.length, 'rewards are unique');
+  const sizes = new Set(STAGES.map(s => `${s.terrain[0].length}x${s.terrain.length}`));
+  assert.ok(sizes.size >= 4, `campaign maps should vary in size (got ${[...sizes].join(', ')})`);
 });
 
 test('data: bosses and champions are internally consistent', () => {
@@ -3628,9 +3634,13 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
         assert.ok(Array.isArray(pf.runes) && pf.runes.length >= 1, `${pf.id}: capture runes`);
       }
       assert.ok(pf.scale > 0 && pf.scale <= 2);
-      assert.equal(pf.terrain.length, MAP_H, `${pf.id}: row count`);
+      const mapW = pf.terrain[0].length;
+      const mapH = pf.terrain.length;
+      assert.ok(mapW >= 8 && mapW <= 12, `${pf.id}: map width ${mapW}`);
+      assert.ok(mapH >= 7 && mapH <= 10, `${pf.id}: map height ${mapH}`);
+      assert.equal(pf.terrain.length, mapH, `${pf.id}: row count`);
       pf.terrain.forEach((row, y) => {
-        assert.equal(row.length, MAP_W, `${pf.id}: row ${y} width`);
+        assert.equal(row.length, mapW, `${pf.id}: row ${y} width`);
         for (const ch of row) assert.ok('. # ~ % w ^ x'.includes(ch), `${pf.id}: bad char ${ch}`);
       });
       const walkable = (x, y) => !'#wx'.includes(pf.terrain[y][x]);
@@ -3645,7 +3655,7 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
       let bosses = 0;
       for (const e of pf.enemies) {
         assert.ok(BOSSES[e.boss], `${pf.id}: enemy exists ${e.boss}`);
-        assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${pf.id}: enemy in bounds`);
+        assert.ok(e.x >= 0 && e.x < mapW && e.y >= 0 && e.y < mapH, `${pf.id}: enemy in bounds`);
         assert.ok(walkable(e.x, e.y), `${pf.id}: enemy walkable`);
         const k = `${e.x},${e.y}`;
         assert.ok(!occupied.has(k), `${pf.id}: enemy overlap ${k}`);
@@ -3655,7 +3665,7 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
       assert.equal(bosses, 1, `${pf.id}: exactly one commander boss`);
       if (pf.objective.type === 'capture') {
         for (const [rx, ry] of pf.runes) {
-          assert.ok(rx >= 0 && rx < MAP_W && ry >= 0 && ry < MAP_H, `${pf.id}: rune in bounds`);
+          assert.ok(rx >= 0 && rx < mapW && ry >= 0 && ry < mapH, `${pf.id}: rune in bounds`);
           assert.ok(walkable(rx, ry), `${pf.id}: rune walkable`);
           assert.ok(!occupied.has(`${rx},${ry}`), `${pf.id}: rune starts free`);
         }
@@ -3665,7 +3675,7 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
         assert.ok(Array.isArray(pf.zones) && pf.zones.length >= 2, `${pf.id}: domination zones`);
         const pfZoneSeen = new Set();
         for (const [zx, zy] of pf.zones) {
-          assert.ok(zx >= 0 && zx < MAP_W && zy >= 0 && zy < MAP_H, `${pf.id}: zone in bounds`);
+          assert.ok(zx >= 0 && zx < mapW && zy >= 0 && zy < mapH, `${pf.id}: zone in bounds`);
           assert.ok(walkable(zx, zy), `${pf.id}: zone walkable`);
           const zk = `${zx},${zy}`;
           assert.ok(!pfZoneSeen.has(zk), `${pf.id}: duplicate zone`);
@@ -3680,7 +3690,7 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
           assert.ok(Array.isArray(w.enemies) && w.enemies.length >= 1, `${pf.id}: wave enemies`);
           for (const e of w.enemies) {
             assert.ok(BOSSES[e.boss], `${pf.id}: wave boss valid`);
-            assert.ok(e.x >= 0 && e.x < MAP_W && e.y >= 0 && e.y < MAP_H, `${pf.id}: wave enemy bounds`);
+            assert.ok(e.x >= 0 && e.x < mapW && e.y >= 0 && e.y < mapH, `${pf.id}: wave enemy bounds`);
             assert.ok(walkable(e.x, e.y), `${pf.id}: wave enemy walkable`);
             if (e.championId) assert.ok(CHAMPION_BY_ID[e.championId], `${pf.id}: wave champion`);
           }
@@ -3697,6 +3707,8 @@ test('pre-fight skirmishes: two per act, valid maps/spawns/enemies', () => {
       }
     }
   }
+  const pfSizes = new Set(PREFIGHTS.map(p => `${p.terrain[0].length}x${p.terrain.length}`));
+  assert.ok(pfSizes.size >= 4, `prefight maps should vary in size (got ${[...pfSizes].join(', ')})`);
   const pfObjectives = new Set(PREFIGHTS.map(p => p.objective.type));
   for (const t of ['rout', 'assassinate', 'survive', 'capture', 'domination']) {
     assert.ok(pfObjectives.has(t), `prefights have no ${t} skirmish`);

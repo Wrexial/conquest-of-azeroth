@@ -13,7 +13,7 @@ learn the cycle and the realms fall in order.
 
 ## Highlights
 
-- **Turn-based squad tactics on a 10×9 grid** — units act in Speed order; each may move
+- **Turn-based squad tactics on variable maps (8×7 to 12×10)** — units act in Speed order; each may move
   once and act once per turn (attack, Boss Skill on cooldown, or a champion's one-use skill).
 - **A readable seven-element cycle** — Fire → Frost → Storm → Iron → Holy → Fel → Shadow
   → Fire. Hit the element you beat for **+35%**; the one that beats you deals **−25%**.
@@ -85,7 +85,7 @@ learn the cycle and the realms fall in order.
   (Kel'Thuzad — Frost, survive 7 rounds with waves), **The Underhold** (Garrosh Hellscream —
   Iron), **The Silver Hand** (Uther the Lightbringer — Holy) and the finale **The Tomb of
   Sargeras** (Gul'dan — Fel, assassinate). Every element has **four acts**.
-  Only Acts 1–2 are plain routs — the other 26 acts use every objective type: Acts 3 & 11
+  Maps vary in size — tight 9×8 rooms (Black Temple, Scarlet Monastery, Nexus) through 11×9/11×10 halls (Ahn'Qiraj, Ulduar, Hellfire Citadel, Frozen Necropolis) to sprawling 12×10 finales (Dragon Soul, Tomb of Sargeras), and skirmishes range from 8×7 to 12×9; field sizes appear on every act card and picker. Only Acts 1–2 are plain routs — the other 26 acts use every objective type: Acts 3 & 11
   **capture the flag**, Acts 4/12/18 **bind runes**, Acts 5/7/25 **survive**, Acts 6/17/22
   **dominate three shrines** (new mode: hold the majority at round end, first to 5
   points), Acts 9/14/26 **king of the hill**, Acts 13/16 **escape**, Acts 15/19/27
@@ -345,7 +345,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.61 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.62 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

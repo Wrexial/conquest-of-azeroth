@@ -5,8 +5,6 @@ import { TYPES, MAP_W, MAP_H, initialOf, STATUS_LABELS, THEMES } from './data.js
 import { portraitImage } from './portraits.js';
 
 export const TILE = 64;
-const W = MAP_W;
-const H = MAP_H;
 const TAU = Math.PI * 2;
 
 // ---------------------------------------------------------------------------
@@ -119,8 +117,9 @@ export class BattleView {
     this.onCancel = onCancel;
 
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = W * TILE * this.dpr;
-    canvas.height = H * TILE * this.dpr;
+    this.w = MAP_W;
+    this.h = MAP_H;
+    this.resizeCanvas(this.getState());
 
     this.floaties = [];
     this.particles = [];
@@ -160,12 +159,25 @@ export class BattleView {
     canvas.addEventListener('contextmenu', this._onContext);
   }
 
+  resizeCanvas(state) {
+    const w = (state && state.w) || MAP_W;
+    const h = (state && state.h) || MAP_H;
+    if (this.w === w && this.h === h && this.canvas.width === w * TILE * this.dpr && this.canvas.height === h * TILE * this.dpr) return;
+    this.w = w;
+    this.h = h;
+    this.canvas.width = w * TILE * this.dpr;
+    this.canvas.height = h * TILE * this.dpr;
+  }
+
   tileFromEvent(e) {
+    const st = this.getState();
+    const w = (st && st.w) || this.w;
+    const h = (st && st.h) || this.h;
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return null;
-    const x = Math.floor(((e.clientX - rect.left) / rect.width) * W);
-    const y = Math.floor(((e.clientY - rect.top) / rect.height) * H);
-    if (x < 0 || x >= W || y < 0 || y >= H) return null;
+    const x = Math.floor(((e.clientX - rect.left) / rect.width) * w);
+    const y = Math.floor(((e.clientY - rect.top) / rect.height) * h);
+    if (x < 0 || x >= w || y < 0 || y >= h) return null;
     return { x, y };
   }
 
@@ -323,8 +335,9 @@ export class BattleView {
 
   render(state, ui, now) {
     const ctx = this.ctx;
+    this.resizeCanvas(state);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, W * TILE, H * TILE);
+    ctx.clearRect(0, 0, state.w * TILE, state.h * TILE);
     if (this.shakeUntil > now) {
       const k = Math.min(1, (this.shakeUntil - now) / 160);
       const m = (this.shakeMag || 0) * k;
@@ -482,7 +495,7 @@ export class BattleView {
     const theme = themeFor(state);
     if (!theme || !theme.ambient) return;
     const ctx = this.ctx;
-    const Wp = W * TILE, Hp = H * TILE;
+    const Wp = state.w * TILE, Hp = state.h * TILE;
     ctx.save();
     for (let i = 0; i < 20; i++) {
       const hx = hash(i + 3, 11, 5), hy = hash(i + 5, 17, 9), sp = 0.6 + hash(i, 23, 13) * 0.8;
@@ -751,8 +764,8 @@ export class BattleView {
   drawTerrain(state, now) {
     const ctx = this.ctx;
     const theme = themeFor(state);
-    for (let y = 0; y < H; y++) {
-      for (let x = 0; x < W; x++) {
+    for (let y = 0; y < state.h; y++) {
+      for (let x = 0; x < state.w; x++) {
         const t = state.terrain[y][x];
         const px = x * TILE, py = y * TILE;
 

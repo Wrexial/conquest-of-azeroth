@@ -297,7 +297,7 @@ function helpBodyHtml() {
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+35% damage) and is weak to one (−25%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
-      <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle (skirmishes also mix rout, assassinate, survive-with-waves, rune capture and shrine domination). Main acts use all <b>nine objectives</b>: <b>rout</b> every enemy (Acts 1–2), <b>assassinate</b> the boss (Deathwing rises once more as the <b>Worldbreaker</b> with summoned brood), <b>survive</b> a set number of rounds, <b>charge binding runes</b> (each rune a player unit holds at round end adds 1 charge), <b>capture the flag</b> (Acts 3 &amp; 11 — seize the banner and carry it home), <b>king of the hill</b> (Acts 9, 14 &amp; 26 — hold the dais at round end; first side to 6 points), <b>dominate shrines</b> (Acts 6, 17 &amp; 22 — hold the majority of three shrines at round end; first side to 5 points), <b>escape</b> (Acts 13 &amp; 16 — get every surviving boss onto a gate tile) and <b>protect</b> (Acts 15, 19 &amp; 27 — keep the marked AI ally alive for 6 rounds). Side <b>Trials</b> give six of these scenarios dedicated remixes; routing the enemy host still wins most objectives early. If your whole warband falls, the act is lost.</li>
+      <li><b>Win the fight.</b> Every act has two <b>pre-fight skirmishes</b> against new commanders before its act boss — clear both to unlock the boss battle (skirmishes also mix rout, assassinate, survive-with-waves, rune capture and shrine domination). Main acts use all <b>nine objectives</b>: <b>rout</b> every enemy (Acts 1–2), <b>assassinate</b> the boss (Deathwing rises once more as the <b>Worldbreaker</b> with summoned brood), <b>survive</b> a set number of rounds, <b>charge binding runes</b> (each rune a player unit holds at round end adds 1 charge), <b>capture the flag</b> (Acts 3 &amp; 11 — seize the banner and carry it home), <b>king of the hill</b> (Acts 9, 14 &amp; 26 — hold the dais at round end; first side to 6 points), <b>dominate shrines</b> (Acts 6, 17 &amp; 22 — hold the majority of three shrines at round end; first side to 5 points), <b>escape</b> (Acts 13 &amp; 16 — get every surviving boss onto a gate tile) and <b>protect</b> (Acts 15, 19 &amp; 27 — keep the marked AI ally alive for 6 rounds). Side <b>Trials</b> give six of these scenarios dedicated remixes; routing the enemy host still wins most objectives early. Battlefields vary from tight 8×7 rooms to sprawling 12×10 halls (shown on each act card and picker). If your whole warband falls, the act is lost.</li>
       <li><b>Grow stronger.</b> Each victory raises the Link of every boss that fought (+${Save.LINK_PER_WIN}%, up to 100%). More Link means more HP and ATK; at <b>Link 100</b> a boss <b>ascends</b> (+10% HP/ATK, +15% Boss Skill power, −1 Boss Skill cooldown) and gains a gold medallion. Defeated bosses join your roster.</li>
       <li><b>Equip relics.</b> Clearing an act unlocks its relic on the warband picker. Equip one relic per boss (each relic can ride only one boss at a time) — 16 relics now span all three Books, adding stats, cooldowns, terrain damage, status immunity (Burning/Silence) and starting Shields.</li>
       <li><b>Farm &amp; train.</b> Victories also pay <b>Gold</b> and grant <b>XP</b> to every boss that fought; each level (max ${MAX_LEVEL}) adds +${LEVEL_STATS.hp} HP and +${LEVEL_STATS.atk} ATK. Open the <b>Training Grounds</b> from Town to spend Produce on boss XP or Gold to Rest for Energy; open the <b>Farmstead</b> from Town to buy farm plots with Gold (each plot yields ${PRODUCE_PER_PLOT} Produce after every campaign or trial victory) or buy Produce directly; open the <b>Bazaar</b> from Town to buy held items and minion contracts (equip one held item per boss on the warband picker; consumed when a battle starts).</li>
@@ -760,7 +760,7 @@ function stageCard(stage) {
       <div>
         <div class="sb-name">${esc(bossDef.name)}</div>
         <div class="sb-sub">${esc(bossDef.epithet)}</div>
-        <div class="row-gap">${typeChip(bossDef.type)}<span class="muted small">${stage.enemies.length} enemies</span></div>
+        <div class="row-gap">${typeChip(bossDef.type)}<span class="muted small">${stage.enemies.length} enemies · ${stage.terrain[0].length}×${stage.terrain.length}</span></div>
       </div>
     </div>
     <div class="stage-prefights">${pfHtml}<span class="pf-pill boss">${cleared ? '✓' : ''}Boss</span></div>
@@ -1819,7 +1819,7 @@ function showSquad(stageId) {
         ${exploitHtml}
       </div>
       <div class="enemy-panel">
-        <h3>Enemy host <span class="muted small">${stage.enemies.length} units · power ${Math.round(scale * 100)}%</span></h3>
+        <h3>Enemy host <span class="muted small">${stage.enemies.length} units · ${stage.terrain[0].length}×${stage.terrain.length} field · power ${Math.round(scale * 100)}%</span></h3>
         ${ngAffixList.length ? `<div class="affix-row">NG+${ngPlus} affixes: ${ngAffixList.map((a) => `<span class="affix-tag" title="${esc(a.desc)}">${esc(a.name)}</span>`).join(' ')}</div>` : ''}
         <ul class="enemy-list">${enemyList(stage, scale)}</ul>
         ${stage.allies && stage.allies.length ? `<p class="wave-note muted small"><b>Protected ally</b> ${stage.allies.filter((a) => a.protected).map((a) => `${esc(BOSSES[a.boss].name)} — keep them alive for ${stage.objective.rounds} rounds`).join('; ')}</p>` : ''}
@@ -1933,6 +1933,8 @@ function startBattle(stageId) {
 // ---------------------------------------------------------------------------
 function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
   const back = challengeReturnTarget(stage && stage.id, isDaily);
+  const boardW = stage.terrain[0].length * 64;
+  const boardH = stage.terrain.length * 64;
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const objective = stage.objective.type === 'assassinate'
     ? `Slay ${esc(BOSSES[bossEntry.boss].name)}`
@@ -1959,7 +1961,7 @@ function battleHtml(stage, difficultyName, isDaily = false, ngPlus = 0) {
     <div class="battle-layout">
       <div class="board-col">
         <div class="board-wrap">
-          <canvas id="board" width="640" height="576" aria-label="Battlefield"></canvas>
+          <canvas id="board" width="${boardW}" height="${boardH}" aria-label="Battlefield — ${stage.terrain[0].length} by ${stage.terrain.length} tiles"></canvas>
           <div id="banner" class="banner" role="status" aria-live="polite"></div>
           <div id="result" class="result hidden" role="region" aria-label="Battle result" aria-live="polite"></div>
         </div>

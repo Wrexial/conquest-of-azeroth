@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.61 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.62 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.61 — shipped)
+## 5. Scope (v0.62 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,25 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.62 — Variable battlefield sizes (8×7 to 12×10)**
+- **Dynamic map engine**: `createBattle()` derives `state.w/state.h` and obstacle bounds from
+  each stage's terrain rows; `BattleView` resizes its canvas per map (intrinsic 64px tiles,
+  CSS width 100%/height auto, no fixed 10:9 aspect ratio), pointer hit-testing/ambient/terrain
+  loops follow `state.w/h`, and `battleHtml` renders the canvas with the correct intrinsic
+  dimensions/ARIA size. Gauntlet, Boss Rush and World Boss stay 10×9 arenas.
+- **New map sizes across content**: acts now include **9×8** (Black Temple, Scarlet
+  Monastery, Nexus escape), **10×8** (Sanctum of Light) and **11×9 / 11×10 / 12×10**
+  (Ulduar, Ahn'Qiraj, Dragon Soul, Hellfire Citadel, Frozen Necropolis, Tomb of Sargeras)
+  alongside 10×9; skirmishes also vary (**8×7** Icecrown-1/Naxxramas-2/Underhold-1, **9×8**
+  Sunwell-1, **11×9** Dragon Soul-1, **12×9** Tomb of Sargeras-1). Spawns, enemies,
+  objectives, waves and events were re-laid out for every resized map; stage cards and the
+  picker header show `W×H`.
+- **Validation/smoke**: map data tests allow 8×12 width / 7×10 height and assert at least
+  four distinct map sizes in both campaign acts and prefights; smoke asserts an 11×9
+  Ulduar battle uses a 704×576 canvas and that varied sizes appear on stage cards.
+- Tests **131/131**, balance **28/28** and prefight balance wins all 56; smoke green.
+  Docs updated to v0.62.
 
 **Shipped in v0.61 — Nine objectives, near-zero rout campaign, new Domination mode**
 - **New `domination` objective**: 3 shrine tiles drawn on the canvas with control
@@ -1136,14 +1155,16 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.61**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.62**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
   but no exclusive cosmetic/reward track; line-of-sight sampling can be blocked by walls
-  that only clip a corner of a diagonal beam (rare and consistent); maps are fixed 10×9;
-  the PWA caches after first online visit and has no background sync/leaderboards; this
-  remains a free fan tribute using Blizzard's names.
+  that only clip a corner of a diagonal beam (rare and consistent); the PWA caches after
+  first online visit and has no background sync/leaderboards; maps vary from 8×7 to
+  12×10 (the canvas scales to the map's intrinsic ratio;
+  gauntlet/Boss Rush/World Boss remain 10×9 arenas); this remains a free fan tribute using
+  Blizzard's names.
 - **Stalemate guard**: if both sides somehow avoid each other for 80 rounds the battle
   is declared a draw and treated as a defeat. The AI's path-field approach makes this
   practically unreachable (covered by tests).
