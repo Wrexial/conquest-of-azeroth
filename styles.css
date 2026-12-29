@@ -1902,12 +1902,19 @@ code {
 }
 .town-page-title .kicker { margin: 0 0 2px; }
 .town-panel-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
   padding: 14px 16px;
   margin: 0 0 24px;
   border: 1px dashed rgba(217, 178, 90, 0.28);
   border-radius: 14px;
   background: rgba(16, 13, 9, 0.55);
 }
+.town-hint-link { color: #f4d98e; font-weight: 700; text-decoration: none; }
+.town-hint-link:hover { color: #ffe9a8; text-decoration: underline; }
 .town-panel {
   margin: 0 0 24px;
   padding: 16px 18px;
@@ -1974,7 +1981,7 @@ code {
 .town-map {
   position: relative;
   width: 100%;
-  aspect-ratio: 1000 / 560;
+  aspect-ratio: 1000 / 660;
 }
 .town-map-art { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .town-node {
@@ -1983,8 +1990,8 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: max-content;
-  max-width: 190px;
+  width: 162px;
+  max-width: 184px;
   padding: 7px 10px;
   border-radius: 12px;
   border: 1px solid rgba(217, 178, 90, 0.32);
@@ -2009,6 +2016,53 @@ code {
   border-color: #ffe9a8;
   box-shadow: 0 0 0 2px rgba(240, 200, 96, 0.25), 0 8px 20px rgba(0, 0, 0, 0.5);
 }
+.town-node-primary {
+  left: 50%;
+  top: 42%;
+  width: 322px;
+  max-width: 340px;
+  padding: 13px 16px;
+  gap: 13px;
+  border-width: 2px;
+  border-color: rgba(255, 214, 120, 0.7);
+  background: linear-gradient(180deg, rgba(58, 41, 17, 0.97), rgba(23, 16, 8, 0.97));
+  box-shadow: 0 0 0 1px rgba(240, 200, 96, 0.18), 0 14px 34px rgba(0, 0, 0, 0.55), 0 0 34px rgba(240, 200, 96, 0.18);
+  z-index: 2;
+}
+.town-node-primary:hover,
+.town-node-primary:focus-visible {
+  border-color: #ffe9a8;
+  background: linear-gradient(180deg, rgba(72, 51, 20, 0.98), rgba(30, 21, 10, 0.98));
+  box-shadow: 0 0 0 1px rgba(255, 225, 150, 0.28), 0 16px 38px rgba(0, 0, 0, 0.58), 0 0 40px rgba(240, 200, 96, 0.28);
+}
+.town-node-primary .town-node-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+  font-size: 25px;
+  border-color: rgba(255, 214, 120, 0.6);
+  background: rgba(240, 200, 96, 0.18);
+}
+.town-node-primary .town-node-body { gap: 2px; }
+.town-node-primary .town-node-body b { font-size: 20px; line-height: 1.1; color: #fff2cf; }
+.town-node-primary .town-node-body em { font-size: 12px; color: #ffe08a; }
+.town-node-primary .town-node-body small { font-size: 10.5px; color: #d8c9a8; }
+.town-node-kicker {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f4d98e;
+}
+.town-node-secondary {
+  width: 202px;
+  max-width: 214px;
+  padding: 9px 12px;
+  gap: 10px;
+  border-color: rgba(217, 178, 90, 0.42);
+}
+.town-node-secondary .town-node-icon { width: 36px; height: 36px; font-size: 19px; }
+.town-node-secondary .town-node-body b { font-size: 16px; }
 .town-node-icon {
   flex: none;
   width: 30px;
@@ -2032,14 +2086,19 @@ code {
 .town-tone-storm .town-node-icon { color: #9fd8ff; border-color: rgba(140, 200, 255, 0.5); background: rgba(140, 200, 255, 0.14); }
 .town-tone-fel .town-node-icon { color: #9ff2a8; border-color: rgba(110, 230, 130, 0.5); background: rgba(110, 230, 130, 0.12); }
 .town-tone-green .town-node-icon { color: #b9efc5; border-color: rgba(111, 207, 111, 0.45); background: rgba(111, 207, 111, 0.12); }
-.town-node-forge { left: 14%; top: 20%; }
-.town-node-bastion { left: 42%; top: 14%; }
-.town-node-shrine { left: 72%; top: 20%; }
-.town-node-champions { left: 12%; top: 48%; }
-.town-node-training { left: 39%; top: 48%; }
-.town-node-courtyard { left: 69%; top: 48%; }
-.town-node-bazaar { left: 22%; top: 76%; }
-.town-node-farmstead { left: 56%; top: 76%; }
+.town-node-arena { left: 85%; top: 42%; }
+.town-node-barracks { left: 15%; top: 42%; }
+.town-node-forge { left: 12%; top: 14%; }
+.town-node-bastion { left: 35%; top: 11%; }
+.town-node-shrine { left: 65%; top: 11%; }
+.town-node-library { left: 88%; top: 14%; }
+.town-node-bazaar { left: 12%; top: 68%; }
+.town-node-training { left: 34%; top: 68%; }
+.town-node-champions { left: 58%; top: 69%; }
+.town-node-farmstead { left: 83%; top: 68%; }
+.town-node-medals { left: 20%; top: 86%; }
+.town-node-courtyard { left: 50%; top: 86%; }
+.town-node-chronicler { left: 80%; top: 86%; }
 @keyframes townFlash {
   0% { box-shadow: 0 0 0 0 rgba(240, 200, 96, 0.7); }
   100% { box-shadow: 0 0 0 16px rgba(240, 200, 96, 0); }
@@ -2055,12 +2114,15 @@ code {
     padding: 10px;
   }
   .town-map-art { display: none; }
-  .town-node {
+  .town-node,
+  .town-node-primary,
+  .town-node-secondary {
     position: static;
     transform: none;
     width: 100%;
     max-width: none;
   }
+  .town-node-primary { grid-column: 1 / -1; }
   .town-node:hover,
   .town-node:focus-visible { transform: none; }
 }

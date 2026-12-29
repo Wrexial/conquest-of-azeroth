@@ -144,8 +144,7 @@ function showMarket() {
         <p class="lede">Spend Gold on farm plots, held items and minion contracts. Train and rest your bosses on the Warband page.</p>
       </div>
       <div class="page-head-actions">
-        <a class="btn ghost small" href="#/realm">← Town map</a>
-        <a class="btn ghost small" href="#/map">← Campaign</a>
+        <a class="btn ghost small" href="#/town">← Town</a>
       </div>
     </div>
     <div class="page-card market-card">
@@ -200,6 +199,7 @@ function helpBodyHtml() {
   }).join('');
   return `
     <ol class="help-steps">
+      <li><b>Start in Town.</b> The town map is your home base: the big central <b>War Table</b> continues your current mission, and every other building opens a system — upgrades, shop, farm, warband, challenges, codex, chronicle and medals.</li>
       <li><b>Pick a warband.</b> Choose up to ${SQUAD_CAP} bosses and pair each with a champion. A champion can only ride one boss per battle.</li>
       <li><b>Read the matchups.</b> Every element beats one other (+35% damage) and is weak to one (−25%). Hover an enemy on the field to inspect it.</li>
       <li><b>Take your turn.</b> Units act in Speed order. On its turn each unit may <b>move once and act once</b>, in either order: a basic attack, its Boss Skill (on a cooldown), or its champion's one-use skill. Changed your mind about a move? <b>↩ Undo</b> takes it back any time before you act.</li>
@@ -348,7 +348,7 @@ function showHelp() {
         <h1>How to play</h1>
         <p class="lede">Everything you need to know about battles, growth, the realm and your save.</p>
       </div>
-      <a class="btn ghost small" href="#/map">← Campaign</a>
+      <a class="btn ghost small" href="#/town">← Town</a>
     </div>
     <div class="help-card">${helpBodyHtml()}</div>
   </section>`;
@@ -397,7 +397,7 @@ function showChronicle() {
         <h1>Chronicle of the Realms</h1>
         <p class="lede">${save.cleared.length} of ${STAGES.length} chapters completed · read every act's story here.</p>
       </div>
-      <a class="btn ghost small" href="#/map">← Campaign</a>
+      <a class="btn ghost small" href="#/town">← Town</a>
     </div>
     <div class="chronicle-grid">${cards}</div>
   </section>`;
@@ -434,7 +434,7 @@ function showMedals() {
         <h1>Medals</h1>
         <p class="lede">${earned} of ${status.length} earned · permanent milestones across all runs and New Game+.</p>
       </div>
-      <a class="btn ghost small" href="#/map">← Campaign</a>
+      <a class="btn ghost small" href="#/town">← Town</a>
     </div>
     <div class="medal-grid">${cards}</div>
   </section>`;
@@ -501,7 +501,7 @@ function showCodex() {
         <h1>Boss Codex</h1>
         <p class="lede">${ownedCount} of ${total} bosses bound · ${Save.unlockedRelics(save).length} relics unlocked · ${Object.keys(BOSSES).length} entries · stats include Link, Ascension and realm upgrades for bound bosses.</p>
       </div>
-      <a class="btn ghost small" href="#/map">← Campaign</a>
+      <a class="btn ghost small" href="#/town">← Town</a>
     </div>
     <div class="codex-grid">${cards}</div>
   </section>`;
@@ -515,7 +515,7 @@ function showCodex() {
 function parseHash() {
   const raw = window.location.hash.replace(/^#\/?/, '');
   const [route, arg] = raw.split('/');
-  return { route: route || 'map', arg: arg || null };
+  return { route: route || 'town', arg: arg || null };
 }
 
 function navigate(hash) {
@@ -524,8 +524,8 @@ function navigate(hash) {
 }
 
 function markNav(route, arg = null) {
-  const alias = { squad: 'map', battle: 'map' };
-  let active = alias[route] || route || 'map';
+  const alias = { squad: 'map', battle: 'map', realm: 'town' };
+  let active = alias[route] || route || 'town';
   if (route === 'squad' || route === 'battle') {
     const challengeStage = arg && (TRIAL_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID);
     if (challengeStage || (app.battle && app.battle.isDaily)) active = 'challenges';
@@ -589,9 +589,13 @@ function router() {
     app.teardown = showMap('challenges');
     return;
   }
-  const mapRoutes = { map: 'campaign', warband: 'warband', realm: 'realm' };
-  if (route === 'realm') app.townBuilding = null;
-  app.teardown = showMap(mapRoutes[route] || 'campaign');
+  if (route === 'town' || route === 'realm') {
+    app.townBuilding = null;
+    app.teardown = showMap('realm');
+    return;
+  }
+  const mapRoutes = { map: 'campaign', warband: 'warband' };
+  app.teardown = showMap(mapRoutes[route] || 'realm');
 }
 
 // ---------------------------------------------------------------------------
@@ -798,7 +802,10 @@ function realmFacilitiesHtml(save) {
 
 function townPanelHtml(save, key = null) {
   if (!key) {
-    return '<div class="town-panel-hint muted small"><b>Town map first.</b> Click a building on the map to manage it — or open the Bazaar, Farmstead, Training Grounds or Champions Hall directly.</div>';
+    return `<div class="town-panel-hint muted small">
+      <span><b>Town map first.</b> Click any building to manage it — the central War Table starts your current mission.</span>
+      <a class="town-hint-link" href="#/map">Browse all ${STAGES.length} acts on the campaign map →</a>
+    </div>`;
   }
   if (key === 'facilities') {
     return `<section class="town-panel" data-town-panel="facilities">
@@ -835,7 +842,7 @@ function townPanelHtml(save, key = null) {
   </section>`;
 }
 
-function townMapHtml(save, selectedKey = null) {
+function townMapHtml(save, selectedKey = null, mission = {}) {
   const lvlOf = (id) => Save.buildingLevel(save, id);
   const buildingNode = (id, posClass, icon, tone) => {
     const def = BUILDINGS.find((b) => b.id === id);
@@ -850,41 +857,79 @@ function townMapHtml(save, selectedKey = null) {
       <span class="town-node-body"><b>${esc(def.name)}</b><em>Lv ${lvl} / ${def.maxLevel}</em><small>${esc(meta)}</small></span>
     </button>`;
   };
+  const rosterCount = Save.rosterIds(save).length;
   const boundMinions = MINION_RECRUITS.filter((m) => m.id in save.roster).length;
   const facilityCount = STAGES.filter((st) => save.cleared.includes(st.id) && save.realmFacilities && save.realmFacilities[st.id]).length;
   const plots = save.farm || 0;
+  const trialsCleared = TRIALS.filter((t) => Save.isTrialCleared(save, t.id)).length;
+  const medals = Save.medalStatus(save);
+  const earnedMedals = medals.filter((m) => m.earned).length;
+  const missionHref = mission.href || null;
+  const canNgPlus = !!mission.canNgPlus;
+  const missionTag = missionHref || !canNgPlus ? 'a' : 'button';
+  const missionAttrs = missionHref ? `href="${missionHref}"` : (canNgPlus ? 'type="button" data-ngplus' : 'href="#/map"');
+  const missionNode = `<${missionTag} class="town-node town-node-primary town-tone-gold" ${missionAttrs} aria-label="${esc(mission.aria || mission.title || 'Continue campaign')}">
+      <span class="town-node-icon" aria-hidden="true">⚔</span>
+      <span class="town-node-body">
+        <span class="town-node-kicker">Current mission</span>
+        <b>${esc(mission.title || 'The campaign')}</b>
+        <em>${esc(mission.cta || 'Open campaign')} →</em>
+        <small>${esc(mission.detail || '')}</small>
+      </span>
+    </${missionTag}>`;
   const nodes = [
+    missionNode,
+    `<a class="town-node town-node-secondary town-node-arena town-tone-storm" href="#/challenges" aria-label="Open Challenges">
+      <span class="town-node-icon" aria-hidden="true">🏟</span>
+      <span class="town-node-body"><b>Challenges</b><em>${trialsCleared} / ${TRIALS.length} trials · daily</em><small>Side trials · Endless · Boss Rush · World Boss</small></span>
+    </a>`,
+    `<a class="town-node town-node-secondary town-node-barracks town-tone-gold" href="#/warband" aria-label="Open Warband">
+      <span class="town-node-icon" aria-hidden="true">🪖</span>
+      <span class="town-node-body"><b>Warband</b><em>${rosterCount} / ${BOSSES_COUNT_TOTAL()} bound</em><small>Roster · Energy · Training · Champions</small></span>
+    </a>`,
     buildingNode('forge', 'forge', '⚒', 'fire'),
     buildingNode('bastion', 'bastion', '🛡', 'iron'),
     buildingNode('shrine', 'shrine', '✦', 'holy'),
+    `<a class="town-node town-node-library town-tone-iron" href="#/codex" aria-label="Open the Boss Codex in the Library">
+      <span class="town-node-icon" aria-hidden="true">📖</span>
+      <span class="town-node-body"><b>Library</b><em>${Object.keys(BOSSES).length} codex entries</em><small>Stats · skills · relics · lore</small></span>
+    </a>`,
+    `<a class="town-node town-node-bazaar town-tone-gold" href="#/market" aria-label="Open the Market at the Bazaar">
+      <span class="town-node-icon" aria-hidden="true">🛒</span>
+      <span class="town-node-body"><b>Bazaar</b><em>${ITEMS.length} items · ${MINION_RECRUITS.length} contracts</em><small>${boundMinions} minions bound · shop</small></span>
+    </a>`,
+    `<a class="town-node town-node-training town-tone-storm" href="#/warband" aria-label="Open Training Grounds on the Warband page">
+      <span class="town-node-icon" aria-hidden="true">🎯</span>
+      <span class="town-node-body"><b>Training Grounds</b><em>${rosterCount} bosses</em><small>Train with Produce · Rest for Energy</small></span>
+    </a>`,
     `<a class="town-node town-node-champions town-tone-gold" href="#/warband" aria-label="Open Champions Hall on the Warband page">
       <span class="town-node-icon" aria-hidden="true">★</span>
       <span class="town-node-body"><b>Champions Hall</b><em>${CHAMPIONS.length} champions</em><small>Ranks 1–5 · perfect links</small></span>
-    </a>`,
-    `<a class="town-node town-node-training town-tone-storm" href="#/warband" aria-label="Open Training Grounds on the Warband page">
-      <span class="town-node-icon" aria-hidden="true">⚔</span>
-      <span class="town-node-body"><b>Training Grounds</b><em>${Save.rosterIds(save).length} bosses</em><small>Train with Produce · Rest for Energy</small></span>
-    </a>`,
-    `<button type="button" class="town-node town-node-courtyard town-tone-fel${selectedKey === 'facilities' ? ' selected' : ''}" data-town-focus="facilities">
-      <span class="town-node-icon" aria-hidden="true">🏰</span>
-      <span class="town-node-body"><b>Realm Courtyard</b><em>${save.cleared.length} / ${STAGES.length} acts</em><small>${facilityCount} facilit${facilityCount === 1 ? 'y' : 'ies'} commissioned</small></span>
-    </button>`,
-    `<a class="town-node town-node-bazaar town-tone-gold" href="#/market" aria-label="Open the Bazaar and Market shop">
-      <span class="town-node-icon" aria-hidden="true">🛒</span>
-      <span class="town-node-body"><b>Bazaar</b><em>${ITEMS.length} items · ${MINION_RECRUITS.length} contracts</em><small>${boundMinions} minions bound · shop</small></span>
     </a>`,
     `<a class="town-node town-node-farmstead town-tone-green" href="#/market" aria-label="Open the Farmstead in the Market">
       <span class="town-node-icon" aria-hidden="true">🌾</span>
       <span class="town-node-body"><b>Farmstead</b><em>${plots} / ${FARM_PLOTS_MAX} plots</em><small>+${plots * PRODUCE_PER_PLOT} Produce per win</small></span>
     </a>`,
+    `<button type="button" class="town-node town-node-courtyard town-tone-fel${selectedKey === 'facilities' ? ' selected' : ''}" data-town-focus="facilities">
+      <span class="town-node-icon" aria-hidden="true">🏰</span>
+      <span class="town-node-body"><b>Realm Courtyard</b><em>${save.cleared.length} / ${STAGES.length} acts</em><small>${facilityCount} facilit${facilityCount === 1 ? 'y' : 'ies'} commissioned</small></span>
+    </button>`,
+    `<a class="town-node town-node-medals town-tone-holy" href="#/medals" aria-label="Open the Hall of Medals">
+      <span class="town-node-icon" aria-hidden="true">🏅</span>
+      <span class="town-node-body"><b>Hall of Medals</b><em>${earnedMedals} / ${medals.length} earned</em><small>Permanent achievements</small></span>
+    </a>`,
+    `<a class="town-node town-node-chronicler town-tone-holy" href="#/chronicle" aria-label="Open the Chronicler">
+      <span class="town-node-icon" aria-hidden="true">📜</span>
+      <span class="town-node-body"><b>Chronicler</b><em>${save.cleared.length} / ${STAGES.length} chapters</em><small>Story prologues & outcomes</small></span>
+    </a>`,
   ].join('');
   return `<div class="town-map-wrap">
     <div class="town-map-head">
       <span class="kicker">Town map</span>
-      <span class="muted small">Click a building to manage it — the Bazaar, Farmstead, Training Grounds and Champions Hall open their full pages.</span>
+      <span class="muted small">Your War Table holds the current mission — every other building opens a system.</span>
     </div>
     <div class="town-map" role="group" aria-label="Town map of your realm">
-      <svg class="town-map-art" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg class="town-map-art" viewBox="0 0 1000 560" preserveAspectRatio="none" aria-hidden="true">
         <defs>
           <linearGradient id="townGround" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stop-color="#16241c"/>
@@ -896,7 +941,7 @@ function townMapHtml(save, selectedKey = null) {
             <stop offset="1" stop-color="#1c4a68"/>
           </linearGradient>
           <radialGradient id="townPlaza" cx="50%" cy="50%" r="50%">
-            <stop offset="0" stop-color="#f0c866" stop-opacity=".22"/>
+            <stop offset="0" stop-color="#f0c866" stop-opacity=".24"/>
             <stop offset="1" stop-color="#f0c866" stop-opacity="0"/>
           </radialGradient>
           <radialGradient id="townForgeGlow" cx="50%" cy="50%" r="50%">
@@ -920,9 +965,9 @@ function townMapHtml(save, selectedKey = null) {
         <path d="M706 0 C 664 96 782 174 724 276 C 682 348 762 438 742 560 L 806 560 C 828 448 736 360 796 278 C 844 198 724 102 764 0 Z" fill="url(#townRiver)" opacity=".72"/>
         <path d="M736 28 C 706 104 792 172 750 270 C 716 342 776 434 762 540" fill="none" stroke="#9fe4ff" stroke-width="2" opacity=".3"/>
         <!-- fields -->
-        <g transform="translate(640 372)" opacity=".55">
-          <rect width="214" height="128" rx="12" fill="#3c5a2a"/>
-          <path d="M14 22 H200 M14 50 H200 M14 78 H200 M14 106 H200" stroke="#8aa852" stroke-width="4" opacity=".65"/>
+        <g transform="translate(680 350)" opacity=".5">
+          <rect width="200" height="118" rx="12" fill="#3c5a2a"/>
+          <path d="M14 22 H186 M14 48 H186 M14 74 H186 M14 100 H186" stroke="#8aa852" stroke-width="4" opacity=".65"/>
         </g>
         <!-- forests -->
         <g fill="#1c3a28" opacity=".85">
@@ -933,24 +978,27 @@ function townMapHtml(save, selectedKey = null) {
         <g fill="#2e5c3a" opacity=".7">
           <circle cx="46" cy="458" r="14"/><circle cx="82" cy="474" r="10"/><circle cx="930" cy="456" r="12"/>
         </g>
-        <!-- roads -->
+        <!-- roads converging on the central War Table -->
         <g stroke="#d8b878" stroke-width="12" opacity=".14" fill="none" stroke-linecap="round">
-          <path d="M140 112 Q 280 190 420 78"/>
-          <path d="M420 78 Q 580 56 720 112"/>
-          <path d="M140 112 Q 240 230 390 260"/>
-          <path d="M390 260 Q 560 290 690 250"/>
-          <path d="M120 270 Q 180 330 220 420"/>
-          <path d="M220 420 Q 380 440 560 420"/>
-          <path d="M690 260 Q 630 330 560 420"/>
-          <path d="M390 260 Q 410 330 400 400"/>
+          <path d="M140 90 Q 300 170 500 248"/>
+          <path d="M420 70 Q 470 150 500 248"/>
+          <path d="M650 70 Q 580 160 500 248"/>
+          <path d="M860 90 Q 700 170 500 248"/>
+          <path d="M150 280 Q 310 280 470 280"/>
+          <path d="M850 280 Q 690 280 530 280"/>
+          <path d="M120 430 Q 300 380 470 310"/>
+          <path d="M350 430 Q 420 370 500 320"/>
+          <path d="M620 430 Q 560 370 510 320"/>
+          <path d="M870 430 Q 690 380 530 310"/>
+          <path d="M500 320 L 500 470"/>
         </g>
-        <!-- central plaza -->
-        <ellipse cx="400" cy="268" rx="150" ry="78" fill="url(#townPlaza)"/>
-        <ellipse cx="400" cy="268" rx="128" ry="62" fill="none" stroke="#d8b878" stroke-width="2" stroke-dasharray="7 9" opacity=".3"/>
+        <!-- central plaza / war table district -->
+        <ellipse cx="500" cy="250" rx="250" ry="110" fill="url(#townPlaza)"/>
+        <ellipse cx="500" cy="250" rx="210" ry="88" fill="none" stroke="#d8b878" stroke-width="2" stroke-dasharray="7 9" opacity=".3"/>
         <!-- district glows -->
-        <circle cx="140" cy="112" r="86" fill="url(#townForgeGlow)"/>
-        <circle cx="720" cy="112" r="86" fill="url(#townShrineGlow)"/>
-        <circle cx="710" cy="276" r="80" fill="url(#townCourtGlow)"/>
+        <circle cx="120" cy="85" r="86" fill="url(#townForgeGlow)"/>
+        <circle cx="650" cy="75" r="86" fill="url(#townShrineGlow)"/>
+        <circle cx="500" cy="510" r="86" fill="url(#townCourtGlow)"/>
         <!-- town wall -->
         <path d="M0 508 H1000 V560 H0 Z" fill="#1a1611"/>
         <path d="M0 508 H1000" stroke="#6a5a3a" stroke-width="4"/>
@@ -977,9 +1025,9 @@ function townMapHtml(save, selectedKey = null) {
 
 const CHALLENGE_TABS = ['daily', 'trials', 'endless', 'worldboss'];
 
-function showMap(section = app.mapSection || 'campaign', preserveScroll = false) {
+function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
   const validSections = ['campaign', 'warband', 'challenges', 'realm'];
-  if (!validSections.includes(section)) section = 'campaign';
+  if (!validSections.includes(section)) section = 'realm';
   app.mapSection = section;
   const challengeTab = CHALLENGE_TABS.includes(app.challengesTab) ? app.challengesTab : 'daily';
   if (section === 'challenges') app.challengesTab = challengeTab;
@@ -989,6 +1037,8 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
   const complete = Save.isCampaignComplete(save);
   let nextHref = null;
   let nextLabel = null;
+  let nextPfInfo = null;
+  let nextBossInfo = null;
   if (nextStage) {
     const pfs = prefightsForAct(nextStage.id);
     const nextPf = pfs.find((p) => !Save.isPrefightCleared(save, p.id));
@@ -996,9 +1046,11 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     if (nextPf) {
       nextHref = `#/squad/${nextPf.id}`;
       nextLabel = `${clearedCount === 0 ? 'Begin' : 'Continue'} Act ${nextStage.index} · Skirmish ${nextPf.order}`;
+      nextPfInfo = nextPf;
     } else {
       nextHref = `#/squad/${nextStage.id}`;
       nextLabel = `Challenge ${nextBoss.name}`;
+      nextBossInfo = nextBoss;
     }
   }
   const rosterIds = Save.rosterIds(save);
@@ -1013,6 +1065,23 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
   const bossrushBest = save.bossRushBest || 0;
   const bossrushCleared = !!save.bossRushCleared;
   const trialsClearedCount = TRIALS.filter((t) => Save.isTrialCleared(save, t.id)).length;
+  const canNgPlus = Save.canBeginNewGamePlus(save);
+  const mission = nextStage
+    ? {
+        title: `Act ${nextStage.index} · ${nextStage.name}`,
+        cta: nextPfInfo ? `${clearedCount === 0 ? 'Begin' : 'Continue'} · Skirmish ${nextPfInfo.order}` : `Challenge ${nextBossInfo.name}`,
+        detail: nextPfInfo ? `${nextPfInfo.name} · ${objectiveShort(nextStage.objective)}` : `Boss fight · ${objectiveShort(nextStage.objective)}`,
+        href: nextHref,
+        aria: nextLabel ? `${nextLabel} →` : 'Continue campaign',
+      }
+    : complete
+      ? {
+          title: ngPlus > 0 ? `All realms cleared · NG+${ngPlus}` : 'All realms are yours',
+          cta: canNgPlus ? `Begin New Game+ ${ngPlus + 1}` : 'View campaign map',
+          detail: canNgPlus ? 'Keep every boss and upgrade — enemies grow stronger' : `NG+${ngPlus} campaign complete`,
+          canNgPlus,
+        }
+      : { title: 'The campaign', cta: 'Open campaign', detail: 'Choose an act', href: '#/map' };
   const diffButtons = Object.values(DIFFICULTIES).map((d) =>
     `<button type="button" class="seg-btn ${d.id === diff.id ? 'active' : ''}" data-diff="${d.id}" title="${esc(d.desc)}" aria-pressed="${d.id === diff.id}">${esc(d.name)}</button>`).join('');
 
@@ -1071,7 +1140,7 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
     };
     body = `${tabsHtml}<div class="challenge-tab-panel" role="tabpanel">${panels[challengeTab]}</div>`;
   } else if (section === 'realm') {
-    body = `${townMapHtml(save, app.townBuilding)}
+    body = `${townMapHtml(save, app.townBuilding, mission)}
     <div id="town-panel-host">${townPanelHtml(save, app.townBuilding)}</div>`;
   }
   const sectionHead = {
@@ -1126,7 +1195,7 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
           <h1>${esc(sectionHead.title)}</h1>
           <p class="lede">${esc(sectionHead.lede)}</p>
         </div>
-        <a class="btn ghost small" href="#/map">← Campaign</a>
+        <a class="btn ghost small" href="#/town">← Town</a>
       </div>`;
 
   $('#screen').innerHTML = `
@@ -1185,7 +1254,7 @@ function showMap(section = app.mapSection || 'campaign', preserveScroll = false)
         app.squad = [];
         app.squadStageId = null;
         app.battle = null;
-        showMap('campaign');
+        navigate('#/town');
       }
     });
   }
@@ -3011,8 +3080,8 @@ export function resetSaveForTesting(opts = {}) {
   app.ui = null;
   app.battleEls = null;
   setSoundEnabled(app.save.sound);
-  if (window.location.hash === '#/map' || !window.location.hash) { markNav('map'); showMap(); }
-  else navigate('#/map');
+  if (window.location.hash === '#/town' || window.location.hash === '#/realm' || !window.location.hash) { markNav('town'); showMap('realm'); }
+  else navigate('#/town');
   return { slot: Save.activeSlot(), save: app.save };
 }
 

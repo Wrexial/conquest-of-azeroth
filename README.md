@@ -100,12 +100,12 @@ learn the cycle and the realms fall in order.
   (visible on the warband picker) and the war-map **Chronicle** archives all 28 chapters,
   revealing cleared outcomes as you progress.
 - **Navbar pages, no map popups** — the sticky topbar is now the single navigation:
-  **Campaign** (`#/map`), **Warband** (`#/warband`), **Challenges** (`#/challenges`, split into
-  **Daily**, **Side trials**, **Endless** and **World Boss** sub-tabs),
-  **Town** (`#/realm`), **Market** (`#/market`), **Codex** (`#/codex`),
+  **Town** (`#/town`, the landing hub), **Campaign** (`#/map`), **Warband** (`#/warband`),
+  **Challenges** (`#/challenges`, split into **Daily**, **Side trials**, **Endless** and
+  **World Boss** sub-tabs), **Market** (`#/market`), **Codex** (`#/codex`),
   **Chronicle** (`#/chronicle`), **Medals** (`#/medals`, with live earned count) and
   **Help** (`#/help`). Former popups are now dedicated pages with their own headers and
-  a `← Campaign` link; the campaign header keeps only the Continue CTA, resources and
+  a `← Town` link; the campaign header keeps only the Continue CTA, resources and
   difficulty, so the acts start right below a compact topbar. Active nav links are
   highlighted and every page is deep-linkable. Help stays available as an in-battle
   modal for the first-time prompt.
@@ -162,19 +162,22 @@ learn the cycle and the realms fall in order.
   trial victory), buy Produce directly, and hire minions/items. Manage **Training Grounds**
   (spend Produce to train, Gold to Rest for Energy) and **Champions** on the **Warband**
   page alongside your roster.
-- **Town map & realm upgrades** — the **Town** tab (`#/realm`) is map-first: an
-  illustrated map of your realm fills the screen, and every building shows its live
-  level, cost or stock at a glance. Click **Forge**, **Bastion**, **Shrine** or the
-  **Realm Courtyard** to open its management panel beneath the map (upgrade cards and
-  facility selectors stay hidden until you pick a building; the Courtyard lists only
-  acts you have actually cleared), or click **Bazaar**, **Farmstead**, **Training
-  Grounds** and **Champions Hall** to open their pages. Victories earn **Renown** (first
-  clears, replays, +bonus on Heroic); spend it on a **Forge** (+1 ATK/level to every
-  boss), **Bastion** (+4 max HP/level) and **Shrine** (+2 Link per win/level), each up
-  to level 3.
+- **Town map is the landing page** — the very first screen (`#/town`) is an illustrated
+  map of your realm and the hub for every system. The **War Table** is big, central and
+  unmissable: it shows your current mission (`Act 2 · Icecrown Citadel — Continue ·
+  Skirmish 1`) and starts it on click, with a link to browse all 28 acts on the campaign
+  map. Surrounding buildings open **Challenges**, **Warband**, **Bazaar** (Market),
+  **Farmstead**, **Training Grounds**, **Champions Hall**, **Forge**, **Bastion**,
+  **Shrine**, **Realm Courtyard**, **Library** (Codex), **Chronicler** and **Hall of
+  Medals**, and every page header links back to Town. Clicking an upgrade or facility
+  building opens its panel beneath the map; upgrade cards and facility selectors stay
+  hidden until chosen (the Courtyard lists only acts you have actually cleared).
+  Victories earn **Renown** (first clears, replays, +bonus on Heroic); spend it on a
+  **Forge** (+1 ATK/level to every boss), **Bastion** (+4 max HP/level) and **Shrine**
+  (+2 Link per win/level), each up to level 3.
 - **Ascension** — a boss at **Link 100** awakens: +10% HP/ATK, +15% Boss Skill power,
   −1 Boss Skill cooldown, a gold medallion and a halo on the battlefield (stacks with relics).
-- **Kingdom facilities** — each cleared act commissions one facility on the war map:
+- **Kingdom facilities** — each cleared act commissions one facility on the town map:
   **Bank** (+3 Gold per victory), **Granary** (+1 Produce), **Dojo** (+2 XP per
   participating boss) or **Shrine** (+1 Link per participating boss); bonuses stack across
   cleared acts.
@@ -311,7 +314,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.53 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.54 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

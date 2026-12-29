@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.53 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.54 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.53 — shipped)
+## 5. Scope (v0.54 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,27 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.54 — Town map as the landing page & systems hub**
+- **Default landing is now the Town map** (`#/town`, old `#/realm` still aliases; Town is
+  the first navbar item and the brand links home to it). The initial route, reset helper
+  and NG+ completion all return here.
+- **UX hierarchy on the map**: one big central **War Table** shows the current mission
+  with live act/step details and starts it directly (`Act N · Name`, `Continue · Skirmish
+  M`, prefight/boss name + objective); two medium nodes promote **Challenges** and
+  **Warband**; supporting buildings cover the rest of the systems — **Forge**, **Bastion**,
+  **Shrine**, **Realm Courtyard** (inline panels), **Bazaar**, **Farmstead**, **Training
+  Grounds**, **Champions Hall**, **Library** (Codex), **Chronicler** (Chronicle) and
+  **Hall of Medals**. A subtle link under the map opens the full campaign map.
+- **Every system routes through Town**: all page headers now link back to `#/town`
+  (Market header simplified to a single `← Town`), and the map uses full-size/medium/
+  small node tiers with distinct emoji iconography, gold glow on the primary mission,
+  conference-style mobile grid (primary node spans the full row) and reduced-motion
+  support.
+- Tests **129/129**, smoke green (default landing assertion: Town active, 14 nodes,
+  10 links + 4 panels, central mission Act 1 · Skirmish 1 href, all system links present;
+  panel open/close, upgrade/commission persistence and reset-to-Town still pass). Docs
+  updated to v0.54.
 
 **Shipped in v0.53 — Map-first Town screen**
 - **Town is now map-first**: the illustrated town map and compact Renown/Gold/Produce
@@ -981,7 +1002,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.53**: leaving/refreshing a battle is guarded but a fight in
+- **Known limitations of v0.54**: leaving/refreshing a battle is guarded but a fight in
   progress is not restored from a snapshot; enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown

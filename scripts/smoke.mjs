@@ -221,16 +221,25 @@ async function main() {
     })()`);
 
     // -----------------------------------------------------------------------
-    log('1. War map');
-    await cdp.send('Page.navigate', { url: `${BASE}/#/map` });
-    await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 8000, 'map screen');
+    log('1. Town landing (default route)');
+    await cdp.send('Page.navigate', { url: `${BASE}/` });
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 8000, 'town landing');
     await sleep(600);
-    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link'), version: document.querySelector('#app-version')?.textContent || '', debugVersion: window.__conquest?.version || '' })`);
+    const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), nav: document.querySelectorAll('.top-nav .top-link').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link'), version: document.querySelector('#app-version')?.textContent || '', debugVersion: window.__conquest?.version || '', townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, missionKicker: document.querySelector('.map-realm .town-node-primary .town-node-kicker')?.innerText || '', missionTitle: document.querySelector('.map-realm .town-node-primary b')?.innerText || '', missionCta: document.querySelector('.map-realm .town-node-primary em')?.innerText || '', missionHref: document.querySelector('.map-realm .town-node-primary')?.getAttribute('href') || '', panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, links: [...document.querySelectorAll('.map-realm .town-map a.town-node')].map(a => a.getAttribute('href')) })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.cards !== 28 || booted.locked !== 27 || booted.nav !== 9 || booted.activeNav !== 'map' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '')) {
-      throw new Error(`Map screen looks wrong: ${JSON.stringify(booted)}`);
+    if (!booted.booted || booted.bootLeft || booted.nav !== 9 || booted.activeNav !== 'town' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '') || booted.townNodes !== 14 || booted.townLinks !== 10 || booted.townButtons !== 4 || !/current mission/i.test(booted.missionKicker) || !/Act 1 · The Molten Core/i.test(booted.missionTitle) || !/Skirmish 1/i.test(booted.missionCta) || booted.missionHref !== '#/squad/molten-core-1' || booted.panel || booted.upgrades !== 0 || booted.selects !== 0 || !booted.links.includes('#/challenges') || !booted.links.includes('#/warband') || !booted.links.includes('#/market') || !booted.links.includes('#/codex') || !booted.links.includes('#/chronicle') || !booted.links.includes('#/medals')) {
+      throw new Error(`Town landing looks wrong: ${JSON.stringify(booted)}`);
     }
     log('   version badge: ' + booted.version);
+    log('   landing: Town map first, central mission = ' + booted.missionTitle + ' · ' + booted.missionCta);
+    await shot('01-town-landing');
+
+    log('1a. Campaign map');
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 5000, 'campaign map');
+    await sleep(300);
+    const bootedMap = await cdp.eval(`({ cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
+    if (bootedMap.cards !== 28 || bootedMap.locked !== 27 || bootedMap.activeNav !== 'map') throw new Error(`Campaign map looks wrong: ${JSON.stringify(bootedMap)}`);
     await checkPortraits('map', 28); // campaign tab shows only the 28 stage cards
     const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
     if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t))) {
@@ -308,11 +317,11 @@ async function main() {
     await shot('01c-challenges-worldboss');
 
     log('1d. Town tab (map-first hub)');
-    await cdp.eval(`document.querySelector('.top-nav a[href="#/realm"]').click()`);
+    await cdp.eval(`document.querySelector('.top-nav a[href="#/town"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 3000, 'town tab');
     await sleep(200);
     const bld = await cdp.eval(`({ hint: !!document.querySelector('.map-realm .town-panel-hint'), panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, renown: document.querySelector('.map-realm .renown-tag')?.innerText || '', townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, townTitle: document.querySelector('.map-realm h1')?.innerText || '' })`);
-    if (!bld.hint || bld.panel || bld.upgrades !== 0 || bld.selects !== 0 || !/Renown 0/.test(bld.renown) || bld.townNodes !== 8 || bld.townLinks !== 4 || bld.townButtons !== 4 || bld.townTitle !== 'Town') {
+    if (!bld.hint || bld.panel || bld.upgrades !== 0 || bld.selects !== 0 || !/Renown 0/.test(bld.renown) || bld.townNodes !== 14 || bld.townLinks !== 10 || bld.townButtons !== 4 || bld.townTitle !== 'Town') {
       throw new Error(`town tab wrong on fresh map: ${JSON.stringify(bld)}`);
     }
     await cdp.eval(`document.querySelector('.map-realm [data-town-focus="forge"]').click()`);
@@ -324,7 +333,7 @@ async function main() {
     await sleep(100);
     const townClosed = await cdp.eval(`({ hint: !!document.querySelector('.map-realm .town-panel-hint'), panel: !!document.querySelector('.map-realm .town-panel') })`);
     if (!townClosed.hint || townClosed.panel) throw new Error(`town panel close failed: ${JSON.stringify(townClosed)}`);
-    log('   town: map-first hub (8 buildings), Forge panel opens with locked Upgrade, close returns to map');
+    log('   town: map-first hub (14 buildings, 10 links/4 panels), Forge panel opens with locked Upgrade, close returns to map');
 
     // Back to the campaign tab for the remaining modal checks.
     await cdp.eval(`document.querySelector('.top-nav a[href="#/map"]').click()`);
@@ -700,7 +709,7 @@ async function main() {
         throw new Error(`Renown should be 6 after two skirmishes + Act 1 clear: ${JSON.stringify({ renown: saved.renown, buildings: saved.buildings })}`);
       }
       // Spend Renown on the Forge and commission a Kingdom facility via the town map.
-      await cdp.eval(`document.querySelector('.top-nav a[href="#/realm"]').click()`);
+      await cdp.eval(`document.querySelector('.top-nav a[href="#/town"]').click()`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 3000, 'town tab after win');
       await sleep(180);
       const mapFirst = await cdp.eval(`({ panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length })`);
@@ -975,15 +984,15 @@ async function main() {
     if (!resetReturn.returned || resetReturn.cleared !== 0 || resetReturn.prefights !== 0 || resetReturn.roster !== 3) {
       throw new Error(`console reset failed: ${JSON.stringify(resetReturn)}`);
     }
-    await waitFor(() => cdp.eval(`!!document.querySelector('.map-screen')`), 4000, 'map after reset');
+    await waitFor(() => cdp.eval(`!!document.querySelector('.map-realm .town-map .town-node')`), 4000, 'town after reset');
     await sleep(250);
-    const resetUi = await cdp.eval(`({ campaign: !!document.querySelector('.map-campaign'), cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length })`);
-    if (!resetUi.campaign || resetUi.cards !== 28 || resetUi.locked !== 27) throw new Error(`map after reset looks wrong: ${JSON.stringify(resetUi)}`);
+    const resetUi = await cdp.eval(`({ town: !!document.querySelector('.map-realm .town-map'), nodes: document.querySelectorAll('.map-realm .town-node').length, mission: document.querySelector('.map-realm .town-node-primary b')?.innerText || '', activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
+    if (!resetUi.town || resetUi.nodes !== 14 || !/Act 1 · The Molten Core/i.test(resetUi.mission) || resetUi.activeNav !== 'town') throw new Error(`town after reset looks wrong: ${JSON.stringify(resetUi)}`);
     await cdp.eval(`document.querySelector('.top-nav a[href="#/warband"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-warband .roster-strip .roster-card')`), 3000, 'warband tab after reset');
     const resetRoster = await cdp.eval(`document.querySelectorAll('.roster-strip .roster-card').length`);
     if (resetRoster !== 3) throw new Error(`warband after reset shows ${resetRoster}, expected 3`);
-    log('   __conquestReset(): wiped active slot and returned to a fresh war map');
+    log('   __conquestReset(): wiped active slot and returned to the fresh Town map');
 
     log('\nErrors captured:', errors.length ? '\n  ' + errors.join('\n  ') : 'none');
     if (errors.length) throw new Error(`${errors.length} console/runtime error(s) captured`);
