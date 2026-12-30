@@ -956,6 +956,18 @@ function stageCard(stage) {
   const save = app.save;
   const actUnlocked = Save.isActUnlocked(save, stage.id);
   const cleared = Save.isStageCleared(save, stage.id);
+  if (!actUnlocked) {
+    return `<article class="stage-card locked sealed" data-stage="${stage.id}">
+      <div class="stage-top"><span class="stage-top-left"><span class="stage-num">Act ${stage.index}</span></span><span class="badge locked">Sealed</span></div>
+      <h3>???</h3>
+      <p class="region">Sealed chapter</p>
+      <div class="stage-sealed">
+        <span class="stage-sealed-icon" aria-hidden="true">🔒</span>
+        <p class="muted small">Clear Act ${stage.index - 1} to reveal this act's skirmishes, boss, objective and rewards.</p>
+      </div>
+      <span class="locked-note">Clear Act ${stage.index - 1} to unlock</span>
+    </article>`;
+  }
   const bossEntry = stage.enemies.find((e) => e.isBoss);
   const bossDef = BOSSES[bossEntry.boss];
   const reward = BOSSES[stage.reward];
@@ -1734,10 +1746,18 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
       return bossEntry && BOSSES[bossEntry.boss] ? BOSSES[bossEntry.boss].type : '';
     };
     const matches = (st) => {
-      if (element !== 'all' && hostType(st) !== element) return false;
-      if (filter === 'cleared') return Save.isStageCleared(save, st.id);
-      if (filter === 'locked') return !Save.isActUnlocked(save, st.id);
-      if (filter === 'current') return Save.isActUnlocked(save, st.id) && !Save.isStageCleared(save, st.id);
+      const unlocked = Save.isActUnlocked(save, st.id);
+      const cleared = Save.isStageCleared(save, st.id);
+      if (element !== 'all') {
+        // Sealed acts hide their host element; only revealed acts can match an element filter.
+        if (filter === 'locked') return false;
+        if (filter === 'cleared') return cleared && hostType(st) === element;
+        if (filter === 'current') return unlocked && !cleared && hostType(st) === element;
+        return unlocked && hostType(st) === element;
+      }
+      if (filter === 'cleared') return cleared;
+      if (filter === 'locked') return !unlocked;
+      if (filter === 'current') return unlocked && !cleared;
       return true;
     };
     const filterBtn = (id, label) => `<button type="button" class="seg-btn ${filter === id ? 'active' : ''}" data-campaign-filter="${id}" aria-pressed="${filter === id}">${label}</button>`;

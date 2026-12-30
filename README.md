@@ -79,6 +79,11 @@ learn the cycle and the realms fall in order.
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
 
+  **v0.74** seals the Campaign map too: locked acts now render as **??? / Sealed**
+  placeholders with no boss portrait, region, skirmish pills, objective, reward or map
+  size leaked; element filters only match revealed acts. Clearing the previous act
+  reveals the next act's fights.
+
   **v0.73** adds **2 more world bosses** (Oondasta after Act 21, Sha of Anger after Act 25 —
   3 total with independent records/rewards), **sealed Codex & Chronicle** hiding all
   undiscovered entries and locked chapters until unlocked, **4 new recruitable minions**
@@ -423,7 +428,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.73 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.74 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

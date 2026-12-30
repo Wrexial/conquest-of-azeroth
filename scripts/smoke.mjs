@@ -255,21 +255,18 @@ async function main() {
     await cdp.eval(`document.querySelector('.map-realm .town-hint-link[href="#/map"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-campaign .stage-grid')`), 5000, 'campaign map');
     await sleep(300);
-    const bootedMap = await cdp.eval(`({ cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', townBack: !!document.querySelector('.map-campaign .map-hero-actions a[href="#/town"]'), glance: !!document.querySelector('.map-glance'), books: document.querySelectorAll('.act-book').length, filters: document.querySelectorAll('[data-campaign-filter]').length, bookOrder: [...document.querySelectorAll('.act-book')].map(b => b.dataset.book).join(',') })`);
-    if (bootedMap.cards !== 28 || bootedMap.locked !== 27 || bootedMap.activeNav !== '' || !bootedMap.townBack || bootedMap.glance || bootedMap.books !== 3 || bootedMap.filters !== 4 || bootedMap.bookOrder !== 'book-1,book-2,book-3') throw new Error(`Campaign map looks wrong: ${JSON.stringify(bootedMap)}`);
-    await checkPortraits('map', 28); // campaign tab shows only the 28 stage cards
-    const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card .stage-facts span:first-child')].map(e => e.innerText.trim())`);
-    if (!objLabels.some(t => /Bind runes/i.test(t)) || !objLabels.some(t => /Survive/i.test(t)) || !objLabels.some(t => /Capture the flag/i.test(t)) || !objLabels.some(t => /King of the hill/i.test(t)) || !objLabels.some(t => /Reach the gate/i.test(t)) || !objLabels.some(t => /Protect/i.test(t)) || !objLabels.some(t => /Dominate shrines/i.test(t))) {
-      throw new Error(`campaign should show all eight objective types: ${JSON.stringify(objLabels)}`);
+    const bootedMap = await cdp.eval(`({ cards: document.querySelectorAll('.stage-card').length, locked: document.querySelectorAll('.stage-card.locked').length, sealed: document.querySelectorAll('.stage-card.sealed').length, sealedBosses: document.querySelectorAll('.stage-card.sealed .stage-boss').length, sealedPills: document.querySelectorAll('.stage-card.sealed .pf-pill').length, sealedFacts: document.querySelectorAll('.stage-card.sealed .stage-facts').length, unlocked: document.querySelectorAll('.stage-card:not(.locked)').length, activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', townBack: !!document.querySelector('.map-campaign .map-hero-actions a[href="#/town"]'), glance: !!document.querySelector('.map-glance'), books: document.querySelectorAll('.act-book').length, filters: document.querySelectorAll('[data-campaign-filter]').length, bookOrder: [...document.querySelectorAll('.act-book')].map(b => b.dataset.book).join(','), text: [...document.querySelectorAll('.stage-card.sealed')].map(e => e.innerText).join(' | ') })`);
+    if (bootedMap.cards !== 28 || bootedMap.locked !== 27 || bootedMap.sealed !== 27 || bootedMap.unlocked !== 1 || bootedMap.sealedBosses !== 0 || bootedMap.sealedPills !== 0 || bootedMap.sealedFacts !== 0 || /Ragnaros|Icecrown|Lich King|Nefarian/.test(bootedMap.text) || bootedMap.activeNav !== '' || !bootedMap.townBack || bootedMap.glance || bootedMap.books !== 3 || bootedMap.filters !== 4 || bootedMap.bookOrder !== 'book-1,book-2,book-3') throw new Error(`Campaign map looks wrong: ${JSON.stringify(bootedMap)}`);
+    await checkPortraits('map', 1); // only the single unlocked act reveals its boss portrait
+    const objLabels = await cdp.eval(`[...document.querySelectorAll('.stage-card:not(.sealed) .stage-facts span:first-child')].map(e => e.innerText.trim())`);
+    if (objLabels.length !== 1 || !/Rout|Defeat/i.test(objLabels[0])) {
+      throw new Error(`campaign map should only reveal the unlocked act objective: ${JSON.stringify(objLabels)}`);
     }
-    const stageText = await cdp.eval(`[...document.querySelectorAll('.stage-card')].map(e => e.innerText).join(' | ')`);
-    if (!/12×10/.test(stageText) || !/9×8/.test(stageText) || !/11×9/.test(stageText)) {
-      throw new Error('stage cards should advertise varied map sizes');
-    }
-    const pfTitles = await cdp.eval(`[...document.querySelectorAll('.stage-card .pf-pill:not(.boss)')].map(e => e.getAttribute('title') || '').join(' | ')`);
-    if (!/Bind runes \(4\)/i.test(pfTitles) || !/Survive 3 rounds/i.test(pfTitles) || !/Slay the boss/i.test(pfTitles) || !/Dominate shrines/i.test(pfTitles)) {
-      throw new Error(`prefight pills should advertise their varied objectives: ${pfTitles.slice(0, 220)}`);
-    }
+    const stageText = await cdp.eval(`[...document.querySelectorAll('.stage-card:not(.sealed)')].map(e => e.innerText).join(' | ')`);
+    if (!/10×9/.test(stageText)) throw new Error('unlocked act card should advertise its map size');
+    const pfTitles = await cdp.eval(`[...document.querySelectorAll('.stage-card:not(.sealed) .pf-pill:not(.boss)')].map(e => e.getAttribute('title') || '').join(' | ')`);
+    if (pfTitles.split(' | ').filter(Boolean).length < 2) throw new Error(`unlocked act prefight pills should advertise their fights: ${pfTitles.slice(0, 220)}`);
+    log('   campaign seals: 27 locked acts show ??? placeholders with no boss, skirmishes, objectives or rewards leaked');
     // Campaign filters: Cleared (empty), Current, element Fire (4 acts), then All.
     await cdp.eval(`document.querySelector('[data-campaign-filter="cleared"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.campaign-empty')`), 2000, 'cleared filter empty');
@@ -280,7 +277,7 @@ async function main() {
     await cdp.eval(`document.querySelector('[data-campaign-filter="all"]').click()`);
     await waitFor(() => cdp.eval(`document.querySelectorAll('.stage-card').length === 28`), 2000, 'all filter');
     await cdp.eval(`(() => { const sel = document.querySelector('#campaign-element'); sel.value = 'fire'; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
-    await waitFor(() => cdp.eval(`document.querySelectorAll('.stage-card').length === 4`), 2000, 'fire element filter');
+    await waitFor(() => cdp.eval(`document.querySelectorAll('.stage-card').length === 1`), 2000, 'fire element filter');
     await cdp.eval(`(() => { const sel = document.querySelector('#campaign-element'); sel.value = 'all'; sel.dispatchEvent(new Event('change', { bubbles: true })); })()`);
     await waitFor(() => cdp.eval(`document.querySelectorAll('.stage-card').length === 28`), 2000, 'element filter reset');
     log('   campaign: Books I/II/III grouping + All/Current/Cleared/Locked + host-element filters work');
