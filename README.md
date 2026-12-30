@@ -48,7 +48,9 @@ learn the cycle and the realms fall in order.
   **dominate shrines** (hold the majority of 3 shrines at round end — first side to the
   target points wins), **escape** and **protect**. Flag, hill, shrine, rune, gate and
   protected-ally markers are drawn on the battlefield with live progress in the header
-  and AI goal-seeking for each objective.
+  and AI goal-seeking for each objective. Only rout and assassinate are won by defeating
+  enemies — wiping the enemy host does not skip survive, capture, flag, hill, domination,
+  escape or protect objectives.
 - **Eight Side Trials** — unlockable fixed missions: **The Frozen Escape** (escape),
   **Hold the Skywall** (protect), **The Shattered Runes** (bind runes), **The Twin
   Banners** (capture the flag), **The Highmaul Throne** (king of the hill) and **The
@@ -78,6 +80,12 @@ learn the cycle and the realms fall in order.
   allies, **squad presets**, **auto-repeat** for cleared acts, codex/roster filter & sort,
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
+
+  **v0.75** enforces objective rules: only **rout** and **assassinate** missions can be
+  won by defeating enemies. Survive, capture, flag, hill, domination, escape and protect
+  now require their actual objective — wiping the enemy host early no longer ends the
+  battle. AI objective play was updated to keep completing runes/flags/daïs/shrines/gates
+  after enemies fall, and balance remains **28/28 campaign**, **56/56 prefights**.
 
   **v0.74** seals the Campaign map too: locked acts now render as **??? / Sealed**
   placeholders with no boss portrait, region, skirmish pills, objective, reward or map
@@ -318,11 +326,11 @@ learn the cycle and the realms fall in order.
    - **Champion Skill** — one use per battle, affects your whole warband.
    - **↩ Undo** — takes back this turn's move any time before the unit acts.
    - **End Turn** — you can also act first and move after.
-3. **Win** by routing every enemy — or on the final act, by slaying Deathwing. Some acts
-   instead ask you to **survive** a set number of rounds or **charge binding runes**: each
-   rune a player unit holds at the end of a round adds 1 charge, and an enemy standing on
-   it blocks it. If your warband falls, the act is lost (nothing is lost but time; your
-   squad selection is kept).
+3. **Win** by completing the stated objective — routing the host, slaying the marked
+   boss, surviving the timer, holding runes/the dais/shrines, carrying the banner home,
+   reaching the gates, or protecting your ally. Killing every enemy only wins rout and
+   assassinate missions; other objectives still have to be completed. If your warband
+   falls, the act is lost (nothing is lost but time; your squad selection is kept).
 4. **Grow** — each win raises the Link of everyone who fought, awards Gold, Produce (from farm plots), Renown and XP, and unlocks the next act. Spend Gold/Produce/Renown at the **Bazaar**, **Farmstead**, **Training Grounds**, **Champions Hall** and **Town** map.
 
 **Selected / inspected unit panels:** active and hovered/clicked units show a full
@@ -417,7 +425,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    136 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    137 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -428,7 +436,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.74 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.75 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

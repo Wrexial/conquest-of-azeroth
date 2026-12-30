@@ -615,7 +615,7 @@ export function checkResult(state) {
   else if (state.objective.type === 'protect') {
     const ward = protectedAlly(state);
     if (!ward || !ward.alive) state.result = 'lose';
-    else if (enemies.length === 0 || state.round > state.objective.rounds) state.result = 'win';
+    else if (state.round > state.objective.rounds) state.result = 'win';
   }
   else if (state.objective.type === 'gauntlet') {
     if (enemies.length === 0) state.gauntletPending = true; // next wave spawns at round start
@@ -626,7 +626,9 @@ export function checkResult(state) {
       else state.bossrushPending = true; // next boss spawns at round start
     }
   }
-  else if (enemies.length === 0) state.result = 'win';
+  else if (state.objective.type === 'rout') {
+    if (enemies.length === 0) state.result = 'win';
+  }
   else if (state.objective.type === 'assassinate') {
     const boss = objectiveBoss(state);
     if (!boss || !boss.alive) state.result = 'win';

@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.74 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.75 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.74 — shipped)
+## 5. Scope (v0.75 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -307,7 +307,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 136 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 137 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -340,6 +340,20 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.75 — Objectives enforced (no more routing non-rout missions)**
+- **`checkResult` no longer lets a wiped enemy host win every mission**: the universal
+  `enemies.length === 0` win was replaced by an explicit `rout` check. Only rout and
+  assassinate resolve by killing enemies; survive/protect wait out their timers,
+  capture/hill/domination score at round end, flag requires the banner home, and escape
+  requires every surviving boss on a gate tile.
+- **AI objective play**: when enemies are gone, player AI continues moving to runes,
+  the flag/camp, daïs, shrines and gates for map-control objectives instead of passing;
+  survive/protect correctly pass turns until their timer resolves.
+- **Tests**: new engine test asserts clearing the enemy host does not win capture,
+  flag, hill, domination, escape, survive or protect (and that rout/assassinate still
+  win). Existing survive/protect expectations updated. 137/137 tests; balance remains
+  28/28 campaign and 56/56 prefights; smoke green.
 
 **Shipped in v0.74 — Sealed Campaign map**
 - **Locked acts hidden**: `stageCard()` now renders locked acts as `.stage-card.sealed`
@@ -1346,7 +1360,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.74**: enemy champions cover several late-act and
+- **Known limitations of v0.75**: enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
   but no exclusive cosmetic/reward track; line-of-sight sampling can be blocked by walls

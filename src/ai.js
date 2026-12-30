@@ -84,7 +84,15 @@ export function planAiTurn(state, uid) {
   if (u.acted && u.moved) return [{ type: 'end' }];
 
   const enemies = enemiesOf(state, u);
-  if (enemies.length === 0) return [{ type: 'end' }];
+  const objectiveType = (state.objective || {}).type;
+  if (enemies.length === 0) {
+    // With the enemy host gone, only map-control objectives still need the AI
+    // to act (grab runes/flag/daïs/shrines/gates). Pure survival/protect/rout
+    // objectives just pass turns until the round counter resolves them.
+    const mapObjective = ['capture', 'flag', 'hill', 'domination', 'escape'].includes(objectiveType);
+    const shouldActOnMap = u.team === 'player' && !u.npc && !u.protected && !u.sideGoal;
+    if (!mapObjective || !shouldActOnMap) return [{ type: 'end' }];
+  }
   const rescueTargets = u.team === 'enemy' ? enemies.filter((e) => e.sideGoal && e.weak && e.alive) : [];
 
   // A champion skill costs the unit's action, so it replaces the attack phase.

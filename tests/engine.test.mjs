@@ -1653,10 +1653,13 @@ test('survive: holding out for the required number of rounds wins, dying early l
   for (const p of s2.units.filter(u => u.team === 'player')) { p.alive = false; p.hp = 0; }
   assert.equal(R.checkResult(s2), 'lose');
 
-  // Routing everyone early still wins a survive act.
+  // Routing everyone early does NOT end a survive act — the timer still rules.
   const s3 = fresh('four-winds', [{ bossId: 'patchwerk', championId: null }]);
   for (const e of s3.units.filter(u => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
-  assert.equal(R.checkResult(s3), 'win');
+  assert.equal(R.checkResult(s3), null, 'killing all enemies early does not skip the survival timer');
+  for (let i = 0; i < 6; i++) endRound(s3);
+  assert.equal(s3.round, 7);
+  assert.equal(s3.result, 'win', 'the timer still completes the survive objective');
 });
 
 test('AI: on a capture act it advances toward the nearest rune when no attack is available', () => {
@@ -2671,7 +2674,7 @@ test('escape trial: every survivor must reach a gate tile; AI heads for the gate
   assert.ok(dist(mv.x, mv.y) < dist(0, 4), 'the move closes on the nearest gate');
 });
 
-test('protect trial: protected AI ally joins the player team; their death loses, holding out or routing wins', () => {
+test('protect trial: protected AI ally joins the player team; their death loses, routing does not skip the timer', () => {
   const s = R.createBattle({
     stageId: 'trial-protect',
     squad: [{ bossId: 'patchwerk', championId: null }, { bossId: 'sindragosa', championId: null }],
@@ -2699,8 +2702,11 @@ test('protect trial: protected AI ally joins the player team; their death loses,
   assert.equal(s3.round, 6);
 
   const s4 = R.createBattle({ stageId: 'trial-protect', squad: [{ bossId: 'patchwerk', championId: null }] });
+  noStatuses(s4);
   for (const e of s4.units.filter(u => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
-  assert.equal(R.checkResult(s4), 'win', 'routing the enemy host also wins');
+  assert.equal(R.checkResult(s4), null, 'routing the enemy host does not skip the protect timer');
+  for (let i = 0; i < 5; i++) endRound(s4);
+  assert.equal(s4.result, 'win', 'holding the protect timer still wins');
 });
 
 test('trials save: unlock/clear bookkeeping, Link + Renown rewards and sanitising', () => {
@@ -4943,4 +4949,33 @@ test('v0.73: rescue allies are weak, hold their post and are prioritised by enem
   assert.ok(hit, 'enemy plans an attack on the rescue ally');
   assert.equal(hit.targetUid || 'a0', ally.uid, 'enemy prioritises the weak rescue ally');
   void defeated;
+});
+
+test('v0.75: non-rout objectives cannot be won by simply killing every enemy', () => {
+  const cases = [
+    ['four-winds', 'survive'], // campaign Acts/share objectives via trials below too
+  ];
+  // Survive / protect / escape / capture / flag / hill / domination: clear enemies then assert no instant win.
+  const stageIds = ['four-winds', 'ahnqiraj', 'black-temple', 'trial-flag', 'trial-hill', 'trial-escape', 'trial-runes', 'trial-protect'];
+  for (const id of stageIds) {
+    const s = R.createBattle({ stageId: id, squad: [{ bossId: 'patchwerk', championId: null }] });
+    assert.notEqual(s.objective.type, 'rout', `${id}: non-rout objective`);
+    if (s.objective.type === 'protect') {
+      assert.equal(R.checkResult(s), null);
+      for (const e of s.units.filter((u) => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+      assert.equal(R.checkResult(s), null, `${id} (${s.objective.type}): routing enemies is not enough`);
+    } else {
+      for (const e of s.units.filter((u) => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+      assert.notEqual(R.checkResult(s), 'win', `${id} (${s.objective.type}): routing enemies is not enough`);
+    }
+  }
+  // Assassinate and rout remain kill-based by definition.
+  const asnStage = STAGES.find((st) => st.objective.type === 'assassinate');
+  const asn = R.createBattle({ stageId: asnStage.id, squad: [{ bossId: 'patchwerk', championId: null }] });
+  for (const e of asn.units.filter((u) => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+  assert.equal(R.checkResult(asn), 'win', 'assassinate still resolves when its boss falls');
+  const routStage = STAGES.find((st) => st.objective.type === 'rout');
+  const rout = R.createBattle({ stageId: routStage.id, squad: [{ bossId: 'patchwerk', championId: null }] });
+  for (const e of rout.units.filter((u) => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
+  assert.equal(R.checkResult(rout), 'win', 'rout still resolves when the host is wiped');
 });
