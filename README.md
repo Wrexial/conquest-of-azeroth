@@ -17,15 +17,15 @@ learn the cycle and the realms fall in order.
   once and act once per turn (attack, Boss Skill on cooldown, or a champion's one-use skill).
 - **A readable seven-element cycle** — Fire → Frost → Storm → Iron → Holy → Fel → Shadow
   → Fire. Hit the element you beat for **+35%**; the one that beats you deals **−25%**.
-- **43 bosses you can field** (3 starters, all 28 act masters and 12 recruitable minions),
-  plus 21 enemy-only commanders including the solo **Fel Reaver** world boss — each with
+- **47 bosses you can field** (3 starters, all 28 act masters and 16 recruitable minions),
+  plus 23 enemy-only commanders including three solo **world bosses** — each with
   its own stats and signature skill: plus-shape blasts, piercing beams and lines, **cone**
   sweeps, self-centred auras, **knockback**, **pull**, and **drain** (Illidan's Shear
   heals for 25% of damage dealt).
 - **Deep status play** — Slowed, **Burning** (damage over time; Fire bosses are immune),
   **Silenced** (no skills), **Vulnerable** (+25% damage taken), Shields, Rally and Windstep,
   all shown with remaining turns on the unit cards.
-- **Hand-drawn portraits for every unit** — 64 original SVG illustrations (bosses,
+- **Hand-drawn portraits for every unit** — 70 original SVG illustrations (bosses,
   pre-fight commanders and minions), drawn as element-tinted circular tokens on the war
   map, in the warband picker, on the battle board and in the turn order.
 - **Visual themes & effects** — each act has its own battlefield palette and ambient
@@ -49,16 +49,23 @@ learn the cycle and the realms fall in order.
   target points wins), **escape** and **protect**. Flag, hill, shrine, rune, gate and
   protected-ally markers are drawn on the battlefield with live progress in the header
   and AI goal-seeking for each objective.
-- **Six Side Trials** — unlockable fixed missions: **The Frozen Escape** (escape),
+- **Eight Side Trials** — unlockable fixed missions: **The Frozen Escape** (escape),
   **Hold the Skywall** (protect), **The Shattered Runes** (bind runes), **The Twin
   Banners** (capture the flag), **The Highmaul Throne** (king of the hill) and **The
   Broken Rampart** (survive 7 rounds with reinforcement waves), each with Renown + Link
   rewards and cleared marks.
-- **World Boss — solo duel** — after **The Emerald Nightmare**, the **Fel Reaver** stalks
-  the World Boss sub-tab of Challenges: one towering colossus, no escort, enormous HP and a burning 2-tile
-  **Fel Inferno** aura. First kill pays **+6 Renown / 60 Gold / 40 XP** and records your
-  fastest clear (8–12 round endgame duel); replays pay a smaller reward. Storm counters
-  and a long-fight warband are essential.
+- **World Bosses — solo duels** — three lone colossi stalk the World Boss sub-tab of
+  Challenges: the **Fel Reaver** after Act 10 (Emerald Nightmare), **Oondasta** after
+  Act 21 (Hellfire Citadel), and the **Sha of Anger** after Act 25 (Frozen Necropolis).
+  No escorts, huge HP and signature area skills; each has independent rewards and
+  fastest-clear records. Bring strong counters and a long-fight warband.
+- **Rescue missions & new minions** — 4 new recruitable minion types (**Pyromancer,
+  Stone Guard, Kvaldir Reaver, Faceless One**) appear as `RECRUIT` enemies in Acts
+  11/14/15/23 and in the Bazaar, and several acts now include **weak rescue allies** who
+  hold their post, are prioritised by enemy AI, and join your roster if they survive.
+- **Sealed Library & Chronicle** — undiscovered Codex entries and locked Chronicle
+  chapters are hidden behind `???` / Sealed placeholders until you clear the act where
+  they appear, so browsing the books no longer spoils later bosses or story beats.
 - **Longer, less RPS-heavy fights** — all creatures have **+15% HP**, bosses **+40% HP**,
   and type swings were softened to **+35% / −25%**, so battles last 5–9 rounds and skill
   cooldowns, positioning, shields and statuses matter more than bringing one hard counter.
@@ -71,6 +78,13 @@ learn the cycle and the realms fall in order.
   allies, **squad presets**, **auto-repeat** for cleared acts, codex/roster filter & sort,
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
+
+  **v0.73** adds **2 more world bosses** (Oondasta after Act 21, Sha of Anger after Act 25 —
+  3 total with independent records/rewards), **sealed Codex & Chronicle** hiding all
+  undiscovered entries and locked chapters until unlocked, **4 new recruitable minions**
+  (Pyromancer, Stone Guard, Kvaldir Reaver, Faceless One — 16 contracts, 47 fieldable
+  bosses, 70 units), and **weak rescue allies** in seven acts: they hold their post, are
+  targeted first by enemy AI, and join your roster if they survive the battle.
 
   **v0.72** adds more to the long-term loop: **Act Mastery stars** on every campaign
   act (Clear / Swift within par rounds / Unscathed without losing a warband boss, shown
@@ -191,14 +205,14 @@ learn the cycle and the realms fall in order.
   Netlify `_headers` with a strict Content-Security-Policy and security headers, plus an
   accessibility pass (skip link, visible `:focus-visible` outlines, live result/banner
   regions and `prefers-reduced-motion` support).
-- **Medals** — 23 permanent achievements (First Blood → Realm Unifier, Book III, minion
+- **Medals** — 27 permanent achievements (First Blood → Realm Unifier, Book III, minion
   collector, Town Architect, Realm Steward, Champion Legend, Colossus Breaker, relics,
   Perfect Pair, Level Capped, Champion Circle, Trial Runner, gauntlet waves, Boss Rush,
   Daily, New Game+), shown in a war-map Medals modal with progress bars.
-- **Boss Codex** — open it from the Town map's Library to browse all 64 units (43 recruitable + 21
-  enemy-only commanders including the Fel Reaver world boss): stats (with Link,
-  Ascension and realm upgrades applied for bound bosses), signatures, lore, relics and
-  where each recruitable boss is claimed.
+- **Boss Codex** — open it from the Town map's Library to browse 70 units (47 recruitable +
+  23 enemy-only commanders/world bosses). Bound and unlocked entries show stats (with
+  Link, Ascension and realm upgrades), signatures, lore, relics and where claimed;
+  undiscovered entries stay sealed until you clear the act where they appear.
 - **Champion ranks** — champions earn battle XP and grow from Rank 1–5 (0/20/50/90/140);
   each rank above 1 gives their paired boss **+2% HP and ATK**; shown on the picker,
   battle unit cards, the Champions Hall and result screens.
@@ -341,7 +355,7 @@ rules refresher lives behind the **How to play** button.
 |---|---|---|
 | ![Warband](docs/screenshots/warband.png) | ![Ulduar](docs/screenshots/ulduar.png) | ![Victory](docs/screenshots/victory.png) |
 
-The whole unit roster (64 original SVG portraits):
+The whole unit roster (70 original SVG portraits):
 
 ![Portraits](docs/screenshots/portraits.png)
 
@@ -388,7 +402,7 @@ build step; `#/map` and `#/squad/<act>` are hash routes, so no rewrite rules are
 ```
 index.html               shell: top bar, screen container, help modal root, fallback message
 styles.css               design system + all screen styles (dark parchment/gold theme)
-assets/portraits/        64 original SVG portraits (bosses, pre-fight commanders, minions)
+assets/portraits/        70 original SVG portraits (bosses, pre-fight commanders, minions)
 src/
   data.js                elements & cycle, bosses, champions, acts (maps as ASCII), helpers
   rules.js               pure rules engine — turns, movement, LOS, targeting, damage, statuses
@@ -398,7 +412,7 @@ src/
   battleView.js          canvas renderer + pointer mapping (no rules)
   app.js                 hash router, map / warband / battle screens, flow orchestration
   main.js                boot + error fallback
-tests/engine.test.mjs    135 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
+tests/engine.test.mjs    136 tests (data integrity, chart, turns, moves, LOS, skills, statuses/rooted, story, objectives, terrain/themes, cracked walls, waves, events, enemy champions, champion Mira/voidpull, Vexis/felbrand and Aurelia/radiance, capture trial, flag/hill/siege scenarios, world boss, affinity/evolution, champion evolution/ranks, held items/triggers/summon, minion/field recruitment, two-phase boss, pre-fights/new commanders, energy/rest, kingdom facilities, difficulty, relics, ascension, realm upgrades, economy/farming/levels, new game+ & affixes, daily trial, side trials, endless gauntlet, boss rush, medals, save slots + import/export, audio/sound, animation/VFX events, AI, previews, portraits, unit info metadata)
 scripts/smoke.mjs        headless-browser end-to-end playthrough
 scripts/balance.mjs      AI-vs-AI balance report
 server.mjs               zero-dependency local static server
@@ -409,7 +423,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.72 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.73 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

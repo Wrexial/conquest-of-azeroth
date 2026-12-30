@@ -10,7 +10,7 @@ import {
   MAX_LEVEL, LEVEL_STATS, FARM_PLOTS_MAX, PRODUCE_PER_PLOT, PRODUCE_BUY_COST, TRAIN_COST, TRAIN_XP,
   EVOLUTION, PERFECT_LINK, ITEMS, ITEM_BY_ID, MINION_RECRUIT_LINK, MINION_RECRUITS,
   ENERGY_MAX, ENERGY_BATTLE_COST, REST_COST, REST_AMOUNT,
-  REALM_FACILITIES, PREFIGHT_BY_ID, prefightsForAct,
+  REALM_FACILITIES, PREFIGHT_BY_ID, PREFIGHTS, prefightsForAct,
   NG_PLUS_AFFIXES, NG_PLUS_AFFIX_BY_ID, HP_MULT, GAME_VERSION,
 } from './data.js';
 import * as R from './rules.js';
@@ -24,7 +24,7 @@ import { makeDraftChallenge } from './draft.js';
 import { bountyRewardText } from './bounty.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, GAUNTLET_UNLOCK_STAGE, gauntletWave } from './gauntlet.js';
 import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_UNLOCK_STAGE, BOSSRUSH_TOTAL } from './bossrush.js';
-import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_UNLOCK_STAGE } from './worldboss.js';
+import { WORLDBOSSES, WORLDBOSS_BY_ID, WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_UNLOCK_STAGE } from './worldboss.js';
 import { playSfx, setSoundEnabled } from './audio.js';
 
 // ---------------------------------------------------------------------------
@@ -371,7 +371,7 @@ function helpBodyHtml() {
       <li><b>Daily Trial.</b> Every day the war map offers a fresh deterministic challenge: a fixed map, four bosses at Link 80 and a fixed champion pair-up. The first daily win each day awards +2 Renown. Your relics and realm upgrades still apply.</li>
       <li><b>Endless Gauntlet.</b> After clearing Act 3, enter the Maelstrom Arena to fight endless escalating waves. Each cleared wave pays Gold and XP (plus Produce from farm plots); beating your best wave record adds +2 Renown. The run ends when your warband falls.</li>
       <li><b>Boss Rush.</b> After clearing The Dragon Soul, enter the Boss Rush: every act master returns one after another in a single battle with no healing between bosses. Each defeated boss pays Gold and XP; clearing all ${BOSSRUSH_TOTAL} awards +5 Renown.</li>
-      <li><b>World Boss.</b> After clearing The Emerald Nightmare, the <b>Fel Reaver</b> — a single towering colossus with no escort — stalks the Challenges page. It has enormous HP and a fiery aura that burns everything nearby; bring Storm counters and a warband built for a long solo duel. First kill pays +6 Renown, a replay pays a smaller reward, and your fastest clear is recorded.</li>
+      <li><b>World Boss.</b> Solo duels unlock across the campaign: the <b>Fel Reaver</b> after The Emerald Nightmare, <b>Oondasta</b> after Hellfire Citadel, and the <b>Sha of Anger</b> after The Frozen Necropolis. Each has enormous HP and a signature area skill; first kills pay Renown, Gold and XP, replays pay a smaller reward, and each boss records its own fastest clear. Strong counters and a long-fight warband are essential.</li>
       <li><b>Energy.</b> Every boss has ${ENERGY_MAX} Energy and spends ${ENERGY_BATTLE_COST} to deploy in a campaign, trial or gauntlet battle. Benched bosses recover 1 Energy after a victory; bosses at 0 cannot be deployed until they rest — Rest at the Training Grounds costs ${REST_COST} Gold for +${REST_AMOUNT} Energy.</li>
       <li><b>Set the difficulty.</b> On the war map you can switch between <b>Normal</b> and <b>Heroic</b> (enemies +15% HP and ATK). The choice is remembered in your save. Some acts also have battlefield events: lava eruptions reshape the ground, and Yogg-Saron's whispers can silence everyone for a round. Once all ${STAGES.length} acts are cleared you can begin <b>New Game+</b>: the acts lock again, enemies gain +15% power per NG+ level, and you keep every boss, Link, level, relic, upgrade and resource. NG+ also unlocks enemy affixes: <b>NG+1 Swift</b> (+1 Move), <b>NG+2 Warded</b> (+3 DEF), <b>NG+3 Vampiric</b> (15% attack lifesteal) and <b>NG+5 Frenzied</b> (+10% ATK).</li>
     </ol>
@@ -546,12 +546,17 @@ function showChronicle() {
     const status = cleared
       ? '<span class="badge done">Cleared</span>'
       : unlocked ? '<span class="badge open">Open</span>' : '<span class="badge locked">Locked</span>';
-    return `<article class="chapter-card ${unlocked ? '' : 'locked'} ${cleared ? 'cleared' : ''}">
+    if (!unlocked) {
+      return `<article class="chapter-card locked sealed">
+        <div class="chapter-top"><span class="kicker">Chapter ${stage.index}</span><span class="badge locked">Sealed</span></div>
+        <h3>???</h3>
+        <p class="muted small">Clear the previous chapter to reveal this one.</p>
+      </article>`;
+    }
+    return `<article class="chapter-card ${cleared ? 'cleared' : ''}">
       <div class="chapter-top"><span class="kicker">Chapter ${stage.index} · ${esc(stage.region)}</span>${status}</div>
       <h3>${esc(stage.name)}</h3>
-      ${unlocked
-        ? `${storyLinesHtml(stage)}${cleared ? `<p class="chapter-outcome">${esc(stage.rewardLine)}</p>` : ''}`
-        : `<p class="muted small">Clear ${esc(prev ? prev.name : 'the previous act')} to reveal this chapter.</p>`}
+      ${storyLinesHtml(stage)}${cleared ? `<p class="chapter-outcome">${esc(stage.rewardLine)}</p>` : ''}
     </article>`;
   }).join('');
   screen.innerHTML = `
@@ -610,33 +615,95 @@ function showMedals() {
 // ---------------------------------------------------------------------------
 // Modal: boss codex
 // ---------------------------------------------------------------------------
+function codexUnlockInfo(save, b) {
+  if (b.id in save.roster) return { unlocked: true };
+  const rewardStage = STAGES.find((s) => s.reward === b.id);
+  if (rewardStage) {
+    return Save.isStageCleared(save, rewardStage.id)
+      ? { unlocked: true }
+      : { unlocked: false, hint: `Clear Act ${rewardStage.index} · ${rewardStage.name} to reveal this boss.` };
+  }
+  const wb = WORLDBOSSES.find((st) => (st.enemies || []).some((e) => e.boss === b.id));
+  if (wb) {
+    const info = Save.worldBossInfo(save, wb.id);
+    const act = STAGE_BY_ID[wb.unlockStage];
+    return info.cleared
+      ? { unlocked: true }
+      : { unlocked: false, hint: `Defeat the world boss unlocked after Act ${act.index} · ${act.name} to reveal this entry.` };
+  }
+  for (const st of STAGES) {
+    const appears = st.enemies.some((e) => e.boss === b.id)
+      || (st.allies || []).some((a) => a.boss === b.id)
+      || st.enemies.some((e) => {
+        const bd = BOSSES[e.boss];
+        return bd && bd.phase2 && (bd.phase2.adds || []).includes(b.id);
+      });
+    if (!appears) continue;
+    if (Save.isStageCleared(save, st.id)) return { unlocked: true };
+    return { unlocked: false, hint: `Clear Act ${st.index} · ${st.name} to reveal this entry.` };
+  }
+  for (const pf of PREFIGHTS) {
+    if (!(pf.enemies || []).some((e) => e.boss === b.id)) continue;
+    if (Save.isPrefightCleared(save, pf.id) || Save.isStageCleared(save, pf.actId)) return { unlocked: true };
+    const act = STAGE_BY_ID[pf.actId];
+    return { unlocked: false, hint: `Clear a skirmish in Act ${act.index} · ${act.name} to reveal this entry.` };
+  }
+  for (const tr of TRIALS) {
+    if (!(tr.enemies || []).some((e) => e.boss === b.id)) continue;
+    return Save.isTrialCleared(save, tr.id)
+      ? { unlocked: true }
+      : { unlocked: false, hint: 'Clear a side trial to reveal this entry.' };
+  }
+  return { unlocked: false, hint: 'Encounter this unit in battle to reveal its entry.' };
+}
+
 function showCodex() {
   const screen = $('#screen');
   if (!screen) return null;
   const save = app.save;
   const ownedCount = Save.rosterIds(save).length;
   const total = BOSSES_COUNT_TOTAL();
-  const filter = ['all', 'owned', 'unowned'].includes(app.codexFilter) ? app.codexFilter : 'all';
+  const filter = ['all', 'owned', 'unbound', 'unowned'].includes(app.codexFilter) ? app.codexFilter : 'all';
   const element = TYPE_ORDER.includes(app.codexElement) ? app.codexElement : 'all';
   const sort = ['default', 'name', 'hp', 'atk', 'type'].includes(app.codexSort) ? app.codexSort : 'default';
+  const allEntries = Object.values(BOSSES).map((b) => ({ b, info: codexUnlockInfo(save, b) }));
+  const revealedCount = allEntries.filter((x) => x.info.unlocked).length;
   const elementOptions = [`<option value="all"${element === 'all' ? ' selected' : ''}>All elements</option>`, ...TYPE_ORDER.map((t) => `<option value="${t}"${element === t ? ' selected' : ''}>${esc(TYPES[t].name)}</option>`)].join('');
   const sortOptions = [['default', 'Codex order'], ['name', 'Name A–Z'], ['hp', 'Highest HP'], ['atk', 'Highest ATK'], ['type', 'Element']]
     .map(([id, label]) => `<option value="${id}"${sort === id ? ' selected' : ''}>${label}</option>`).join('');
-  const filterOptions = [['all', 'All entries'], ['owned', 'Bound'], ['unowned', 'Not yet bound']]
+  const filterOptions = [['all', 'All entries'], ['owned', 'Bound'], ['unbound', 'Revealed · unbound'], ['unowned', 'Undiscovered']]
     .map(([id, label]) => `<option value="${id}"${filter === id ? ' selected' : ''}>${label}</option>`).join('');
-  const codexEntries = Object.values(BOSSES).filter((b) => {
-    if (element !== 'all' && b.type !== element) return false;
-    if (filter === 'owned' && !(b.id in save.roster)) return false;
-    if (filter === 'unowned' && (b.id in save.roster)) return false;
+  const codexEntries = allEntries.filter(({ b, info }) => {
+    if (element !== 'all' && (!info.unlocked || b.type !== element)) return false;
+    const owned = b.id in save.roster;
+    if (filter === 'owned' && !owned) return false;
+    if (filter === 'unbound' && (!info.unlocked || owned)) return false;
+    if (filter === 'unowned' && info.unlocked) return false;
     return true;
-  }).sort((a, b) => {
+  }).sort((x, y) => {
+    if (x.info.unlocked !== y.info.unlocked) return x.info.unlocked ? -1 : 1;
+    if (!x.info.unlocked || !y.info.unlocked) return 0;
+    const a = x.b, b = y.b;
     if (sort === 'name') return a.name.localeCompare(b.name);
     if (sort === 'hp') return b.hp - a.hp;
     if (sort === 'atk') return b.atk - a.atk;
     if (sort === 'type') return TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type) || a.name.localeCompare(b.name);
     return 0;
   });
-  const cards = codexEntries.map((b) => {
+  const cards = codexEntries.map(({ b, info }) => {
+    if (!info.unlocked) {
+      return `<article class="codex-card secret" style="--tc:#443a2c">
+        <div class="codex-head">
+          <span class="codex-secret-icon" aria-hidden="true">🔒</span>
+          <div class="codex-title">
+            <div class="codex-name">???</div>
+            <div class="muted small">Undiscovered ${b.enemyOnly ? 'enemy' : 'boss'}</div>
+            <div class="row-gap"><span class="codex-status locked">Sealed</span></div>
+          </div>
+        </div>
+        <p class="codex-blurb">${esc(info.hint)}</p>
+      </article>`;
+    }
     const owned = b.id in save.roster;
     const link = Save.linkOf(save, b.id);
     const ascended = owned && link >= LINK_MAX;
@@ -684,15 +751,15 @@ function showCodex() {
       <div>
         <p class="kicker">Bestiary</p>
         <h1>Boss Codex</h1>
-        <p class="lede">${ownedCount} of ${total} bosses bound · ${Save.unlockedRelics(save).length} relics unlocked · ${Object.keys(BOSSES).length} entries · stats include Link, Ascension and realm upgrades for bound bosses.</p>
+        <p class="lede">${ownedCount} of ${total} bosses bound · ${revealedCount} of ${allEntries.length} entries revealed · ${Save.unlockedRelics(save).length} relics unlocked · sealed entries stay hidden until you clear the act where they appear.</p>
       </div>
       <a class="btn ghost small" href="#/town">← Town</a>
     </div>
     <div class="campaign-controls codex-controls">
-      <label class="campaign-element"><span class="muted small">Show</span><select id="codex-filter" aria-label="Filter codex ownership">${filterOptions}</select></label>
+      <label class="campaign-element"><span class="muted small">Show</span><select id="codex-filter" aria-label="Filter codex entries">${filterOptions}</select></label>
       <label class="campaign-element"><span class="muted small">Element</span><select id="codex-element" aria-label="Filter codex element">${elementOptions}</select></label>
       <label class="campaign-element"><span class="muted small">Sort</span><select id="codex-sort" aria-label="Sort codex">${sortOptions}</select></label>
-      <span class="muted small campaign-count">${codexEntries.length} of ${Object.keys(BOSSES).length} entries</span>
+      <span class="muted small campaign-count">${codexEntries.length} of ${allEntries.length} entries</span>
     </div>
     ${cards ? `<div class="codex-grid">${cards}</div>` : '<div class="campaign-empty"><p class="muted">No codex entries match this filter.</p></div>'}
   </section>`;
@@ -709,7 +776,6 @@ function showCodex() {
   }
   return null;
 }
-
 // ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
@@ -804,16 +870,16 @@ function router() {
   const { route, arg } = parseHash();
   markNav(route);
 
-  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID)) {
+  if (route === 'squad' && (STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || WORLDBOSS_BY_ID[arg])) {
     let unlocked;
     if (STAGE_BY_ID[arg]) unlocked = Save.isStageUnlocked(app.save, arg);
     else if (PREFIGHT_BY_ID[arg]) unlocked = Save.isPrefightUnlocked(app.save, arg);
     else if (TRIAL_BY_ID[arg]) unlocked = Save.isTrialUnlocked(app.save, arg);
     else if (arg === BOSSRUSH_ID) unlocked = Save.isBossRushUnlocked(app.save);
-    else if (arg === WORLDBOSS_ID) unlocked = Save.isWorldBossUnlocked(app.save);
+    else if (WORLDBOSS_BY_ID[arg]) unlocked = Save.isWorldBossUnlocked(app.save, arg);
     else unlocked = Save.isGauntletUnlocked(app.save);
     if (!unlocked) {
-      if (arg === WORLDBOSS_ID) navigate('#/challenges/worldboss');
+      if (WORLDBOSS_BY_ID[arg]) navigate('#/challenges/worldboss');
       else if (arg === BOSSRUSH_ID || arg === GAUNTLET_ID) navigate('#/challenges/endless');
       else if (TRIAL_BY_ID[arg]) navigate('#/challenges/trials');
       else navigate('#/map');
@@ -828,7 +894,7 @@ function router() {
       app.teardown = showBattle();
       return;
     }
-    const known = STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || arg === WORLDBOSS_ID;
+    const known = STAGE_BY_ID[arg] || TRIAL_BY_ID[arg] || PREFIGHT_BY_ID[arg] || arg === GAUNTLET_ID || arg === BOSSRUSH_ID || WORLDBOSS_BY_ID[arg];
     if (known) { navigate(`#/squad/${arg}`); return; }
     navigate('#/town');
     return;
@@ -1109,24 +1175,26 @@ function bossrushBannerHtml(save) {
 }
 
 function worldBossBannerHtml(save) {
-  const unlocked = Save.isWorldBossUnlocked(save);
-  const cleared = !!save.worldBossCleared;
-  const best = save.worldBossBestRounds;
-  const boss = BOSSES[WORLDBOSS_STAGE.enemies[0].boss];
-  return `<section class="daily-banner worldboss-banner">
+  return WORLDBOSSES.map((stage) => {
+    const info = Save.worldBossInfo(save, stage.id);
+    const boss = info.boss;
+    const act = info.unlockAct;
+    const cleared = info.cleared;
+    const best = info.bestRounds;
+    return `<section class="daily-banner worldboss-banner${info.unlocked ? '' : ' locked-banner'}">
       <div class="daily-info">
         <p class="kicker">World Boss · Solo Duel</p>
-        <h3>${esc(WORLDBOSS_STAGE.name)} <span class="muted small">· ${esc(boss.epithet)} · ${esc(TYPES[boss.type].name)}${cleared ? ` · Cleared${best ? ` · Best ${best} round${best === 1 ? '' : 's'}` : ''}` : ''}</span></h3>
-        <p class="muted small">One massive foe with no escort. ${esc(boss.skill.name)} hits everything around it — bring your strongest warband and your best counters.</p>
+        <h3>${esc(stage.name)} <span class="muted small">· ${esc(boss.epithet)} · ${esc(TYPES[boss.type].name)}${cleared ? ` · Cleared${best ? ` · Best ${best} round${best === 1 ? '' : 's'}` : ''}` : ''}</span></h3>
+        <p class="muted small">${esc(stage.intro)}</p>
       </div>
       <div class="daily-action">
-        ${unlocked
-          ? `<a class="btn primary" href="#/squad/${WORLDBOSS_ID}">${cleared ? 'Fight it again' : 'Challenge the world boss'} →</a>`
-          : `<span class="locked-note">Clear Act ${STAGE_BY_ID[WORLDBOSS_UNLOCK_STAGE].index} · ${esc(STAGE_BY_ID[WORLDBOSS_UNLOCK_STAGE].name)} to unlock</span>`}
+        ${info.unlocked
+          ? `<a class="btn primary" href="#/squad/${stage.id}">${cleared ? 'Fight it again' : 'Challenge the world boss'} →</a>`
+          : `<span class="locked-note">Clear Act ${act ? act.index : '?'} · ${esc(act ? act.name : stage.unlockStage)} to unlock</span>`}
       </div>
     </section>`;
+  }).join('');
 }
-
 function realmFacilitiesHtml(save) {
   const clearedStages = STAGES.filter((st) => save.cleared.includes(st.id));
   const realmTotals = Save.realmFacilityTotals(save);
@@ -1333,7 +1401,7 @@ function townMapHtml(save, selectedKey = null, mission = {}, tourTarget = null) 
     buildingNode('shrine', 'shrine', '✦', 'holy', 'S'),
     `<a class="town-node town-node-library town-tone-iron" href="#/codex" aria-label="Open the Boss Codex in the Library">
       <span class="town-node-icon" aria-hidden="true">📖</span>
-      <span class="town-node-body"><b>Library</b><em>${Object.keys(BOSSES).length} codex entries</em><small>Stats · skills · relics · lore</small></span>
+      <span class="town-node-body"><b>Library</b><em>${Object.values(BOSSES).filter((b) => codexUnlockInfo(save, b).unlocked).length} / ${Object.keys(BOSSES).length} entries revealed</em><small>Stats · skills · relics · lore</small></span>
     </a>`,
     (() => {
       const info = Save.systemUnlockInfo(save, 'bazaar');
@@ -1768,7 +1836,7 @@ function showMap(section = app.mapSection || 'realm', preserveScroll = false) {
       ${tabLink('bounties', 'Bounties', `<span class="tab-count">${bountiesDone}/${bountyList.length}</span>`)}
       ${tabLink('trials', 'Side trials', `<span class="tab-count">${trialsClearedCount}/${TRIALS.length}</span>`)}
       ${tabLink('endless', 'Endless')}
-      ${tabLink('worldboss', 'World Boss', save.worldBossCleared ? '<span class="tab-check" title="Cleared">✓</span>' : '')}
+      ${tabLink('worldboss', 'World Boss', WORLDBOSSES.some((st) => Save.worldBossInfo(save, st.id).cleared) ? '<span class="tab-check" title="Cleared">✓</span>' : '')}
     </nav>`;
     const panels = {
       daily: `${dailyBannerHtml(save)}${weeklyBannerHtml(save)}${draftCardHtml(save)}`,
@@ -1977,10 +2045,10 @@ function challengeReturnTarget(stageId, isDaily = false) {
   if (isDaily) return { href: '#/challenges/daily', returnLabel: 'Return to Daily Trial', backLabel: '← Daily Trial' };
   if (TRIAL_BY_ID[stageId]) return { href: '#/challenges/trials', returnLabel: 'Return to Side trials', backLabel: '← Side trials' };
   if (stageId === GAUNTLET_ID || stageId === BOSSRUSH_ID) return { href: '#/challenges/endless', returnLabel: 'Return to Endless', backLabel: '← Endless' };
-  if (stageId === WORLDBOSS_ID) return { href: '#/challenges/worldboss', returnLabel: 'Return to World Boss', backLabel: '← World Boss' };
+  if (WORLDBOSS_BY_ID[stageId]) return { href: '#/challenges/worldboss', returnLabel: 'Return to World Boss', backLabel: '← World Boss' };
   return { href: '#/map', returnLabel: 'Return to the war map', backLabel: '← War map' };
 }
-const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || PREFIGHT_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null) || (id === BOSSRUSH_ID ? BOSSRUSH_STAGE : null) || (id === WORLDBOSS_ID ? WORLDBOSS_STAGE : null);
+const stageFor = (id) => STAGE_BY_ID[id] || TRIAL_BY_ID[id] || PREFIGHT_BY_ID[id] || (id === GAUNTLET_ID ? GAUNTLET_STAGE : null) || (id === BOSSRUSH_ID ? BOSSRUSH_STAGE : null) || WORLDBOSS_BY_ID[id] || null;
 const levelMapFor = () => {
   const out = {};
   for (const id of Save.rosterIds(app.save)) out[id] = Save.levelOf(app.save, id);
@@ -2229,7 +2297,7 @@ function showSquad(stageId) {
         <h3>Enemy host <span class="muted small">${stage.enemies.length} units · ${stage.terrain[0].length}×${stage.terrain.length} field · power ${Math.round(scale * 100)}%</span></h3>
         ${ngAffixList.length ? `<div class="affix-row">NG+${ngPlus} affixes: ${ngAffixList.map((a) => `<span class="affix-tag" title="${esc(a.desc)}">${esc(a.name)}</span>`).join(' ')}</div>` : ''}
         <ul class="enemy-list">${enemyList(stage, scale)}</ul>
-        ${stage.allies && stage.allies.length ? `<p class="wave-note muted small"><b>${stage.objective.type === 'protect' ? 'Protected ally' : 'Side goal'}</b> ${stage.allies.map((a) => `${esc(BOSSES[a.boss].name)}${a.protected ? ` — keep them alive for ${stage.objective.rounds} rounds` : ''}${a.sideGoal ? ' · survives to join your banner' : ''}`).join('; ')}</p>` : ''}
+        ${stage.allies && stage.allies.length ? `<p class="wave-note ally-note muted small"><b>${stage.objective.type === 'protect' ? 'Protected ally' : (stage.allies.some((a) => a.weak) ? 'Rescue mission' : 'Side goal')}</b> ${stage.allies.map((a) => `${esc(BOSSES[a.boss].name)}${a.weak ? ' — weak, enemies will target them' : ''}${a.protected ? ` — keep them alive for ${stage.objective.rounds} rounds` : ''}${a.sideGoal ? ' · survives to join your banner' : ''}`).join('; ')}</p>` : ''}
         ${stage.waves && stage.waves.length ? `<p class="wave-note muted small"><b>Reinforcements</b> ${stage.waves.map((w) => `round ${w.round}: ${w.enemies.map((e) => esc(BOSSES[e.boss].name)).join(', ')}`).join(' · ')}</p>` : ''}
       </div>
     </div>
@@ -2518,7 +2586,10 @@ function startBattle(stageId) {
   }
   if (stageId === GAUNTLET_ID) app.battle.isGauntlet = true;
   if (stageId === BOSSRUSH_ID) app.battle.isBossRush = true;
-  if (stageId === WORLDBOSS_ID) app.battle.isWorldBoss = true;
+  if (WORLDBOSS_BY_ID[stageId]) {
+    app.battle.isWorldBoss = true;
+    app.battle.worldBossId = stageId;
+  }
   app.ui = null;
   navigate(`#/battle/${stageId}`);
 }
@@ -2899,7 +2970,7 @@ function unitCardHtml(u, st = null) {
   <div class="card-head" style="--tc:${TYPES[b.type].color}">
     ${medallion(u.bossId, `md${u.evolved ? ' evolved' : ''}`, !!u.ascended)}
     <div class="card-title">
-      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.championEvolved ? ' <span class="perfect-tag">★ Evolved Champion</span>' : ''}${u.phase > 1 ? ' <span class="phase-tag">PHASE 2</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.sideGoal ? ' <span class="sidegoal-tag">SIDE GOAL</span>' : ''}${u.recruitTarget ? ' <span class="recruit-tag">RECRUIT</span>' : ''}${u.elite ? ' <span class="elite-tag">ELITE</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
+      <div class="ct-name">${esc(b.name)}${u.ascended ? ' <span class="ascend-tag">★ Ascended</span>' : u.evolved ? ' <span class="evolve-tag">✦ Evolved</span>' : ''}${u.perfectLink ? ' <span class="perfect-tag">★ Perfect Link</span>' : ''}${u.championEvolved ? ' <span class="perfect-tag">★ Evolved Champion</span>' : ''}${u.phase > 1 ? ' <span class="phase-tag">PHASE 2</span>' : ''}${u.protected ? ' <span class="protect-tag">PROTECT</span>' : u.npc ? ' <span class="ally-tag">ALLY</span>' : ''}${u.sideGoal ? ` <span class="sidegoal-tag">${u.weak ? 'RESCUE' : 'SIDE GOAL'}</span>` : ''}${u.recruitTarget ? ' <span class="recruit-tag">RECRUIT</span>' : ''}${u.elite ? ' <span class="elite-tag">ELITE</span>' : ''}${u.isBoss ? ' <span class="boss-tag">BOSS</span>' : ''}</div>
       <div class="ct-sub">${esc(u.phase > 1 && u.phaseName ? u.phaseName : b.epithet)}</div>
       <div class="ct-tags">${typeChip(b.type)}<span class="${isPlayer ? 't-player' : 't-enemy'}">${isPlayer ? 'Your warband' : 'Enemy'}</span>${(u.affixes || []).map((id) => { const a = NG_PLUS_AFFIX_BY_ID[id]; return a ? `<span class="affix-tag" title="${esc(a.desc)}">${esc(a.name)}</span>` : ''; }).join('')}</div>
     </div>
@@ -2929,6 +3000,7 @@ function unitCardHtml(u, st = null) {
   ${phase2 && u.team === 'enemy' ? `<div class="phase-note${u.phase > 1 ? ' active' : ''}">${u.phase > 1 ? `Phase 2: ${esc(u.phaseName)} — powered up and brood summoned.` : `Two-phase boss — rises once as ${esc(phase2.name)} with a summoned brood.`}</div>` : ''}
   ${u.recruitTarget ? `<div class="recruit-note">Defeat this unit during a victorious battle to recruit ${esc(b.name)} for free.</div>` : ''}
   ${u.protected ? `<div class="protect-note">Protect this ally — if they fall, the trial is lost.</div>` : ''}
+  ${u.sideGoal && u.weak ? `<div class="protect-note rescue-note">Fragile rescue target — enemies prioritise this ally. If they survive the battle, they join your banner.</div>` : ''}
   ${relic ? `<div class="relic-block"><b>${esc(relic.name)}</b> — ${esc(relic.desc)}</div>` : ''}
   ${item ? `<div class="item-block"><b>${esc(item.name)}${u.itemUsed ? ' (used)' : ''}</b> — ${esc(item.desc)}</div>` : ''}
   ${u.perfectLink ? `<div class="perfect-block"><b>★ Perfect Link</b> — champion matches element (+${PERFECT_LINK.linkBonus} Link per victory).</div>` : ''}
@@ -3456,7 +3528,7 @@ function finishBattle() {
       difficulty: st.difficulty || app.save.difficulty,
     });
   } else if (st.isWorldBoss) {
-    if (result === 'win') summary = Save.applyWorldBossVictory(app.save, app.squad, { difficulty: st.difficulty || app.save.difficulty, rounds: st.round });
+    if (result === 'win') summary = Save.applyWorldBossVictory(app.save, app.squad, { difficulty: st.difficulty || app.save.difficulty, rounds: st.round, worldBossId: st.worldBossId || st.stageId });
   } else if (st.isPrefight) {
     if (result === 'win') summary = Save.applyPrefightVictory(app.save, st.prefightId, app.squad, { difficulty: st.difficulty || app.save.difficulty });
   } else if (st.isTrial) {
@@ -3623,7 +3695,7 @@ function renderResultInner(result, summary, st) {
       <div class="result-inner win">
         <p class="kicker">World Boss · ${esc(stage.name)} defeated</p>
         <h2>Victory</h2>
-        <p class="result-line">The lone colossus crashes into the dust${s.firstClear ? ' — the Hellfire wastes are quiet at last.' : '.'}</p>
+        <p class="result-line">${esc(stage.name)} crashes into the dust${s.firstClear ? ' — the realm is quiet at last.' : '.'}</p>
         ${gains ? `<ul class="gain-list">${gains}</ul>` : ''}
         ${xpGainHtml(s)}
         ${s.bestRounds ? `<p class="muted small">Fastest solo clear: ${s.bestRounds} round${s.bestRounds === 1 ? '' : 's'}.</p>` : ''}
@@ -3631,7 +3703,7 @@ function renderResultInner(result, summary, st) {
         ${championGainHtml(s)}
         <div class="result-actions">
           <a class="btn primary" href="${ret.href}">${esc(ret.returnLabel)}</a>
-          <a class="btn" href="#/squad/${WORLDBOSS_ID}">Fight the Fel Reaver again</a>
+          <a class="btn" href="#/squad/${st.stageId}">Fight ${esc(stage.name)} again</a>
         </div>
       </div>`;
     return;
@@ -3789,9 +3861,9 @@ function renderResultInner(result, summary, st) {
         <div class="result-inner lose">
           <p class="kicker">World Boss · ${esc(stage.name)}</p>
           <h2>${stalemate ? 'The duel stalls' : 'The colossus endures'}</h2>
-          <p class="result-line">The lone Fel Reaver still stalks the wastes. Bring more Link, better counters and a plan for its Fel Inferno.</p>
+          <p class="result-line">${esc(stage.name)} still holds the field. Bring more Link, better counters and a plan for its signature skill.</p>
           <div class="result-actions">
-            <a class="btn primary" href="#/squad/${WORLDBOSS_ID}">Reform the warband</a>
+            <a class="btn primary" href="#/squad/${st.stageId}">Reform the warband</a>
             <a class="btn" href="${ret.href}">${esc(ret.returnLabel)}</a>
           </div>
         </div>`;

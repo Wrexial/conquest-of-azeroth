@@ -13,7 +13,7 @@ import {
 } from './data.js';
 import { GAUNTLET_STAGE, GAUNTLET_ID, gauntletWave } from './gauntlet.js';
 import { BOSSRUSH_STAGE, BOSSRUSH_ID, BOSSRUSH_TOTAL, bossrushEncounter } from './bossrush.js';
-import { WORLDBOSS_STAGE, WORLDBOSS_ID } from './worldboss.js';
+import { WORLDBOSS_BY_ID, WORLDBOSS_STAGE } from './worldboss.js';
 
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const MAX_ROUNDS = 80;
@@ -245,7 +245,7 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
   const stage = STAGE_BY_ID[stageId] || TRIAL_BY_ID[stageId] || PREFIGHT_BY_ID[stageId]
     || (stageId === GAUNTLET_ID ? GAUNTLET_STAGE : null)
     || (stageId === BOSSRUSH_ID ? BOSSRUSH_STAGE : null)
-    || (stageId === WORLDBOSS_ID ? WORLDBOSS_STAGE : null);
+    || (WORLDBOSS_BY_ID[stageId] || null);
   if (!stage) throw new Error(`Unknown stage: ${stageId}`);
   const terrain = stage.terrain.map(row => row.split('').map(ch => TERRAIN_CHARS[ch] || 'floor'));
   const mapW = terrain[0].length, mapH = terrain.length;
@@ -289,6 +289,12 @@ export function createBattle({ stageId, squad, linkMap = {}, difficulty = 'norma
     });
     if (a.hpBonus) { ally.maxHp += a.hpBonus; ally.hp += a.hpBonus; }
     if (a.atkBonus) ally.atk += a.atkBonus;
+    if (a.weak) {
+      ally.maxHp = Math.max(10, Math.round(ally.maxHp * 0.55));
+      ally.hp = ally.maxHp;
+      ally.atk = Math.max(6, Math.round(ally.atk * 0.6));
+      ally.weak = true;
+    }
     ally.npc = true;
     ally.protected = !!a.protected;
     ally.sideGoal = !!a.sideGoal;

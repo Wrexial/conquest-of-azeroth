@@ -22,6 +22,8 @@ export function hitValue(attacker, target, power, skill, state = null) {
   let v = Math.min(amount, ehp);
   if (amount >= ehp) v += 12; // killing blow
   if (target.isBoss) v += 3;
+  if (target.sideGoal && target.weak) v += 14; // rescue targets are deliberately vulnerable
+  if (target.weak) v += 4;
   if (skill) {
     const has = (kind) => target.statuses.some(s => s.kind === kind);
     if (skill.slow && !has('slow')) v += 3;
@@ -83,6 +85,7 @@ export function planAiTurn(state, uid) {
 
   const enemies = enemiesOf(state, u);
   if (enemies.length === 0) return [{ type: 'end' }];
+  const rescueTargets = u.team === 'enemy' ? enemies.filter((e) => e.sideGoal && e.weak && e.alive) : [];
 
   // A champion skill costs the unit's action, so it replaces the attack phase.
   if (!u.acted && suggestChampionUse(state, u)) return [{ type: 'champion' }, { type: 'end' }];
@@ -93,7 +96,9 @@ export function planAiTurn(state, uid) {
   const objectiveMode = objective.type === 'assassinate';
   const boss = objectiveMode ? objectiveBoss(state) : null;
   let goals;
-  if (u.protected || u.sideGoal) {
+  if (rescueTargets.length) {
+    goals = rescueTargets.map((e) => ({ x: e.x, y: e.y }));
+  } else if (u.protected || u.sideGoal) {
     goals = [{ x: u.turnX, y: u.turnY }];
   } else if (objective.type === 'flag' && state.flagPos && state.flagHome) {
     if (u.team === 'player') {

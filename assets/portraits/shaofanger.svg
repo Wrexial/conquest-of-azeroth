@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Sha of Anger">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="32%" r="80%">
+      <stop offset="0" stop-color="#4a235e"/>
+      <stop offset="1" stop-color="#22122c"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="55%" r="50%">
+      <stop offset="0" stop-color="#ff7a5a" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#ff7a5a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="100" height="100" fill="url(#bg)"/>
+  <ellipse cx="50" cy="55" rx="48" ry="48" fill="url(#glow)"/>
+  <g stroke="#070605" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <circle cx="50" cy="52" r="38" fill="#4a235e" opacity=".35"/>
+  <path d="M10 92 C20 66 34 60 50 60 C66 60 80 68 90 92 Z" fill="#4a235e"/>
+  <path d="M26 58 C22 34 34 16 50 14 C66 16 78 34 74 58 C66 74 34 74 26 58 Z" fill="#4a235e"/>
+  <path d="M28 34 L18 14 L36 26 M72 34 L82 14 L64 26" fill="#ff7a5a" opacity=".8"/>
+  <path d="M36 44 L48 50 M64 44 L52 50" stroke="#ff7a5a" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="42" cy="42" r="4" fill="#ff7a5a"/><circle cx="58" cy="42" r="4" fill="#ff7a5a"/>
+  <path d="M36 64 Q50 78 64 64" fill="none" stroke="#22122c" stroke-width="5"/>
+  <path d="M50 6 L46 18 M58 8 L56 18" stroke="#ff7a5a" stroke-width="2.5" opacity=".7"/>
+  <circle cx="50" cy="50" r="44" fill="none" stroke="#ff7a5a" stroke-opacity=".25" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <circle cx="50" cy="50" r="46" fill="none" stroke="#ff7a5a" stroke-opacity=".2" stroke-width="1.5"/>
+  </g>
+</svg>

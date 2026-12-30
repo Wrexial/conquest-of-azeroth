@@ -2,7 +2,7 @@
 // Everything here is plain data so the rules engine stays pure and testable.
 
 /** In-game build version — keep in sync with package.json and the README. */
-export const GAME_VERSION = '0.72';
+export const GAME_VERSION = '0.73';
 
 export const TYPES = {
   fire:   { name: 'Fire',   color: '#ff6b35', glyph: 'fire',   beats: 'frost',  losesTo: 'shadow', blurb: 'Melts Frost. Smothered by Shadow.' },
@@ -362,6 +362,20 @@ export const BOSSES = {
     skill: { name: 'Fel Inferno', cd: 3, shape: 'self', radius: 2, power: 1.45, burn: { dmg: 8, turns: 2 },
       desc: 'Vents fel fire in a 2-tile aura for 145% ATK and sets enemies Burning (8 × 2 turns). Fire bosses cannot burn.' },
   },
+  oondasta: {
+    id: 'oondasta', name: 'Oondasta', epithet: 'The Islebreaker', type: 'iron', enemyOnly: true, worldBoss: true,
+    hp: 165, atk: 24, def: 17, spd: 8, move: 2, range: 1,
+    blurb: 'A mountain of armoured scale and horn. The Isle of Giants shakes when Oondasta walks.',
+    skill: { name: 'Crushing Stomp', cd: 3, shape: 'burst', range: 1, radius: 1, power: 1.65, root: 1,
+      desc: 'Stomps a plus-shaped area within 1 tile for 165% ATK and Roots enemies hit for 1 turn.' },
+  },
+  shaofanger: {
+    id: 'shaofanger', name: 'Sha of Anger', epithet: 'The Raging Sha', type: 'shadow', enemyOnly: true, worldBoss: true,
+    hp: 155, atk: 25, def: 13, spd: 10, move: 2, range: 3,
+    blurb: 'A storm of fury given shape. It lashes out at everything that moves.',
+    skill: { name: 'Unleashed Rage', cd: 3, shape: 'burst', range: 3, radius: 1, power: 1.55, vulnerable: { pct: 25, turns: 2 },
+      desc: 'Blasts a plus-shaped area within 3 tiles for 155% ATK; enemies hit become Vulnerable (+25% damage taken) for 2 turns.' },
+  },
   // --- pre-fight commanders (enemy-only lieutenants) ------------------------
   garr: {
     id: 'garr', name: 'Garr', epithet: 'Molten Colossus', type: 'fire', enemyOnly: true,
@@ -560,6 +574,34 @@ export const BOSSES = {
     skill: { name: 'Arcane Breath', cd: 3, shape: 'line', length: 3, power: 1.3, silence: 1,
       desc: 'Fires a 3-tile line of arcane breath for 130% ATK and Silences enemies hit for 1 turn.' },
   },
+  pyromancer: {
+    id: 'pyromancer', name: 'Pyromancer', epithet: 'Cinder Adept', type: 'fire',
+    hp: 26, atk: 13, def: 4, spd: 11, move: 3, range: 2,
+    blurb: 'A wandering adept who carries a coal from the Foundry wherever they go.',
+    skill: { name: 'Cinder Blast', cd: 3, shape: 'burst', range: 2, radius: 1, power: 1.25, burn: { dmg: 5, turns: 2 },
+      desc: 'Blasts a plus-shaped area within 2 tiles for 125% ATK and sets enemies Burning (5 × 2 turns). Fire bosses cannot burn.' },
+  },
+  stoneguard: {
+    id: 'stoneguard', name: 'Stone Guard', epithet: 'Anvil of Iron', type: 'iron',
+    hp: 38, atk: 12, def: 9, spd: 7, move: 2, range: 1,
+    blurb: 'A living rampart of black iron, slow to wake and slower to fall.',
+    skill: { name: 'Seismic Slam', cd: 3, shape: 'burst', range: 1, radius: 1, power: 1.35, slow: true,
+      desc: 'Slams a plus-shaped area within 1 tile for 135% ATK and Slows enemies hit.' },
+  },
+  vrykul: {
+    id: 'vrykul', name: 'Kvaldir Reaver', epithet: 'Drowned Raider', type: 'frost',
+    hp: 34, atk: 13, def: 7, spd: 9, move: 3, range: 1,
+    blurb: 'A sea-soaked raider who fights as eagerly as the tide claims him.',
+    skill: { name: 'Rime Cleave', cd: 3, shape: 'cone', length: 2, power: 1.35, slow: true,
+      desc: 'Cleaves a 2-tile cone for 135% ATK and Slows enemies hit.' },
+  },
+  faceless: {
+    id: 'faceless', name: 'Faceless One', epithet: 'Herald of the Old Gods', type: 'shadow',
+    hp: 30, atk: 14, def: 5, spd: 10, move: 3, range: 2,
+    blurb: 'A hooded servant whose whispers arrive before its spells do.',
+    skill: { name: 'Void Lash', cd: 3, shape: 'line', length: 3, power: 1.35, vulnerable: { pct: 25, turns: 2 },
+      desc: 'Lashes a 3-tile line for 135% ATK; enemies hit become Vulnerable (+25% damage taken) for 2 turns.' },
+  },
 };
 
 // Which bosses start in the player's roster, and which are earned by clearing stages.
@@ -582,6 +624,10 @@ export const MINION_RECRUITS = [
   { id: 'frostwyrm', unlockedBy: 'frozen-necropolis', cost: 55 },
   { id: 'valkyr', unlockedBy: 'silver-hand', cost: 60 },
   { id: 'felguard', unlockedBy: 'tomb-of-sargeras', cost: 65 },
+  { id: 'pyromancer', unlockedBy: 'blackrock-foundry', cost: 46 },
+  { id: 'stoneguard', unlockedBy: 'iron-crucible', cost: 48 },
+  { id: 'vrykul', unlockedBy: 'halls-of-valor', cost: 50 },
+  { id: 'faceless', unlockedBy: 'blackwing-descent', cost: 56 },
 ];
 export const MINION_RECRUIT_BY_ID = Object.fromEntries(MINION_RECRUITS.map(m => [m.id, m]));
 
@@ -949,6 +995,7 @@ export const STAGES = [
       '.........',
     ],
     playerSpawns: [[0, 4], [1, 4], [0, 3], [0, 5]],
+    allies: [{ boss: 'faceless', x: 1, y: 2, sideGoal: true, weak: true }],
     enemies: [
       { boss: 'illidan', x: 8, y: 4, isBoss: true },
       { boss: 'cultist', x: 7, y: 2, recruit: true },
@@ -1015,6 +1062,7 @@ export const STAGES = [
       '..#....#..',
     ],
     playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    allies: [{ boss: 'vrykul', x: 3, y: 8, sideGoal: true, weak: true }],
     enemies: [
       { boss: 'thunderaan', x: 8, y: 1, isBoss: true },
       { boss: 'stormcaller', x: 7, y: 2, recruit: true },
@@ -1121,6 +1169,7 @@ export const STAGES = [
       '............',
     ],
     playerSpawns: [[0, 8], [1, 8], [2, 8], [0, 7]],
+    allies: [{ boss: 'stoneguard', x: 1, y: 6, sideGoal: true, weak: true }],
     enemies: [
       { boss: 'deathwing', x: 10, y: 5, isBoss: true, championId: 'kaelen' },
       { boss: 'flamewaker', x: 9, y: 3 },
@@ -1231,7 +1280,7 @@ export const STAGES = [
     enemies: [
       { boss: 'blackhand', x: 8, y: 1, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
-      { boss: 'flamewaker', x: 8, y: 5 },
+      { boss: 'pyromancer', x: 8, y: 5, recruit: true },
       { boss: 'blackwhelp', x: 7, y: 6, recruit: true },
       { boss: 'ghoul', x: 9, y: 0 },
     ],
@@ -1265,6 +1314,7 @@ export const STAGES = [
       '...%%....',
     ],
     playerSpawns: [[0, 7], [1, 7], [2, 7], [0, 6]],
+    allies: [{ boss: 'pyromancer', x: 2, y: 5, sideGoal: true, weak: true }],
     enemies: [
       { boss: 'whitemane', x: 8, y: 2, isBoss: true },
       { boss: 'cultist', x: 7, y: 4, championId: 'kaelen' },
@@ -1334,7 +1384,7 @@ export const STAGES = [
     enemies: [
       { boss: 'oregorger', x: 8, y: 4, isBoss: true },
       { boss: 'ghoul', x: 7, y: 2 },
-      { boss: 'ghoul', x: 7, y: 6 },
+      { boss: 'stoneguard', x: 7, y: 6, recruit: true },
       { boss: 'flamewaker', x: 6, y: 1 },
       { boss: 'ghoul', x: 9, y: 0 },
     ],
@@ -1368,7 +1418,7 @@ export const STAGES = [
       { boss: 'odyn', x: 8, y: 2, isBoss: true },
       { boss: 'stormcaller', x: 7, y: 4 },
       { boss: 'stormcaller', x: 8, y: 6 },
-      { boss: 'ghoul', x: 6, y: 1 },
+      { boss: 'vrykul', x: 6, y: 1, recruit: true },
       { boss: 'cultist', x: 9, y: 0 },
     ],
   },
@@ -1396,6 +1446,7 @@ export const STAGES = [
       '..w...w..',
     ],
     playerSpawns: [[0, 7], [1, 7], [0, 6], [1, 6]],
+    allies: [{ boss: 'manawyrm', x: 3, y: 5, sideGoal: true, weak: true }],
     enemies: [
       { boss: 'malygos', x: 8, y: 3, isBoss: true },
       { boss: 'cultist', x: 5, y: 1 },
@@ -1532,6 +1583,7 @@ export const STAGES = [
       '..........',
     ],
     playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    allies: [{ boss: 'stormcaller', x: 2, y: 8, sideGoal: true, weak: true }],
     enemies: [
       { boss: 'loken', x: 8, y: 4, isBoss: true },
       { boss: 'stormcaller', x: 8, y: 2 },
@@ -1645,7 +1697,7 @@ export const STAGES = [
       { boss: 'nefarian', x: 8, y: 4, isBoss: true },
       { boss: 'flamewaker', x: 7, y: 2 },
       { boss: 'flamewaker', x: 7, y: 6 },
-      { boss: 'ghoul', x: 9, y: 3 },
+      { boss: 'faceless', x: 9, y: 3, recruit: true },
       { boss: 'gorefiend', x: 9, y: 8, elite: true },
     ],
     events: [
@@ -1677,6 +1729,7 @@ export const STAGES = [
       '..........',
     ],
     playerSpawns: [[0, 8], [1, 8], [0, 7], [1, 7]],
+    allies: [{ boss: 'nerubian', x: 2, y: 8, sideGoal: true, weak: true }],
     enemies: [
       { boss: 'mimiron', x: 8, y: 4, isBoss: true },
       { boss: 'stormcaller', x: 7, y: 2 },
@@ -3524,7 +3577,7 @@ export const MEDALS = [
   { id: 'town-architect', name: 'Town Architect', desc: 'Raise Forge, Bastion and Shrine to level 3.', metric: 'townLevels', threshold: BUILDINGS.length * MAX_BUILDING_LEVEL },
   { id: 'realm-steward', name: 'Realm Steward', desc: 'Commission 5 kingdom facilities.', metric: 'facilities', threshold: 5 },
   { id: 'champion-legend', name: 'Champion Legend', desc: 'Raise every champion to Rank 5.', metric: 'minChampionRank', threshold: CHAMPION_MAX_RANK },
-  { id: 'colossus-breaker', name: 'Colossus Breaker', desc: 'Defeat the Fel Reaver world boss.', metric: 'worldBossCleared', threshold: 1 },
+  { id: 'colossus-breaker', name: 'Colossus Breaker', desc: 'Defeat any world boss.', metric: 'worldBossCleared', threshold: 1 },
   { id: 'mythic-slayer', name: 'Mythic Slayer', desc: 'Clear any act on Mythic difficulty.', metric: 'mythicClears', threshold: 1 },
   { id: 'star-seeker', name: 'Star Seeker', desc: 'Earn 5 mastery stars across campaign acts.', metric: 'masteryStars', threshold: 5 },
   { id: 'master-tactician', name: 'Master Tactician', desc: 'Earn 25 mastery stars across campaign acts.', metric: 'masteryStars', threshold: 25 },

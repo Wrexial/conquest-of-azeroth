@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.72 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.73 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,15 +212,15 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.72 — shipped)
+## 5. Scope (v0.73 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
   distinct enemy compositions, escalating power and all objectives (rout, assassinate,
   survive, capture, plus trial escape/protect). Every element appears on the enemy side,
   and every act after the first ships with an owned counter to its host (enforced by tests).
-- 43 recruitable bosses (3 starters + 28 act rewards + 12 minions), 20 relics, 11 held items, 27 medals, 8 side trials, plus enemy-only
-  commanders (including the solo World Boss Fel Reaver), 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
+- 47 recruitable bosses (3 starters + 28 act rewards + 16 minions), 20 relics, 11 held items, 27 medals, 8 side trials, plus enemy-only
+  commanders (including 3 solo World Bosses: Fel Reaver, Oondasta, Sha of Anger), 7 champions covering all seven elements, 5 Boss Skill shapes (single, burst,
   self, line, cone), 7 champion skills (Rally, Bulwark, Windstep, Mend, Void Pull, Fel
   Brand, Dawn), knockback, **pull** and **drain** skill effects, statuses (Slow, Burn, Silence,
   Vulnerable, Root, Shield, +ATK/Haste), terrain types (floor, wall, lava, rubble, water,
@@ -245,7 +245,7 @@ reproducible and testable.
 - War map, warband picker (boss + champion, unique champions), battle screen with
   canvas board, targeting overlays, AoE preview, damage floaties, hover inspection,
   turn-order queue and battle log, victory/defeat overlays with rewards.
-- **Original SVG portraits for all 64 units**, used in every medallion across the UI and
+- **Original SVG portraits for all 70 units**, used in every medallion across the UI and
   as clipped circular tokens on the battle canvas (with an initial-letter fallback).
 - **Undo move** before acting, and a persistent **Speed (2.5×)** toggle for enemy turns.
 - Link progression, recruiting, localStorage save/reset, deep links (`#/squad/<act>`).
@@ -307,7 +307,7 @@ netlify.toml            publish = "." + security/cache headers
 
 | Command | What it does |
 |---|---|
-| `npm test` | 135 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
+| `npm test` | 136 tests: types, turns, movement, LOS, skills, champions, statuses (burn/silence/vulnerable), cone, knockback/pull/drain, cleanse, undo, lava, water, high ground, cracked walls, capture/survive objectives, waves, battlefield events, difficulty scaling, relics, ascension, realm upgrades/renown, save sanitising + import/export, enemy champions, threat tiles, enemy intent prediction, keyboard-driven AI, AI campaign, previews, portrait set |
 | `npm run balance` | Plays AI-vs-AI across the campaign, reports results, rounds, survivors and act-1 squad sensitivity |
 | `node scripts/smoke.mjs` | Launches Chrome headless, plays a full act through real clicks, checks save, unlocks, deep links, mobile viewport; writes `.smoke/*.png` |
 
@@ -340,6 +340,30 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.73 — More world bosses, sealed books, new minions & rescue allies**
+- **World bosses**: added **Oondasta** (Act 21 unlock, Iron, Crushing Stomp root) and
+  **Sha of Anger** (Act 25 unlock, Shadow, Unleashed Rage vulnerability) alongside the
+  Fel Reaver. `worldboss.js` now exports `WORLDBOSSES` / `WORLDBOSS_BY_ID`; save tracks
+  per-boss `worldBosses` records + legacy Fel Reaver fields; each banner/picker/result
+  uses its own stage, rewards and best-rounds record, and world-boss unlocks surface in
+  campaign unlock lists.
+- **Sealed books**: Library/Codex now hides all undiscovered entries behind `???` /
+  🔒 seal cards with unlock hints (names, types, stats, skills and lore hidden);
+  Chronicle locked chapters render sealed placeholders with no title/region/story leak;
+  unlocked entries still show full details; filters/town Library reveal count updated.
+- **More recruitable minions**: 4 new minion types — **Pyromancer** (Fire), **Stone
+  Guard** (Iron), **Kvaldir Reaver** (Frost), **Faceless One** (Shadow) — join the
+  roster, portraits, Bazaar contracts (16 total) and `RECRUIT` enemy entries in Acts
+  11/14/15/23; totals now 47 fieldable bosses / 70 units.
+- **Rescue ally missions**: 7 campaign acts field weak `sideGoal` allies (`weak: true`,
+  reduced HP/ATK). They hold position; enemy AI explicitly paths toward and prioritises
+  them (hit-value bonus) so players must screen them; surviving allies join the roster
+  on victory. UI labels them **Rescue mission / RESCUE** with a fragile-ally note.
+- **Tests/tooling**: new engine test for rescue allies + AI targeting; world-boss and
+  minion tests extended; 136/136 tests, 28/28 balance, 56/56 prefights, gear 5/5, smoke
+  checks 3 world-boss banners/pickers, sealed Codex/Chronicle, 16 contracts and rescue
+  picker note.
 
 **Shipped in v0.72 — Act mastery stars & Weekly Bounty Board**
 - **Act mastery**: every campaign act awards 3 stars — **Clear**, **Swift** (within the
@@ -1310,7 +1334,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.72**: enemy champions cover several late-act and
+- **Known limitations of v0.73**: enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
   but no exclusive cosmetic/reward track; line-of-sight sampling can be blocked by walls

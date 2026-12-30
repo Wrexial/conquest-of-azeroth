@@ -229,7 +229,7 @@ async function main() {
     await sleep(600);
     const booted = await cdp.eval(`({ booted: !!window.__CONQUEST_BOOTED__, bootLeft: !!document.querySelector('#boot'), nav: document.querySelectorAll('.top-nav .top-link').length, navLinks: [...document.querySelectorAll('.top-nav .top-link')].map(a => a.dataset.nav).join(','), activeNav: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '', roster: document.querySelectorAll('.roster-strip .roster-card').length, manifest: !!document.querySelector('link[rel="manifest"]'), skip: !!document.querySelector('.skip-link'), version: document.querySelector('#app-version')?.textContent || '', debugVersion: window.__conquest?.version || '', townNodes: document.querySelectorAll('.map-realm .town-map .town-node').length, townLinks: document.querySelectorAll('.map-realm .town-map a.town-node').length, townButtons: document.querySelectorAll('.map-realm .town-map button.town-node').length, missionKicker: document.querySelector('.map-realm .town-node-primary .town-node-kicker')?.innerText || '', missionTitle: document.querySelector('.map-realm .town-node-primary b')?.innerText || '', missionCta: document.querySelector('.map-realm .town-node-primary em')?.innerText || '', missionHref: document.querySelector('.map-realm .town-node-primary')?.getAttribute('href') || '', panel: !!document.querySelector('.map-realm .town-panel'), upgrades: document.querySelectorAll('.map-realm [data-upgrade]').length, selects: document.querySelectorAll('.map-realm [data-realm-facility]').length, links: [...document.querySelectorAll('.map-realm .town-map a.town-node')].map(a => a.getAttribute('href')), welcome: document.querySelector('.map-realm .town-welcome')?.innerText || '', progressNow: document.querySelector('.map-realm .town-progress')?.getAttribute('aria-valuenow') || '', missionSteps: document.querySelectorAll('.map-realm .mission-steps i').length, stepNow: document.querySelectorAll('.map-realm .mission-steps i.now').length, stepDone: document.querySelectorAll('.map-realm .mission-steps i.done').length, tour: !!document.querySelector('.town-tour'), tourStep: document.querySelector('.town-tour .kicker')?.innerText || '', tourTarget: document.querySelector('.town-node.tour-target')?.className || '', newHere: document.querySelector('.town-realm-link')?.getAttribute('href') || document.querySelector('.town-help-link')?.getAttribute('href') || '', startRibbon: document.querySelector('.town-node-flag')?.innerText || '', badges: document.querySelectorAll('.town-badge').length })`);
     log('  ', JSON.stringify(booted));
-    if (!booted.booted || booted.bootLeft || booted.nav !== 2 || booted.navLinks !== 'town,help' || booted.activeNav !== 'town' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '') || booted.townNodes !== 14 || booted.townLinks !== 10 || booted.townButtons !== 4 || !/current mission/i.test(booted.missionKicker) || !/Act 1 · The Molten Core/i.test(booted.missionTitle) || !/Skirmish 1/i.test(booted.missionCta) || booted.missionHref !== '#/squad/molten-core-1' || booted.panel || booted.upgrades !== 0 || booted.selects !== 0 || !booted.links.includes('#/challenges') || !booted.links.includes('#/warband') || !booted.links.includes('#/training') || !booted.links.includes('#/champions') || !booted.links.includes('#/bazaar') || !booted.links.includes('#/farmstead') || booted.links.includes('#/market') || !booted.links.includes('#/codex') || !booted.links.includes('#/chronicle') || !booted.links.includes('#/medals') || !/0 of 28 acts cleared/i.test(booted.welcome) || !/3 of 43 bosses bound/i.test(booted.welcome) || booted.progressNow !== '0' || booted.missionSteps !== 3 || booted.stepNow !== 1 || booted.stepDone !== 0 || !booted.tour || !/step 1 of 3/i.test(booted.tourStep) || !/town-node-primary/.test(booted.tourTarget) || booted.newHere !== '#/help' || !/start here/i.test(booted.startRibbon) || booted.badges !== 0) {
+    if (!booted.booted || booted.bootLeft || booted.nav !== 2 || booted.navLinks !== 'town,help' || booted.activeNav !== 'town' || booted.roster !== 0 || !booted.manifest || !booted.skip || !/^v0\.\d+$/.test(booted.version) || booted.debugVersion !== booted.version.replace(/^v/, '') || booted.townNodes !== 14 || booted.townLinks !== 10 || booted.townButtons !== 4 || !/current mission/i.test(booted.missionKicker) || !/Act 1 · The Molten Core/i.test(booted.missionTitle) || !/Skirmish 1/i.test(booted.missionCta) || booted.missionHref !== '#/squad/molten-core-1' || booted.panel || booted.upgrades !== 0 || booted.selects !== 0 || !booted.links.includes('#/challenges') || !booted.links.includes('#/warband') || !booted.links.includes('#/training') || !booted.links.includes('#/champions') || !booted.links.includes('#/bazaar') || !booted.links.includes('#/farmstead') || booted.links.includes('#/market') || !booted.links.includes('#/codex') || !booted.links.includes('#/chronicle') || !booted.links.includes('#/medals') || !/0 of 28 acts cleared/i.test(booted.welcome) || !/3 of 47 bosses bound/i.test(booted.welcome) || booted.progressNow !== '0' || booted.missionSteps !== 3 || booted.stepNow !== 1 || booted.stepDone !== 0 || !booted.tour || !/step 1 of 3/i.test(booted.tourStep) || !/town-node-primary/.test(booted.tourTarget) || booted.newHere !== '#/help' || !/start here/i.test(booted.startRibbon) || booted.badges !== 0) {
       throw new Error(`Town landing looks wrong: ${JSON.stringify(booted)}`);
     }
     log('   version badge: ' + booted.version);
@@ -364,11 +364,11 @@ async function main() {
     await cdp.eval(`document.querySelector('.challenge-tabs a[href="#/challenges/worldboss"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.map-challenges .worldboss-banner')`), 3000, 'world boss sub-tab');
     await sleep(150);
-    const wbInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .worldboss-banner'), text: document.querySelector('.map-challenges .worldboss-banner')?.innerText || '', link: !!document.querySelector('.map-challenges .worldboss-banner a'), gauntlet: !!document.querySelector('.map-challenges .gauntlet-banner') })`);
-    if (!wbInfo.banner || !/world boss/i.test(wbInfo.text) || !/Fel Reaver/i.test(wbInfo.text) || !/Emerald Nightmare/i.test(wbInfo.text) || wbInfo.link || wbInfo.gauntlet) {
-      throw new Error(`world boss banner wrong on fresh map: ${JSON.stringify(wbInfo)}`);
+    const wbInfo = await cdp.eval(`({ banner: !!document.querySelector('.map-challenges .worldboss-banner'), banners: document.querySelectorAll('.map-challenges .worldboss-banner').length, text: document.querySelector('.map-challenges .worldboss-banner')?.innerText || '', link: !!document.querySelector('.map-challenges .worldboss-banner a'), links: document.querySelectorAll('.map-challenges .worldboss-banner a').length, gauntlet: !!document.querySelector('.map-challenges .gauntlet-banner') })`);
+    if (!wbInfo.banner || wbInfo.banners !== 3 || !/world boss/i.test(wbInfo.text) || !/Fel Reaver/i.test(wbInfo.text) || !/Emerald Nightmare/i.test(wbInfo.text) || wbInfo.link || wbInfo.links !== 0 || wbInfo.gauntlet) {
+      throw new Error(`world boss banners wrong on fresh map: ${JSON.stringify(wbInfo)}`);
     }
-    log('   world boss: solo Fel Reaver duel banner shown, locked until Emerald Nightmare');
+    log('   world boss: 3 solo duel banners shown, all locked on a fresh save (Fel Reaver at Emerald Nightmare)');
     await shot('01c-challenges-worldboss');
     await cdp.eval(`document.querySelector('.challenge-tabs a[href="#/challenges/bounties"]').click()`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.bounty-board')`), 3000, 'bounty board sub-tab');
@@ -431,26 +431,26 @@ async function main() {
     await cdp.eval(`location.hash = '#/codex'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.codex-page')`), 3000, 'codex page');
     await sleep(250);
-    const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, title: document.querySelector('.codex-page h1')?.textContent || '', active: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
-    if (codex.cards !== 64 || codex.owned !== 3 || codex.title !== 'Boss Codex' || codex.active !== '') {
+    const codex = await cdp.eval(`({ cards: document.querySelectorAll('.codex-card').length, owned: document.querySelectorAll('.codex-card.owned').length, secret: document.querySelectorAll('.codex-card.secret').length, secretSkills: document.querySelectorAll('.codex-card.secret .codex-skill').length, leaks: /Ragnaros|Nefarian|Oondasta/.test([...document.querySelectorAll('.codex-card.secret')].map(c => c.innerText).join(' ')), title: document.querySelector('.codex-page h1')?.textContent || '', active: document.querySelector('.top-nav .top-link.active')?.dataset.nav || '' })`);
+    if (codex.cards !== 70 || codex.owned !== 3 || codex.secret !== 67 || codex.secretSkills !== 0 || codex.leaks || codex.title !== 'Boss Codex' || codex.active !== '') {
       throw new Error(`codex looks wrong: ${JSON.stringify(codex)}`);
     }
-    await checkPortraits('codex', 64);
+    await checkPortraits('codex', 3);
     await shot('02b-codex');
-    log('   codex: 64 entries, 3 bound on a fresh save');
+    log('   codex: 70 entries, 3 bound, 67 sealed (names/skills hidden until unlocked)');
 
     // Chronicle page (Chronicler).
     log('2c. Chronicle');
     await cdp.eval(`location.hash = '#/chronicle'`);
     await waitFor(() => cdp.eval(`!!document.querySelector('.chronicle-page')`), 3000, 'chronicle page');
     await sleep(250);
-    const chron = await cdp.eval(`({ cards: document.querySelectorAll('.chapter-card').length, locked: document.querySelectorAll('.chapter-card.locked').length, lines: document.querySelectorAll('.chapter-card .story-line').length, title: document.querySelector('.chronicle-page h1')?.textContent || '' })`);
-    if (chron.cards !== 28 || chron.locked !== 27 || chron.lines < 3 || !/Chronicle/.test(chron.title)) {
+    const chron = await cdp.eval(`({ cards: document.querySelectorAll('.chapter-card').length, locked: document.querySelectorAll('.chapter-card.locked').length, sealed: document.querySelectorAll('.chapter-card.sealed').length, lines: document.querySelectorAll('.chapter-card .story-line').length, leaks: /Icecrown Citadel|Black Temple|Naxxramas/.test(document.querySelector('.chronicle-page')?.innerText || ''), title: document.querySelector('.chronicle-page h1')?.textContent || '' })`);
+    if (chron.cards !== 28 || chron.locked !== 27 || chron.sealed !== 27 || chron.lines < 3 || chron.leaks || !/Chronicle/.test(chron.title)) {
       throw new Error(`chronicle looks wrong: ${JSON.stringify(chron)}`);
     }
     await checkPortraits('chronicle', 1);
     await shot('02c-chronicle');
-    log('   chronicle: 28 chapters, chapter 1 open with story lines');
+    log('   chronicle: 28 chapters, chapter 1 open; 27 sealed with no titles or story leaked');
 
     // Medals page via Town map Hall of Medals node.
     log('2d. Medals');
@@ -874,10 +874,10 @@ async function main() {
       await waitFor(() => cdp.eval(`!!document.querySelector('.bazaar-page .market-card')`), 3000, 'bazaar page');
       await sleep(180);
       const marketUi = await cdp.eval(`({ title: document.querySelector('.bazaar-page h1')?.innerText || '', train: document.querySelectorAll('.bazaar-page [data-train]').length, farm: document.querySelectorAll('.bazaar-page [data-buy-farm]').length, produce: document.querySelectorAll('.bazaar-page [data-buy-produce]').length, shopItems: document.querySelectorAll('.bazaar-page [data-buy-item]').length, recruits: document.querySelectorAll('.bazaar-page [data-recruit]').length, rests: document.querySelectorAll('.bazaar-page [data-rest]').length, champions: document.querySelectorAll('.bazaar-page .champ-rank-row').length })`);
-      if (marketUi.title !== 'Bazaar' || marketUi.train !== 0 || marketUi.rests !== 0 || marketUi.champions !== 0 || marketUi.farm !== 0 || marketUi.produce !== 0 || marketUi.shopItems !== 11 || marketUi.recruits !== 12) {
+      if (marketUi.title !== 'Bazaar' || marketUi.train !== 0 || marketUi.rests !== 0 || marketUi.champions !== 0 || marketUi.farm !== 0 || marketUi.produce !== 0 || marketUi.shopItems !== 11 || marketUi.recruits !== 16) {
         throw new Error(`bazaar page wrong: ${JSON.stringify(marketUi)}`);
       }
-      log('   bazaar: 11 held items + 12 minion contracts (farm/training/champions split out)');
+      log('   bazaar: 11 held items + 16 minion contracts (farm/training/champions split out)');
       await cdp.eval(`location.hash = '#/farmstead'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('.farmstead-page .market-card')`), 3000, 'farmstead page');
       await sleep(180);
@@ -954,7 +954,7 @@ async function main() {
       log('8. Late-game acts (seeded full roster)');
       const seeded = {
         roster: { patchwerk: 100, sindragosa: 48, alakir: 48, ragnaros: 46, lichking: 58, illidan: 58, cthun: 34, thunderaan: 34, yogg: 34, kiljaeden: 22, deathwing: 10 },
-        cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell', 'dragon-soul', 'emerald-nightmare'],
+        cleared: ['molten-core', 'icecrown', 'black-temple', 'ahnqiraj', 'four-winds', 'ulduar', 'sunwell', 'dragon-soul', 'emerald-nightmare', 'hellfire-citadel', 'frozen-necropolis'],
         prefights: ['molten-core-1', 'molten-core-2', 'icecrown-1', 'icecrown-2', 'black-temple-1', 'black-temple-2', 'ahnqiraj-1', 'ahnqiraj-2', 'four-winds-1', 'four-winds-2', 'ulduar-1', 'ulduar-2', 'sunwell-1', 'sunwell-2'],
         helpSeen: true, townTourSeen: true, fast: true,
         items: { potion: 1, guard: 0, booster: 0 },
@@ -1032,6 +1032,15 @@ async function main() {
         throw new Error(`world boss picker wrong: ${JSON.stringify(wbPicker)}`);
       }
       log('   world boss: Fel Reaver picker unlocked, solo enemy, 4-boss warband ready');
+      await cdp.eval(`location.hash = '#/squad/oondasta'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Oondasta'`), 5000, 'Oondasta picker');
+      const oonPicker = await cdp.eval(`({ enemies: document.querySelectorAll('.enemy-list li').length, enabled: !document.querySelector('#begin-btn')?.disabled, back: document.querySelector('.squad-screen .back')?.getAttribute('href') || '' })`);
+      if (oonPicker.enemies !== 1 || !oonPicker.enabled || oonPicker.back !== '#/challenges/worldboss') throw new Error(`Oondasta picker wrong: ${JSON.stringify(oonPicker)}`);
+      await cdp.eval(`location.hash = '#/squad/sha-of-anger'`);
+      await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Sha of Anger'`), 5000, 'Sha picker');
+      const shaPicker = await cdp.eval(`({ enemies: document.querySelectorAll('.enemy-list li').length, enabled: !document.querySelector('#begin-btn')?.disabled })`);
+      if (shaPicker.enemies !== 1 || !shaPicker.enabled) throw new Error(`Sha of Anger picker wrong: ${JSON.stringify(shaPicker)}`);
+      log('   world bosses: Oondasta and Sha of Anger pickers unlocked (solo duels)');
       await cdp.eval(`location.hash = '#/squad/ulduar'`);
       await waitFor(() => cdp.eval(`!!document.querySelector('#begin-btn')`), 6000, 'Ulduar picker');
       await sleep(400);
@@ -1049,9 +1058,11 @@ async function main() {
       // Act 5's picker should list its reinforcement waves.
       await cdp.eval(`location.hash = '#/squad/four-winds'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Throne of the Four Winds'`), 5000, 'Four Winds picker');
-      const waveNote = await cdp.eval(`document.querySelector('.wave-note')?.innerText || ''`);
+      const waveNote = await cdp.eval(`document.querySelector('.wave-note:not(.ally-note)')?.innerText || ''`);
       if (!/round 3/i.test(waveNote) || !/round 5/i.test(waveNote)) throw new Error(`wave note missing on Four Winds picker: ${waveNote}`);
-      log('   picker objectives: capture text + reinforcement waves shown');
+      const rescueNote = await cdp.eval(`document.querySelector('.wave-note.ally-note')?.innerText || ''`);
+      if (!/Rescue mission/i.test(rescueNote) || !/weak, enemies will target them/i.test(rescueNote) || !/survives to join/i.test(rescueNote)) throw new Error(`rescue ally note missing on Four Winds picker: ${rescueNote}`);
+      log('   picker objectives: capture text + reinforcement waves + weak rescue ally note shown');
       await cdp.eval(`location.hash = '#/squad/ulduar'`);
       await waitFor(() => cdp.eval(`(document.querySelector('.stage-head h1')?.textContent || '') === 'Ulduar'`), 5000, 'Ulduar picker again');
       await sleep(200);

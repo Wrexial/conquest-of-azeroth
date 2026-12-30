@@ -1,6 +1,6 @@
 // Conquest of Azeroth service worker — network-first so updates are immediate,
 // with cache fallback so the game remains playable offline after a first visit.
-// The registration URL carries GAME_VERSION (?v=0.72), so each release gets a
+// The registration URL carries GAME_VERSION (?v=0.73), so each release gets a
 // fresh cache name without duplicating the version string here.
 const SHELL_VERSION = new URL(self.location.href).searchParams.get('v') || '1';
 const CACHE = `conquest-shell-v${SHELL_VERSION}`;
@@ -23,6 +23,7 @@ const CORE = [
   './src/bounty.js',
   './src/gauntlet.js',
   './src/bossrush.js',
+  './src/worldboss.js',
   './src/battleView.js',
   './src/portraits.js',
   './assets/icon.svg',

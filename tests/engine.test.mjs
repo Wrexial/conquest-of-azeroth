@@ -30,7 +30,7 @@ import {
   itemStock, availableItemCount, equippedItem, buyItem, setEquippedItem, consumeItemForBattle,
   canRecruitMinion, recruitMinion, minionRecruitInfo,
   isGauntletUnlocked, applyGauntletResult, isBossRushUnlocked, applyBossRushResult,
-  isWorldBossUnlocked, applyWorldBossVictory,
+  isWorldBossUnlocked, applyWorldBossVictory, worldBossInfo,
   energyOf, setEnergy, spendEnergy, restBoss,
   realmFacilityTotals, canSetRealmFacility, setRealmFacility,
   isActUnlocked, isStageUnlocked, isStageCleared, isPrefightCleared, isPrefightUnlocked, prefightsClearedForAct,
@@ -46,7 +46,7 @@ import { makeDraftChallenge } from '../src/draft.js';
 import { weeklyBounties, bountyDelta } from '../src/bounty.js';
 import { GAUNTLET_ID, GAUNTLET_STAGE, gauntletWave } from '../src/gauntlet.js';
 import { BOSSRUSH_ID, BOSSRUSH_STAGE, BOSSRUSH_TOTAL, bossrushEncounter, bossrushEncounters } from '../src/bossrush.js';
-import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_REWARDS, WORLDBOSS_UNLOCK_STAGE } from '../src/worldboss.js';
+import { WORLDBOSS_ID, WORLDBOSS_STAGE, WORLDBOSS_REWARDS, WORLDBOSS_UNLOCK_STAGE, WORLDBOSSES, WORLDBOSS_BY_ID } from '../src/worldboss.js';
 import { playSfx, setSoundEnabled, soundEnabled } from '../src/audio.js';
 
 // ---------------------------------------------------------------------------
@@ -164,11 +164,14 @@ test('data: every stage map is well formed and spawns are valid', () => {
       assert.ok(s.objective.rounds >= 1, `${s.id}: protect needs rounds`);
       assert.ok(Array.isArray(s.allies) && s.allies.length >= 1, `${s.id}: protect needs allies`);
       assert.ok(s.allies.some((a) => a.protected), `${s.id}: one protected ally`);
+    }
+    if (Array.isArray(s.allies)) {
       for (const a of s.allies) {
         assert.ok(BOSSES[a.boss], `${s.id}: ally boss valid`);
         assert.ok(walkable(a.x, a.y), `${s.id}: ally walkable`);
         assert.ok(!spawnKeys.has(`${a.x},${a.y}`), `${s.id}: ally starts occupied`);
         spawnKeys.add(`${a.x},${a.y}`);
+        if (a.weak) assert.ok(a.sideGoal && !a.protected, `${s.id}: weak allies are optional rescue side goals`);
       }
     }
     if (s.waves) {
@@ -3104,7 +3107,7 @@ test('champion evolution: perfect boss at Link 100 upgrades the champion skill; 
 });
 
 test('minion recruitment: cleared acts unlock minions for Gold; each can be hired once at Link 10', () => {
-  assert.equal(MINION_RECRUITS.length, 12);
+  assert.equal(MINION_RECRUITS.length, 16);
   for (const m of MINION_RECRUITS) {
     assert.ok(BOSSES[m.id], `${m.id}: valid minion`);
     assert.ok(STAGE_BY_ID[m.unlockedBy], `${m.id}: unlock stage`);
@@ -3120,7 +3123,7 @@ test('minion recruitment: cleared acts unlock minions for Gold; each can be hire
   assert.equal(canRecruitMinion(save, 'ghoul'), false, 'needs icecrown');
 
   const info = minionRecruitInfo(save);
-  assert.equal(info.length, 12);
+  assert.equal(info.length, 16);
   assert.equal(info.find(r => r.id === 'flamewaker').unlocked, true);
   assert.equal(info.find(r => r.id === 'ghoul').unlocked, false);
 
@@ -4178,7 +4181,46 @@ test('world boss: solo Fel Reaver duel, unlock gate, rewards and sanitising', ()
   const clean = sanitise({ worldBossCleared: true, worldBossBestRounds: 7 });
   assert.equal(clean.worldBossCleared, true);
   assert.equal(clean.worldBossBestRounds, 7);
+  assert.equal(clean.worldBosses[WORLDBOSS_ID].cleared, true, 'legacy field migrates into per-boss map');
   assert.equal(sanitise({ worldBossBestRounds: -4 }).worldBossBestRounds, null);
+
+  // Multiple world bosses with independent unlock gates, records and rewards.
+  assert.equal(WORLDBOSSES.length, 3);
+  assert.equal(new Set(WORLDBOSSES.map((st) => st.id)).size, 3);
+  for (const st of WORLDBOSSES) {
+    assert.ok(WORLDBOSS_BY_ID[st.id] === st);
+    assert.equal(st.worldboss, true);
+    assert.equal(st.enemies.length, 1, `${st.id}: solo duel`);
+    assert.equal(st.enemies[0].isBoss, true);
+    assert.equal(st.objective.type, 'assassinate');
+    assert.ok(BOSSES[st.enemies[0].boss].worldBoss, `${st.id}: boss flagged worldBoss`);
+    assert.ok(STAGE_BY_ID[st.unlockStage], `${st.id}: unlock stage valid`);
+    assert.ok(st.rewards.renownFirst > 0 && st.rewards.goldFirst > 0);
+  }
+  const s2 = freshSave();
+  assert.equal(isWorldBossUnlocked(s2, 'oondasta'), false);
+  assert.equal(isWorldBossUnlocked(s2, 'sha-of-anger'), false);
+  s2.cleared = ['emerald-nightmare', 'hellfire-citadel', 'frozen-necropolis'];
+  assert.equal(isWorldBossUnlocked(s2, WORLDBOSS_ID), true);
+  assert.equal(isWorldBossUnlocked(s2, 'oondasta'), true);
+  assert.equal(isWorldBossUnlocked(s2, 'sha-of-anger'), true);
+  assert.equal(worldBossInfo(s2, 'oondasta').boss.id, 'oondasta');
+  assert.equal(worldBossInfo(s2, 'sha-of-anger').boss.id, 'shaofanger');
+  const oon = applyWorldBossVictory(s2, squad, { rounds: 6, worldBossId: 'oondasta' });
+  assert.equal(oon.firstClear, true);
+  assert.equal(oon.worldBossId, 'oondasta');
+  assert.equal(s2.worldBosses.oondasta.cleared, true);
+  assert.equal(s2.worldBossCleared, false, 'Fel Reaver stays uncleared independently');
+  assert.equal(s2.worldBossBestRounds, null);
+  const sha = applyWorldBossVictory(s2, squad, { rounds: 8, difficulty: 'heroic', worldBossId: 'sha-of-anger' });
+  assert.equal(sha.worldBossId, 'sha-of-anger');
+  assert.equal(s2.worldBosses['sha-of-anger'].cleared, true);
+  assert.equal(sha.goldGain, WORLDBOSS_BY_ID['sha-of-anger'].rewards.goldFirst + WORLDBOSS_BY_ID['sha-of-anger'].rewards.goldHeroic);
+  const clean2 = sanitise({ worldBosses: { oondasta: { cleared: true, bestRounds: 6 }, bogus: { cleared: true }, 'sha-of-anger': { cleared: false, bestRounds: -2 } } });
+  assert.equal(clean2.worldBosses.oondasta.cleared, true);
+  assert.equal(clean2.worldBosses.oondasta.bestRounds, 6);
+  assert.equal(clean2.worldBosses.bogus, undefined);
+  assert.equal(clean2.worldBosses['sha-of-anger'], undefined);
 });
 
 test('capture the flag: carry the enemy banner home; dropping the carrier returns it to the stand', () => {
@@ -4868,4 +4910,37 @@ test('v0.72: act mastery stars, weekly bounty board progression and rewards', ()
   assert.equal(clean.bounties.progress.keep, 2);
   assert.equal(clean.bounties.progress.bad, undefined);
   assert.deepEqual(clean.bounties.claimed, ['keep']);
+});
+
+test('v0.73: rescue allies are weak, hold their post and are prioritised by enemy AI', () => {
+  const weakStages = STAGES.filter((st) => Array.isArray(st.allies) && st.allies.some((a) => a.weak));
+  assert.ok(weakStages.length >= 5, 'several acts field weak rescue allies');
+  for (const st of weakStages) {
+    for (const a of st.allies.filter((x) => x.weak)) {
+      assert.ok(MINION_RECRUITS.some((m) => m.id === a.boss) || BOSSES[a.boss], `${st.id}: ally valid`);
+      assert.equal(a.sideGoal, true);
+      assert.ok(!a.protected, `${st.id}: rescue is optional, not a protect-fail condition`);
+    }
+  }
+  const s = R.createBattle({ stageId: 'four-winds', squad: [{ bossId: 'patchwerk', championId: null }], linkMap: { patchwerk: 50 } });
+  const ally = s.units.find((u) => u.sideGoal && u.weak);
+  assert.ok(ally, 'four-winds has a weak rescue ally');
+  assert.equal(ally.npc, true);
+  assert.equal(ally.sideGoal, true);
+  const baseHp = R.playerStats(ally.bossId, 0, null, 1).hp;
+  assert.ok(ally.maxHp < baseHp, 'weak ally has reduced HP');
+  const defeated = [];
+  const enemy = s.units.find((u) => u.team === 'enemy' && !u.isBoss);
+  assert.ok(enemy);
+  // Put the enemy directly next to the weak ally, far from the player's squad.
+  R.getUnit(s, 'p0').x = 0; R.getUnit(s, 'p0').y = 0;
+  ally.x = 4; ally.y = 4; ally.turnX = 4; ally.turnY = 4;
+  enemy.x = 5; enemy.y = 4;
+  s.activeUid = enemy.uid;
+  enemy.moved = false; enemy.acted = false;
+  const steps = planAiTurn(s, enemy.uid);
+  const hit = steps.find((x) => x.type === 'attack' || x.type === 'skill');
+  assert.ok(hit, 'enemy plans an attack on the rescue ally');
+  assert.equal(hit.targetUid || 'a0', ally.uid, 'enemy prioritises the weak rescue ally');
+  void defeated;
 });
