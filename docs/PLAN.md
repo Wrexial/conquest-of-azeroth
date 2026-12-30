@@ -49,7 +49,7 @@ bonding*. WoW raid bosses already are:
 | Warlord (warrior) | **Champion** — carries one one-use battle skill |
 | Pokémon partner | **Boss** — stats, element, move/range, signature Boss Skill |
 | Link (bond %) | **Link** — +12% per victory, up to 100%; boosts HP and ATK (up to +40%) |
-| 17 kingdoms | **28 Acts / 84 battles** in v0.75 |
+| 17 kingdoms | **28 Acts / 84 battles** in v0.76 |
 | Elemental type chart | **6-element cycle** (Fire → Frost → Storm → Iron → Fel → Shadow → Fire) |
 | Kingdom facilities / upgrades | *Post-MVP* (see roadmap) |
 | Recruiting defeated warriors | **Defeated act masters join your roster** |
@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.75 — shipped)
+## 5. Scope (v0.76 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,18 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.76 — Bigger enemy hosts for survive, protect & escape**
+- **Campaign acts**: all 8 survive/protect/escape acts grew from 5 to **6 enemies**
+  (Four Winds, Sunwell, Naxxramas, Halls of Valor, The Nexus, Sanctum of Light, Frozen
+  Necropolis, Silver Hand), each with an extra thematic defender placed on a free tile
+  near the enemy line.
+- **Side trials**: Frozen Escape 5→6, Hold the Skywall 5→6, Broken Rampart initial
+  3→4 (plus its waves), Last Stand puzzle 4→5.
+- **Pre-fights**: all 16 survive skirmishes gained one extra enemy (3→4 or 4→5).
+- **Balance re-tune**: Halls of Valor scale 1.30→1.22 and The Silver Hand 1.60→1.20
+  to offset the extra attackers and keep the protect objectives winnable; AI campaign
+  remains 28/28, prefights 56/56, gear probe 5/5, tests 137/137. Smoke green.
 
 **Shipped in v0.75 — Objectives enforced (no more routing non-rout missions)**
 - **`checkResult` no longer lets a wiped enemy host win every mission**: the universal
@@ -1360,7 +1372,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.75**: enemy champions cover several late-act and
+- **Known limitations of v0.76**: enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
   but no exclusive cosmetic/reward track; line-of-sight sampling can be blocked by walls

@@ -1846,7 +1846,7 @@ test('reinforcement waves spawn at the start of their round, once, with unique u
   noStatuses(s);
   const stage = STAGE_BY_ID['four-winds'];
   assert.ok(stage.waves && stage.waves.length === 2);
-  assert.equal(s.units.filter(u => u.team === 'enemy').length, 5);
+  assert.equal(s.units.filter(u => u.team === 'enemy').length, 6);
   assert.equal(s.waves.length, 2);
   assert.ok(s.waves.every(w => !w.spawned));
 
@@ -1854,12 +1854,12 @@ test('reinforcement waves spawn at the start of their round, once, with unique u
   place(s, 'e0', 9, 0);
   endRound(s);
   assert.equal(s.round, 2);
-  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 5, 'no wave in round 2');
+  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 6, 'no wave in round 2');
 
   endRound(s);
   assert.equal(s.round, 3);
   const alive3 = s.units.filter(u => u.alive);
-  assert.equal(alive3.filter(u => u.team === 'enemy').length, 7, 'wave of 2 arrived in round 3');
+  assert.equal(alive3.filter(u => u.team === 'enemy').length, 8, 'wave of 2 arrived in round 3');
   const cells = new Set(alive3.map(u => `${u.x},${u.y}`));
   assert.equal(cells.size, alive3.length, 'no two living units share a tile');
   const uids = s.units.map(u => u.uid);
@@ -1870,10 +1870,10 @@ test('reinforcement waves spawn at the start of their round, once, with unique u
 
   endRound(s);
   assert.equal(s.round, 4);
-  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 7, 'no wave in round 4');
+  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 8, 'no wave in round 4');
   endRound(s);
   assert.equal(s.round, 5);
-  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 8, 'wave of 1 arrived in round 5');
+  assert.equal(s.units.filter(u => u.team === 'enemy' && u.alive).length, 9, 'wave of 1 arrived in round 5');
   assert.equal(s.waves[1].spawned, true);
 });
 
@@ -4330,7 +4330,7 @@ test('survive siege trial: waves arrive and holding out 7 rounds wins', () => {
   assert.equal(s.objective.type, 'survive');
   assert.equal(s.objective.rounds, 7);
   const initial = s.units.filter(u => u.team === 'enemy' && u.alive).length;
-  assert.equal(initial, 3);
+  assert.equal(initial, 4);
   endRound(s);
   endRound(s);
   assert.equal(s.round, 3);
@@ -4978,4 +4978,20 @@ test('v0.75: non-rout objectives cannot be won by simply killing every enemy', (
   const rout = R.createBattle({ stageId: routStage.id, squad: [{ bossId: 'patchwerk', championId: null }] });
   for (const e of rout.units.filter((u) => u.team === 'enemy')) { e.alive = false; e.hp = 0; }
   assert.equal(R.checkResult(rout), 'win', 'rout still resolves when the host is wiped');
+
+  // v0.76: survive/protect/escape missions field larger enemy hosts.
+  for (const st of STAGES) {
+    if (['survive', 'protect', 'escape'].includes(st.objective.type)) {
+      assert.ok(st.enemies.length >= 6, `${st.id}: survive/protect/escape act should field 6+ enemies`);
+    }
+  }
+  for (const t of TRIALS) {
+    if (['survive', 'protect', 'escape'].includes(t.objective.type)) {
+      const min = t.objective.type === 'survive' ? 4 : 6;
+      assert.ok(t.enemies.length >= min, `${t.id}: trial enemy host too small`);
+    }
+  }
+  for (const pf of PREFIGHTS) {
+    if (pf.objective.type === 'survive') assert.ok(pf.enemies.length >= 4, `${pf.id}: survive skirmish should field 4+ enemies`);
+  }
 });
