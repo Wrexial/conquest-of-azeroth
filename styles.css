@@ -26,7 +26,15 @@
 
 * { box-sizing: border-box; }
 
-html { scroll-behavior: smooth; }
+html {
+  scroll-behavior: smooth;
+  /* Reserve the classic scrollbar gutter on the root so a page scrollbar
+     appearing/disappearing never shifts the centered battle layout. */
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  html { overflow-y: scroll; }
+}
 
 body {
   margin: 0;

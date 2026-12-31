@@ -520,11 +520,11 @@ async function main() {
             throw new Error(`1440 desktop combat layout unbalanced: ${JSON.stringify(fit1440)}`);
           }
           log(`   1440x1150 combat: inspecting beside active card, log under active, turn order under inspecting; sidebar aligned (${fit1440.sideBottom}/${fit1440.actionBottom}px)`);
-          const gutters = await cdp.eval(`(() => { const side = document.querySelector('.battle-side'); const ib = document.querySelector('#inspect-card .inspect-body'); const ll = document.querySelector('#log-card .log-list'); return { side: getComputedStyle(side).scrollbarGutter, inspect: getComputedStyle(ib).scrollbarGutter, log: getComputedStyle(ll).scrollbarGutter }; })()`);
-          if (!/stable/.test(gutters.side) || !/stable/.test(gutters.inspect) || !/stable/.test(gutters.log)) {
-            throw new Error(`combat side panels need stable scrollbar gutters: ${JSON.stringify(gutters)}`);
+          const gutters = await cdp.eval(`(() => { const side = document.querySelector('.battle-side'); const ib = document.querySelector('#inspect-card .inspect-body'); const ll = document.querySelector('#log-card .log-list'); return { root: getComputedStyle(document.documentElement).scrollbarGutter, side: getComputedStyle(side).scrollbarGutter, inspect: getComputedStyle(ib).scrollbarGutter, log: getComputedStyle(ll).scrollbarGutter }; })()`);
+          if (!/stable/.test(gutters.root) || !/stable/.test(gutters.side) || !/stable/.test(gutters.inspect) || !/stable/.test(gutters.log)) {
+            throw new Error(`battle layout needs stable scrollbar gutters: ${JSON.stringify(gutters)}`);
           }
-          log(`   scrollbar stability: stable gutters on sidebar (${gutters.side}), inspector (${gutters.inspect}) and log (${gutters.log})`);
+          log(`   scrollbar stability: stable gutters on root (${gutters.root}), sidebar (${gutters.side}), inspector (${gutters.inspect}) and log (${gutters.log})`);
           // Widescreen combat layout: 1920x1080 should fit without page scroll or a tall sidebar.
           await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false });
           await sleep(220);

@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.76 — shipped)
+## 5. Scope (v0.77 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,15 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.77 — Stable battle layout against page scrollbars**
+- **Root scrollbar gutter**: `html` now uses `scrollbar-gutter: stable` (with an
+  `overflow-y: scroll` fallback for browsers without support), so the page scrollbar
+  appearing/disappearing during combat no longer changes the viewport width or shifts
+  the centered battle board and sidebar left/right.
+- **Smoke check**: the combat layout assertion now verifies the stable gutter on the
+  root as well as the sidebar, inspector and battle log. Tests 137/137, balance 28/28,
+  prefights 56/56, gear probe 5/5. Smoke green.
 
 **Shipped in v0.76 — Bigger enemy hosts for survive, protect & escape**
 - **Campaign acts**: all 8 survive/protect/escape acts grew from 5 to **6 enemies**
@@ -1372,7 +1381,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.76**: enemy champions cover several late-act and
+- **Known limitations of v0.77**: enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
   but no exclusive cosmetic/reward track; line-of-sight sampling can be blocked by walls

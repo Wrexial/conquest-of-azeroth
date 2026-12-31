@@ -81,6 +81,10 @@ learn the cycle and the realms fall in order.
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
 
+  **v0.77** stabilises the whole battle screen against page scrollbars: the root
+  element now reserves a permanent scrollbar gutter, so scrollbar appearance or
+  disappearance no longer shifts the centered combat layout left and right.
+
   **v0.76** reinforces survive/protect/escape missions: campaign survive/protect/escape
   acts now field **6 enemies** (up from 5), their side trials are larger (**6** for
   escape/protect, 4–5 for survive), and every survive pre-fight skirmish gains an extra
@@ -442,7 +446,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.76 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.77 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic
