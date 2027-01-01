@@ -81,6 +81,9 @@ learn the cycle and the realms fall in order.
   four new relics, two new held items, champion quotes/versus lines/epilogues, rank-5
   champion skill upgrades, and a richer balance report (pacing, prefights, gear probe).
 
+  **v0.78** adds a community invite: the footer now links to the **Alias Games
+  Discord** for playtesting new builds and sharing feedback.
+
   **v0.77** stabilises the whole battle screen against page scrollbars: the root
   element now reserves a permanent scrollbar gutter, so scrollbar appearance or
   disappearance no longer shifts the centered combat layout left and right.
@@ -446,7 +449,7 @@ netlify.toml             publish config
 
 ## Plan & roadmap
 
-The current build is v0.77 (shown in the footer as a version badge). The full design document — pillars, systems spec,
+The current build is v0.78 (shown in the footer as a version badge). The full design document — pillars, systems spec,
 deliberate cuts, and the M2/M3/M4 roadmap (more acts, more skill shapes and statuses,
 objectives, kingdom facilities, relics, ascension at Link 100, daily challenges, art and
 audio) — lives in **[docs/PLAN.md](docs/PLAN.md)**. A future **facing + deterministic

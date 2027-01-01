@@ -212,7 +212,7 @@ reproducible and testable.
 
 ---
 
-## 5. Scope (v0.77 — shipped)
+## 5. Scope (v0.78 — shipped)
 
 **In**
 - 28 acts / 84 battles (two pre-fight skirmishes + boss per act) with hand-built maps,
@@ -340,6 +340,13 @@ netlify.toml            publish = "." + security/cache headers
 - **Keyboard controls**: full keyboard play on the battle board (cursor, confirm,
   attack/skill/champion/undo/end) with the gold cursor drawn on the canvas and tested in
   the headless smoke run.
+
+**Shipped in v0.78 — Discord community link in the footer**
+- **Footer invite**: the page footer links to the **Alias Games Discord**
+  (`https://discord.gg/as4nU8eVaw`, opens in a new tab) so players can join to
+  playtest new builds and share feedback. The link sits beside the existing
+  fan-project disclaimer/version line and is hidden together with the footer
+  during battle. Tests 137/137, balance 28/28, prefights 56/56, gear probe 5/5.
 
 **Shipped in v0.77 — Stable battle layout against page scrollbars**
 - **Root scrollbar gutter**: `html` now uses `scrollbar-gutter: stable` (with an
@@ -1381,7 +1388,7 @@ netlify.toml            publish = "." + security/cache headers
   capture pathing, threat tiles, and enemy champion use all have dedicated engine tests;
   an invariant test checks every offered skill target on every act map actually hits at
   least one enemy. A balance test fails if the AI campaign ever stops being 28/28 winnable.
-- **Known limitations of v0.77**: enemy champions cover several late-act and
+- **Known limitations of v0.78**: enemy champions cover several late-act and
   skirmish units but not every act; the Threat overlay covers basic attacks (not enemy
   Boss Skills) while the inspect panel shows the full predicted plan; Heroic adds Renown
   but no exclusive cosmetic/reward track; line-of-sight sampling can be blocked by walls
